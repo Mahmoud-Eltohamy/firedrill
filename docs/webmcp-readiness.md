@@ -38,3 +38,5 @@ Fire Drill uses this readiness path to answer practical questions:
 ## Current boundary
 
 Fire Drill is ready for experimentation with compatible WebMCP implementations, but cross-origin iframe scenarios and richer browser automation are still on the roadmap.
+
+Mozilla's public standards position on WebMCP is `neutral`, which means the proposal is being evaluated without committing Firefox to ship it yet. Fire Drill treats that reality seriously by focusing on readiness checks, evidence, and safe metadata rather than assuming universal browser support.

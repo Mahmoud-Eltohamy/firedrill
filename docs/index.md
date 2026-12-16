@@ -14,12 +14,13 @@ Fire Drill is more than a sample site. It is a working verification layer for we
 
 ## Contents
 
-1. [Repository architecture](repository-architecture.md)
-2. [Demo modes and expected findings](demo-modes.md)
-3. [Headed end-to-end verification](headed-e2e.md)
-4. [WebMCP readiness](webmcp-readiness.md)
-5. [GitHub Pages publishing](github-pages.md)
-6. [Repository README](../README.md)
+1. [Mission and vision](mission-vision.md)
+2. [Repository architecture](repository-architecture.md)
+3. [Demo modes and expected findings](demo-modes.md)
+4. [Headed end-to-end verification](headed-e2e.md)
+5. [WebMCP readiness](webmcp-readiness.md)
+6. [GitHub Pages publishing](github-pages.md)
+7. [Repository README](../README.md)
 
 ## Recommended path
 
@@ -33,6 +34,7 @@ Fire Drill is more than a sample site. It is a working verification layer for we
 ## What these docs cover
 
 - how the framework and demo code are split
+- how the mission, vision, and Mozilla-facing problem statement fit the implementation
 - how to run the passing and failing demos
 - how to repeat the Firefox headed workflow
 - how Fire Drill approaches WebMCP readiness

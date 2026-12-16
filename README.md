@@ -410,6 +410,7 @@ Repository docs are maintained in:
 
 - `README.md`
 - `docs/index.md`
+- `docs/mission-vision.md`
 - `docs/repository-architecture.md`
 - `docs/demo-modes.md`
 - `docs/headed-e2e.md`

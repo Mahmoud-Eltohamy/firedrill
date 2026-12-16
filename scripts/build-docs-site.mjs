@@ -218,6 +218,9 @@ function getEyebrow(sourcePath) {
   if (sourcePath.endsWith("index.md")) {
     return "Documentation Hub";
   }
+  if (sourcePath.includes("mission-vision")) {
+    return "Mission And Vision";
+  }
   if (sourcePath.includes("architecture")) {
     return "System Design";
   }
@@ -230,6 +233,9 @@ function getEyebrow(sourcePath) {
   if (sourcePath.includes("github-pages")) {
     return "Publishing";
   }
+  if (sourcePath.includes("webmcp")) {
+    return "WebMCP";
+  }
   return "Fire Drill Docs";
 }
 
@@ -237,7 +243,7 @@ function renderQuickFacts(sourcePath) {
   const facts = [
     { label: "Safe + Failing demos", value: "2" },
     { label: "Report formats", value: "3" },
-    { label: "Verifier surfaces", value: "CLI + HTTP" },
+    { label: "Verifier surfaces", value: "CLI + HTTP + WebMCP" },
   ];
 
   if (sourcePath === "README.md") {
@@ -250,6 +256,33 @@ function renderQuickFacts(sourcePath) {
       (fact) => `<div class="stat-card"><span class="stat-value">${escapeHtml(fact.value)}</span><span class="stat-label">${escapeHtml(fact.label)}</span></div>`,
     )
     .join("");
+}
+
+function renderCombinedDocumentation(pages) {
+  const combinedPages = pages.filter((page) => page.outputFile !== "index.html");
+  const sections = combinedPages
+    .map((page) => {
+      const sectionId = path.basename(page.outputFile, ".html");
+      return `<section class="combined-doc" id="${escapeHtml(sectionId)}">
+        <div class="combined-header">
+          <span class="toolbar-chip">${escapeHtml(getEyebrow(page.sourcePath))}</span>
+          <a class="source-link" href="${escapeHtml(page.outputFile)}">Open standalone page</a>
+        </div>
+        <div class="combined-body">
+${page.bodyHtml}
+        </div>
+      </section>`;
+    })
+    .join("\n");
+
+  return `<section class="combined-shell">
+    <div class="section-heading">
+      <span class="section-kicker">All-in-one brief</span>
+      <h2>Everything in one HTML view</h2>
+    </div>
+    <p class="combined-intro">This page consolidates the mission, vision, product story, technical architecture, safe and failing demos, Firefox workflow, and WebMCP readiness notes into one shareable document.</p>
+    ${sections}
+  </section>`;
 }
 
 function renderSpotlightCards(currentPage, pages) {
@@ -284,6 +317,7 @@ function renderPage({ page, pages }) {
 
   const heroKicker = getEyebrow(page.sourcePath);
   const spotlight = renderSpotlightCards(page, pages);
+  const combinedDocumentation = page.outputFile === "index.html" ? renderCombinedDocumentation(pages) : "";
 
   return `<!doctype html>
 <html lang="en">
@@ -551,6 +585,45 @@ function renderPage({ page, pages }) {
         background: white;
         box-shadow: 12px 12px 0 rgba(13, 13, 13, 0.1);
       }
+      .combined-shell {
+        margin-top: 1.5rem;
+        border: 2px solid var(--line);
+        background: #fffdf8;
+        box-shadow: 12px 12px 0 rgba(13, 13, 13, 0.08);
+        padding: 1.5rem;
+      }
+      .combined-intro {
+        max-width: 52rem;
+        margin: 0 0 1.25rem;
+        color: var(--muted);
+      }
+      .combined-doc + .combined-doc {
+        margin-top: 1.25rem;
+      }
+      .combined-doc {
+        border: 2px solid var(--line);
+        background: white;
+      }
+      .combined-header {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+        align-items: center;
+        padding: 0.9rem 1.1rem;
+        border-bottom: 2px solid var(--line);
+        background: #f3efe7;
+      }
+      .combined-body {
+        padding: 1.3rem;
+      }
+      .combined-body h1 {
+        font-size: clamp(1.7rem, 3vw, 2.5rem);
+      }
+      .combined-body h2:first-child,
+      .combined-body h1:first-child {
+        margin-top: 0;
+      }
       .article-toolbar {
         display: flex;
         justify-content: space-between;
@@ -710,6 +783,7 @@ ${navigation}
 ${page.bodyHtml}
           </article>
         </section>
+        ${combinedDocumentation}
       </main>
     </div>
   </body>
