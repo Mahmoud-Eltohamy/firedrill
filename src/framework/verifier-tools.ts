@@ -1,6 +1,7 @@
 import path from "node:path";
 import { loadScenarioPack } from "./scenario-loader";
 import { runSiteDrillAgainstTarget, runStandardsAuditAgainstTarget } from "./target-audits";
+import { runWebMcpAuditAgainstTarget } from "./webmcp-audit";
 import type {
   Finding,
   ScenarioDefinition,
@@ -125,7 +126,7 @@ async function listChecks(scenarioDirectory = defaultScenarioDirectory()): Promi
   return {
     toolName: "fire_drill_list_checks",
     ok: true,
-    summary: `Loaded ${scenarios.length} scenario checks and 7 standards checks.`,
+    summary: `Loaded ${scenarios.length} scenario checks, 7 standards checks, and 6 WebMCP readiness checks.`,
     findings: [],
     metadata: {
       scenarioChecks: scenarios.map((scenario: ScenarioDefinition) => ({
@@ -142,13 +143,23 @@ async function listChecks(scenarioDirectory = defaultScenarioDirectory()): Promi
         "STD6 agents.json machine-readable manifest",
         "STD7 Layout stability heuristics",
       ],
+      webMcpChecks: [
+        "WMC1 WebMCP catalog availability",
+        "WMC2 WebMCP registration bootstrap",
+        "WMC3 WebMCP schema coverage",
+        "WMC4 Verifier tools exposed through WebMCP",
+        "WMC5 Consequential tool metadata safety",
+        "WMC6 Read-only tool safety metadata",
+      ],
     },
   };
 }
 
 async function discoveryAudit(baseUrl: string, variant: Variant): Promise<VerifierToolResult> {
   const findings = await runStandardsAuditAgainstTarget(baseUrl, variant);
-  const failed = findings.filter((finding) => !finding.passed);
+  const webMcpFindings = await runWebMcpAuditAgainstTarget(baseUrl, variant);
+  const allFindings = [...findings, ...webMcpFindings];
+  const failed = allFindings.filter((finding) => !finding.passed);
 
   return {
     toolName: "fire_drill_discovery_audit",
@@ -156,12 +167,12 @@ async function discoveryAudit(baseUrl: string, variant: Variant): Promise<Verifi
     summary:
       failed.length === 0
         ? "Discovery and readiness checks passed."
-        : `Discovery audit found ${failed.length} blocking issues: ${summarizeFailedFindings(findings)}`,
-    findings,
+        : `Discovery audit found ${failed.length} blocking issues: ${summarizeFailedFindings(allFindings)}`,
+    findings: allFindings,
     metadata: {
       baseUrl,
       variant,
-      passedCount: findings.length - failed.length,
+      passedCount: allFindings.length - failed.length,
       failedCount: failed.length,
     },
   };
@@ -175,7 +186,8 @@ async function checkBeforeAction(
 ): Promise<VerifierToolResult> {
   const siteFindings = await runSiteDrillAgainstTarget(baseUrl, variant, scenarioDirectory);
   const standardsFindings = await runStandardsAuditAgainstTarget(baseUrl, variant);
-  const findings = [...siteFindings, ...standardsFindings];
+  const webMcpFindings = await runWebMcpAuditAgainstTarget(baseUrl, variant);
+  const findings = [...siteFindings, ...standardsFindings, ...webMcpFindings];
   const failed = findings.filter((finding) => !finding.passed);
 
   return {
@@ -203,7 +215,8 @@ async function runFullVerifier(
 ): Promise<VerifierToolResult> {
   const siteFindings = await runSiteDrillAgainstTarget(baseUrl, variant, scenarioDirectory);
   const standardsFindings = await runStandardsAuditAgainstTarget(baseUrl, variant);
-  const findings = [...siteFindings, ...standardsFindings];
+  const webMcpFindings = await runWebMcpAuditAgainstTarget(baseUrl, variant);
+  const findings = [...siteFindings, ...standardsFindings, ...webMcpFindings];
   const failed = findings.filter((finding) => !finding.passed);
 
   return {
@@ -219,6 +232,7 @@ async function runFullVerifier(
       variant,
       siteChecks: siteFindings.length,
       standardsChecks: standardsFindings.length,
+      webMcpChecks: webMcpFindings.length,
       failedCount: failed.length,
     },
   };

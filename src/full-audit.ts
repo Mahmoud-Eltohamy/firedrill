@@ -1,6 +1,7 @@
 import { runSiteDrill } from "./demo/site-drill-runner";
 import { runFirefoxExtensionChecks } from "./framework/firefox-extension-check";
 import { runStandardsAudit } from "./standards-scanner";
+import { runWebMcpAudit } from "./webmcp-scanner";
 import type { AggregateFinding, Finding, PhaseRun, Variant } from "./framework/types";
 
 export interface FullAuditSummary {
@@ -57,6 +58,7 @@ export async function runFullAudit(variant: Variant, repeats = 1): Promise<FullA
 
   const standardsFindings = await runStandardsAudit(variant);
   const firefoxFindings = await runFirefoxExtensionChecks();
+  const webMcpFindings = await runWebMcpAudit(variant);
 
   const phaseRuns: PhaseRun[] = [
     {
@@ -82,6 +84,11 @@ export async function runFullAudit(variant: Variant, repeats = 1): Promise<FullA
       label: "Phase 3 - Firefox Extension Package",
       findings: firefoxFindings,
     },
+    {
+      id: "phase-4-webmcp",
+      label: "Phase 4 - WebMCP Readiness",
+      findings: webMcpFindings,
+    },
   ];
 
   return {
@@ -103,6 +110,18 @@ export async function runFullAudit(variant: Variant, repeats = 1): Promise<FullA
         recommendation: finding.recommendation,
       })),
       ...firefoxFindings.map((finding) => ({
+        phase: finding.phase,
+        scenarioId: finding.scenarioId,
+        title: finding.title,
+        passCount: finding.passed ? 1 : 0,
+        failCount: finding.passed ? 0 : 1,
+        totalRuns: 1,
+        passed: finding.passed,
+        summary: finding.summary,
+        evidence: finding.evidence,
+        recommendation: finding.recommendation,
+      })),
+      ...webMcpFindings.map((finding) => ({
         phase: finding.phase,
         scenarioId: finding.scenarioId,
         title: finding.title,

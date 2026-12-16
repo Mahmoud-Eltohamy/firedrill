@@ -52,6 +52,7 @@ test("verifier tool execution passes for the safe variant", async () => {
 
     assert.equal(result.ok, true);
     assert.equal(result.findings.every((finding) => finding.passed), true);
+    assert.ok(result.findings.some((finding) => finding.scenarioId === "WMC1"));
   } finally {
     await server.close();
   }
