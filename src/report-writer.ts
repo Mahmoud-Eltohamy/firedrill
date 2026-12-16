@@ -104,7 +104,7 @@ function buildHtml(summary: FullAuditSummary): string {
 
 export async function writeArtifacts(
   summary: FullAuditSummary,
-  outputRoot = path.join(process.cwd(), "artifacts", "runs"),
+  outputRoot = path.join(process.cwd(), ".local", "artifacts", "runs"),
 ): Promise<string> {
   const runDirectory = path.join(outputRoot, `${formatTimestamp(new Date())}-${summary.variant}`);
   await mkdir(runDirectory, { recursive: true });

@@ -1,11 +1,6 @@
 node_modules/
 dist/
-artifacts/
-.screenshots/
+.local/
 *.log
 *.md
 !README.md
-Fire Drill Mozilla Fellowship 2027 LOI (1).docx
-fire-drill-mozilla-committee-deck.pptx
-fire-drill-firefox-plugin-analysis.html
-.trae-html-share-packages/

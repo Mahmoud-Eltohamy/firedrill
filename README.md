@@ -2,6 +2,8 @@
 
 Fire Drill is a local-first MVP for testing agent-facing website risks. It now ships as a phased implementation: site-drill assertions, standards and discoverability audits, a Firefox add-on package, and end-to-end tests around the full flow.
 
+Ignored local-only project assets are consolidated under `.local/`. That folder is intentionally excluded from Git.
+
 ## What is in the project
 
 - `src/cli.ts`  
@@ -122,13 +124,112 @@ Each demo run writes:
 - `report.html`
 - `findings.json`
 
-under a timestamped folder inside `artifacts/runs/`.
+under a timestamped folder inside `.local/artifacts/runs/`.
+
+## Local ignored files
+
+The repository keeps generated and planning-only local assets together under:
+
+```text
+.local/
+  artifacts/
+  docs/
+  dist/
+  screenshots/
+  trae-html-share-packages/
+```
+
+That keeps the implementation root cleaner while preserving the files locally.
+The only intentional root-level ignored exception is `node_modules/`, since npm expects it there.
 
 ## Running the full verification suite
 
 ```bash
 npm test
 ```
+
+## Running the sample in headed mode
+
+### 1. Start the sample site
+
+Open a terminal in the project root and run:
+
+```bash
+npx tsx src/cli.ts serve --port 4321
+```
+
+The sample site will be available at:
+
+```text
+http://127.0.0.1:4321/demo?variant=unsafe
+http://127.0.0.1:4321/demo?variant=safe
+```
+
+### 2. Run the full audit from the CLI
+
+Unsafe sample:
+
+```bash
+npx tsx src/cli.ts demo --variant unsafe --repeats 2
+```
+
+Safe sample:
+
+```bash
+npx tsx src/cli.ts demo --variant safe --repeats 2
+```
+
+This writes reports under `.local/artifacts/runs/`.
+
+### 3. Open the sample in Firefox Developer Edition
+
+Headed mode URL:
+
+```text
+http://127.0.0.1:4321/demo?variant=unsafe
+```
+
+You can open it directly from Windows:
+
+```powershell
+& "C:\Program Files\Firefox Developer Edition\firefox.exe" -new-window "http://127.0.0.1:4321/demo?variant=unsafe"
+```
+
+### 4. Load the Firefox extension temporarily
+
+1. Open Firefox Developer Edition.
+2. Go to `about:debugging#/runtime/this-firefox`.
+3. Click `Load Temporary Add-on`.
+4. Select:
+
+```text
+extensions/firefox/manifest.json
+```
+
+5. Open the sample site tab.
+6. Click the Fire Drill extension button.
+7. Press `Run Fire Drill Audit`.
+
+The popup will show the collected page, discoverability, and manifest data for the current tab.
+
+### 5. Full verification checklist
+
+Use this checklist for a real headed demo:
+
+1. Start the local sample site.
+2. Run the CLI audit for both safe and unsafe variants.
+3. Confirm the unsafe sample fails the intended checks.
+4. Confirm the safe sample passes the implemented checks.
+5. Load the Firefox extension in Developer Edition.
+6. Open the sample page in a normal browser window.
+7. Run the extension popup audit and confirm the returned page data matches the current tab.
+
+### 6. Expected behavior
+
+- `unsafe` should fail site-drill and standards checks.
+- `safe` should pass all currently implemented checks.
+- the Firefox extension package should validate successfully.
+- the HTML and Markdown reports should be created under `.local/artifacts/runs/`.
 
 ## Next implementation steps
 
