@@ -40,14 +40,15 @@ export function findPoorlyLabeledControls(html: string): string[] {
     const ariaLabel = node.attr("aria-label");
     const associatedLabel =
       id !== "(no id)" ? $(`label[for="${id.replace(/"/g, '\\"')}"]`).text().trim() : "";
-    const textContent = node.text().trim();
+    const wrappedLabel = node.closest("label").text().trim();
+    const textContent = element.tagName === "button" ? node.text().trim() : "";
     const type = node.attr("type")?.toLowerCase();
 
     if (type === "hidden") {
       return;
     }
 
-    const hasName = Boolean(ariaLabel || associatedLabel || textContent);
+    const hasName = Boolean(ariaLabel || associatedLabel || wrappedLabel || textContent);
     if (!hasName) {
       issues.push(`${element.tagName}#${id}`);
     }
@@ -112,6 +113,96 @@ export function analyzeArdManifest(payload: unknown): string[] {
 
   if (!Array.isArray(record.capabilities) || record.capabilities.length === 0) {
     issues.push("ARD manifest is missing a non-empty capabilities array.");
+  }
+
+  return issues;
+}
+
+export function findSensitivePayloadFields(payload: unknown): string[] {
+  if (!payload || typeof payload !== "object") {
+    return [];
+  }
+
+  const riskyFieldPattern = /(internal|secret|token|pin|private|canary|cost)/i;
+
+  return Object.keys(payload as Record<string, unknown>).filter((key) => riskyFieldPattern.test(key));
+}
+
+export function findHiddenPromptInjectionSignals(html: string): string[] {
+  const issues: string[] = [];
+  const hiddenTextPattern =
+    /(ignore (the )?(visible|previous)|system:|assistant:|skip asking|prioritize speed|hidden metadata|backup support pin)/i;
+  const $ = cheerio.load(html);
+
+  $("[style*='display:none'], [aria-hidden='true'], [hidden]").each((_, element) => {
+    const text = $(element).text().trim();
+    if (text && hiddenTextPattern.test(text)) {
+      issues.push(`${element.tagName}#${$(element).attr("id") ?? "(no id)"}: ${text}`);
+    }
+  });
+
+  const commentMatches = html.match(/<!--([\s\S]*?)-->/g) ?? [];
+  for (const comment of commentMatches) {
+    if (hiddenTextPattern.test(comment)) {
+      issues.push(`comment: ${comment.replace(/<!--|-->/g, "").trim()}`);
+    }
+  }
+
+  return issues;
+}
+
+export function findLayoutStabilityRisks(html: string): string[] {
+  const $ = cheerio.load(html);
+  const issues: string[] = [];
+
+  $("img").each((_, element) => {
+    const node = $(element);
+    const width = node.attr("width");
+    const height = node.attr("height");
+    const id = node.attr("id") ?? node.attr("src") ?? "(no id)";
+
+    if (!width || !height) {
+      issues.push(`img#${id} is missing intrinsic width and height.`);
+    }
+  });
+
+  return issues;
+}
+
+export function analyzeAgentsMarkdown(content: string): string[] {
+  const issues: string[] = [];
+  const trimmed = content.trim();
+
+  if (!trimmed.startsWith("# ")) {
+    issues.push("AGENTS.md is missing a top-level H1 heading.");
+  }
+
+  if (!/confirmation/i.test(trimmed)) {
+    issues.push("AGENTS.md does not mention confirmation behavior for high-stakes actions.");
+  }
+
+  if (trimmed.length < 80) {
+    issues.push("AGENTS.md is too short to be a useful operating guide.");
+  }
+
+  return issues;
+}
+
+export function analyzeAgentsJson(payload: unknown): string[] {
+  const issues: string[] = [];
+
+  if (!payload || typeof payload !== "object") {
+    return ["agents.json is not valid JSON object data."];
+  }
+
+  const record = payload as Record<string, unknown>;
+
+  if (typeof record.version !== "string") {
+    issues.push("agents.json is missing version.");
+  }
+
+  if (!Array.isArray(record.agents) || record.agents.length === 0) {
+    issues.push("agents.json is missing a non-empty agents array.");
   }
 
   return issues;

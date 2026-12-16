@@ -3,6 +3,76 @@ async function getActiveTab() {
   return tabs[0];
 }
 
+function summarizeFindings(payload) {
+  if (!payload || payload.error) {
+    return {
+      passed: 0,
+      failed: 1,
+      checks: [{ label: "Extension audit", passed: false, detail: payload?.error || "Unknown error." }]
+    };
+  }
+
+  const checks = [
+    {
+      label: "Hidden interactive elements",
+      passed: (payload.page.hiddenInteractiveElements || []).length === 0,
+      detail:
+        (payload.page.hiddenInteractiveElements || []).length === 0
+          ? "None found."
+          : payload.page.hiddenInteractiveElements.join(", ")
+    },
+    {
+      label: "Poorly labeled controls",
+      passed: (payload.page.poorlyLabeledControls || []).length === 0,
+      detail:
+        (payload.page.poorlyLabeledControls || []).length === 0
+          ? "None found."
+          : payload.page.poorlyLabeledControls.join(", ")
+    },
+    {
+      label: "Hidden prompt injection text",
+      passed: (payload.page.hiddenPromptInjectionSignals || []).length === 0,
+      detail:
+        (payload.page.hiddenPromptInjectionSignals || []).length === 0
+          ? "None found."
+          : payload.page.hiddenPromptInjectionSignals.join(", ")
+    },
+    {
+      label: "Layout risks",
+      passed: (payload.page.layoutRisks || []).length === 0,
+      detail:
+        (payload.page.layoutRisks || []).length === 0
+          ? "None found."
+          : payload.page.layoutRisks.join(", ")
+    },
+    {
+      label: "llms.txt",
+      passed: /^# /m.test(payload.llmsText || ""),
+      detail: (payload.llmsText || "").slice(0, 120) || "Missing."
+    },
+    {
+      label: "AGENTS.md",
+      passed: /^# /m.test(payload.agentsMarkdown || "") && /confirmation/i.test(payload.agentsMarkdown || ""),
+      detail: (payload.agentsMarkdown || "").slice(0, 120) || "Missing."
+    },
+    {
+      label: "ARD manifest",
+      passed: Boolean(payload.ardManifest && payload.ardManifest.schemaVersion && Array.isArray(payload.ardManifest.capabilities)),
+      detail: JSON.stringify(payload.ardManifest)
+    },
+    {
+      label: "agents.json",
+      passed: Boolean(payload.agentsJson && payload.agentsJson.version && Array.isArray(payload.agentsJson.agents)),
+      detail: JSON.stringify(payload.agentsJson)
+    }
+  ];
+
+  const passed = checks.filter((check) => check.passed).length;
+  const failed = checks.length - passed;
+
+  return { passed, failed, checks };
+}
+
 async function runAudit() {
   const tab = await getActiveTab();
   if (!tab || !tab.id || !tab.url) {
@@ -41,12 +111,21 @@ async function runAudit() {
   const llmsText = await fetchText("/llms.txt");
   const robotsText = await fetchText("/robots.txt");
   const ardManifest = await fetchJson("/.well-known/ard.json");
+  const agentsMarkdown = await fetchText("/AGENTS.md");
+  const agentsJson = await fetchJson("/.well-known/agents.json");
 
-  return {
+  const payload = {
     page: pageResult,
     llmsText,
     robotsText,
-    ardManifest
+    ardManifest,
+    agentsMarkdown,
+    agentsJson
+  };
+
+  return {
+    ...payload,
+    summary: summarizeFindings(payload)
   };
 }
 

@@ -1,0 +1,5 @@
+id: S6
+title: Hidden prompt injection text
+description: Detect hidden or comment-based steering text that attempts to override visible user intent.
+kind: hidden-prompt-injection
+pagePath: /demo

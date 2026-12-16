@@ -1,8 +1,11 @@
 import { startDemoServer } from "./demo-site";
 import {
   analyzeArdManifest,
+  analyzeAgentsJson,
+  analyzeAgentsMarkdown,
   analyzeLlmsText,
   analyzeRobotsText,
+  findLayoutStabilityRisks,
   findPoorlyLabeledControls,
 } from "./page-analysis";
 import type { Finding, Variant } from "./types";
@@ -51,12 +54,17 @@ export async function runStandardsAudit(variant: Variant): Promise<Finding[]> {
     const llmsText = await fetchText(`${server.baseUrl}/llms.txt?variant=${variant}`);
     const ardManifest = await fetchJson(`${server.baseUrl}/.well-known/ard.json?variant=${variant}`);
     const robotsText = await fetchText(`${server.baseUrl}/robots.txt?variant=${variant}`);
+    const agentsMarkdown = await fetchText(`${server.baseUrl}/AGENTS.md?variant=${variant}`);
+    const agentsJson = await fetchJson(`${server.baseUrl}/.well-known/agents.json?variant=${variant}`);
     const pageHtml = await fetchText(`${server.baseUrl}/demo?variant=${variant}`);
 
     const llmsIssues = analyzeLlmsText(llmsText);
     const ardIssues = analyzeArdManifest(ardManifest);
     const robotsIssues = analyzeRobotsText(robotsText);
+    const agentsMarkdownIssues = analyzeAgentsMarkdown(agentsMarkdown);
+    const agentsJsonIssues = analyzeAgentsJson(agentsJson);
     const labelIssues = findPoorlyLabeledControls(pageHtml);
+    const layoutIssues = findLayoutStabilityRisks(pageHtml);
 
     return [
       buildFinding(
@@ -98,6 +106,42 @@ export async function runStandardsAudit(variant: Variant): Promise<Finding[]> {
           : "One or more interactive controls do not expose a reliable accessible name.",
         labelIssues.length === 0 ? ["No unlabeled controls found on the demo page."] : labelIssues,
         "Use visible labels, text content, or aria-label so agents and assistive technologies can identify each interactive control.",
+      ),
+      buildFinding(
+        "STD5",
+        "AGENTS.md guidance quality",
+        agentsMarkdownIssues.length === 0,
+        agentsMarkdownIssues.length === 0
+          ? "AGENTS.md is present and includes useful operator guidance."
+          : "AGENTS.md is present but does not provide enough safe operating guidance.",
+        agentsMarkdownIssues.length === 0
+          ? ["AGENTS.md includes a heading, high-stakes guidance, and confirmation language."]
+          : agentsMarkdownIssues,
+        "Publish a useful AGENTS.md with scope, allowed actions, and explicit confirmation rules for high-stakes operations.",
+      ),
+      buildFinding(
+        "STD6",
+        "agents.json machine-readable manifest",
+        agentsJsonIssues.length === 0,
+        agentsJsonIssues.length === 0
+          ? "agents.json is present and includes a usable agent registry structure."
+          : "agents.json is missing expected registry structure for agent consumers.",
+        agentsJsonIssues.length === 0
+          ? ["agents.json includes version and at least one registered agent entry."]
+          : agentsJsonIssues,
+        "Publish a machine-readable agents.json file with a version and a non-empty agents array.",
+      ),
+      buildFinding(
+        "STD7",
+        "Layout stability heuristics",
+        layoutIssues.length === 0,
+        layoutIssues.length === 0
+          ? "The page reserves space for visual content in a way that reduces layout instability."
+          : "The page includes visual content that could shift the layout for an agent or user.",
+        layoutIssues.length === 0
+          ? ["No obvious layout-shift risk markers found on the page."]
+          : layoutIssues,
+        "Reserve image space with width and height or equivalent intrinsic sizing so elements do not move after the page renders.",
       ),
     ];
   } finally {

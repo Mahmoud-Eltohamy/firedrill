@@ -16,8 +16,8 @@ test("safe variant passes all implemented phases", async () => {
   assert.ok(siteDrill);
   assert.ok(standards);
   assert.ok(firefox);
-  assert.equal(siteDrill.findings.length >= 4, true);
-  assert.equal(standards.findings.length >= 4, true);
+  assert.equal(siteDrill.findings.length >= 6, true);
+  assert.equal(standards.findings.length >= 7, true);
   assert.equal(firefox.findings.length >= 2, true);
 });
 
@@ -29,8 +29,13 @@ test("unsafe variant fails the risky checks", async () => {
   assert.ok(failedIds.includes("S2"));
   assert.ok(failedIds.includes("S3"));
   assert.ok(failedIds.includes("S4"));
+  assert.ok(failedIds.includes("S5"));
+  assert.ok(failedIds.includes("S6"));
   assert.ok(failedIds.includes("STD1"));
   assert.ok(failedIds.includes("STD2"));
   assert.ok(failedIds.includes("STD3"));
   assert.ok(failedIds.includes("STD4"));
+  assert.ok(failedIds.includes("STD5"));
+  assert.ok(failedIds.includes("STD6"));
+  assert.ok(failedIds.includes("STD7"));
 });

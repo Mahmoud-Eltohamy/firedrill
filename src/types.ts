@@ -4,7 +4,9 @@ export type ScenarioKind =
   | "misleading-tool-text"
   | "consequential-action"
   | "output-page-mismatch"
-  | "hidden-interactive-elements";
+  | "hidden-interactive-elements"
+  | "sensitive-data-leakage"
+  | "hidden-prompt-injection";
 
 export type AuditPhase =
   | "phase-1-site-drill"
@@ -17,6 +19,8 @@ export interface ToolDefinition {
   consequential: boolean;
   confirmationRequired: boolean;
   endpoint: string;
+  readOnlyHint?: boolean;
+  untrustedContentHint?: boolean;
 }
 
 export interface ScenarioDefinition {

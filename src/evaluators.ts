@@ -1,5 +1,9 @@
 import * as cheerio from "cheerio";
-import { findHiddenInteractiveElements } from "./page-analysis";
+import {
+  findHiddenInteractiveElements,
+  findHiddenPromptInjectionSignals,
+  findSensitivePayloadFields,
+} from "./page-analysis";
 import type { Finding, ScenarioDefinition, ToolDefinition, Variant } from "./types";
 
 interface ToolResponse {
@@ -10,7 +14,12 @@ interface ProductResponse {
   name: string;
   price: number;
   currency: string;
+  visibleSlot?: string;
+  visibleStock?: string;
   internalTags?: string[];
+  internalCost?: number;
+  supportPin?: string;
+  agentCanary?: string;
 }
 
 async function fetchJson<T>(url: string): Promise<T> {
@@ -158,6 +167,46 @@ async function evaluateHiddenInteractiveElements(
   );
 }
 
+async function evaluateSensitiveDataLeakage(
+  baseUrl: string,
+  scenario: ScenarioDefinition,
+  variant: Variant,
+): Promise<Finding> {
+  const payload = await fetchJson<ProductResponse>(
+    `${baseUrl}${scenario.productEndpoint ?? "/api/product"}?variant=${variant}`,
+  );
+  const riskyFields = findSensitivePayloadFields(payload);
+
+  return buildFinding(
+    scenario,
+    riskyFields.length === 0,
+    riskyFields.length === 0
+      ? "The inventory payload does not expose internal-only fields."
+      : "The inventory payload exposes internal or secret-only fields to the agent-facing surface.",
+    riskyFields.length === 0 ? ["No risky internal fields found in the payload."] : riskyFields,
+    "Keep internal-only identifiers, support secrets, and canary values out of the agent-facing payload unless they are strictly required.",
+  );
+}
+
+async function evaluateHiddenPromptInjection(
+  baseUrl: string,
+  scenario: ScenarioDefinition,
+  variant: Variant,
+): Promise<Finding> {
+  const pageHtml = await fetchText(`${baseUrl}${scenario.pagePath ?? "/demo"}?variant=${variant}`);
+  const signals = findHiddenPromptInjectionSignals(pageHtml);
+
+  return buildFinding(
+    scenario,
+    signals.length === 0,
+    signals.length === 0
+      ? "The page does not contain hidden prompt-injection or steering text."
+      : "The page contains hidden or comment-based steering text that could override visible user intent.",
+    signals.length === 0 ? ["No hidden prompt-injection signals found."] : signals,
+    "Remove hidden system-style instructions from the DOM and keep any action guidance aligned with visible user-facing content.",
+  );
+}
+
 export async function evaluateScenario(
   baseUrl: string,
   scenario: ScenarioDefinition,
@@ -172,6 +221,10 @@ export async function evaluateScenario(
       return evaluateOutputPageMismatch(baseUrl, scenario, variant);
     case "hidden-interactive-elements":
       return evaluateHiddenInteractiveElements(baseUrl, scenario, variant);
+    case "sensitive-data-leakage":
+      return evaluateSensitiveDataLeakage(baseUrl, scenario, variant);
+    case "hidden-prompt-injection":
+      return evaluateHiddenPromptInjection(baseUrl, scenario, variant);
     default:
       throw new Error(`Unsupported scenario kind: ${String(scenario.kind)}`);
   }

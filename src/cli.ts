@@ -1,6 +1,7 @@
 import { Command } from "commander";
 import { startDemoServer } from "./demo-site";
 import { printFullAuditSummary, runFullAudit } from "./full-audit";
+import { launchHeadedVerification } from "./headed-launch";
 import { writeArtifacts } from "./report-writer";
 import type { Variant } from "./types";
 
@@ -36,6 +37,18 @@ program
     printFullAuditSummary(summary);
     const artifactDirectory = await writeArtifacts(summary, options.output);
     console.log(`\nArtifacts written to ${artifactDirectory}`);
+  });
+
+program
+  .command("headed")
+  .description("Launch Firefox Developer Edition with the extension loaded against the local demo")
+  .option("--variant <variant>", "Variant to open: safe or unsafe", "unsafe")
+  .option("-p, --port <number>", "Port to listen on", "4321")
+  .option("--firefox <path>", "Optional full path to a Firefox executable")
+  .action(async (options) => {
+    const variant = options.variant as Variant;
+    const port = Number.parseInt(options.port, 10);
+    await launchHeadedVerification(variant, port, options.firefox);
   });
 
 program.parse();

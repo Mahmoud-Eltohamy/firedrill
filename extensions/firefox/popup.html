@@ -29,10 +29,44 @@
         max-height: 360px;
         overflow: auto;
       }
+      .summary {
+        margin-top: 0.75rem;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 0.5rem;
+      }
+      .stat {
+        background: #f3f5f8;
+        border-radius: 8px;
+        padding: 0.6rem;
+      }
+      .checks {
+        margin-top: 0.75rem;
+        display: grid;
+        gap: 0.5rem;
+      }
+      .check {
+        border: 1px solid #dde3ec;
+        border-radius: 8px;
+        padding: 0.6rem;
+      }
+      .pass {
+        color: #0f7b36;
+        font-weight: 700;
+      }
+      .fail {
+        color: #b42318;
+        font-weight: 700;
+      }
     </style>
   </head>
   <body>
     <button id="run-audit">Run Fire Drill Audit</button>
+    <div class="summary" id="summary" hidden>
+      <div class="stat"><strong id="passed-count">0</strong><div>Passed checks</div></div>
+      <div class="stat"><strong id="failed-count">0</strong><div>Failed checks</div></div>
+    </div>
+    <div class="checks" id="checks"></div>
     <pre id="results">Ready.</pre>
     <script src="popup.js"></script>
   </body>

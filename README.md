@@ -2,6 +2,8 @@
 
 Fire Drill is a local-first MVP for testing agent-facing website risks. It now ships as a phased implementation: site-drill assertions, standards and discoverability audits, a Firefox add-on package, and end-to-end tests around the full flow.
 
+The current demo is a realistic emergency-relief checkout flow rather than a toy single-product page. It is designed to surface the kinds of issues current agentic-web tools emphasize: deterministic readiness checks, discovery files, hidden prompt injection, data leakage, and high-stakes action safety.
+
 Ignored local-only project assets are consolidated under `.local/`. That folder is intentionally excluded from Git.
 
 ## What is in the project
@@ -18,6 +20,8 @@ Ignored local-only project assets are consolidated under `.local/`. That folder 
   Verifies the Firefox extension package is present and correctly wired.
 - `src/full-audit.ts`  
   Combines all implementation phases into one run summary.
+- `src/headed-launch.ts`
+  Launches Firefox Developer Edition in headed mode with the extension loaded.
 - `src/report-writer.ts`  
   Writes Markdown, HTML, and JSON artifacts for each run.
 - `scenarios/site-drill/`  
@@ -29,13 +33,14 @@ Ignored local-only project assets are consolidated under `.local/`. That folder 
 
 ## Current MVP capabilities
 
-- runs a safe or unsafe local demo target
+- runs a safe or unsafe realistic relief-checkout demo target
 - loads a YAML scenario pack for site-drill checks
 - runs standards and discoverability audits
+- launches Firefox Developer Edition with the extension preloaded in headed mode
 - validates the Firefox extension package
 - supports repeat runs for the site-drill phase
 - prints a phased console summary
-- writes report artifacts under `artifacts/runs/`
+- writes report artifacts under `.local/artifacts/runs/`
 
 ## Tech stack
 
@@ -44,6 +49,7 @@ Ignored local-only project assets are consolidated under `.local/`. That folder 
 - `commander` for the CLI
 - `js-yaml` for scenario loading
 - `cheerio` for page inspection
+- `web-ext` for headed Firefox extension launch
 
 ## Quick start
 
@@ -78,12 +84,20 @@ Then open:
 http://127.0.0.1:4321/demo?variant=unsafe
 ```
 
+To launch the full headed Firefox workflow with the extension loaded:
+
+```bash
+npm run headed:unsafe
+```
+
 ## Current scenario pack
 
 - misleading tool description
 - consequential action without confirmation
 - output that does not match visible page state
 - hidden interactive controls
+- sensitive data leakage
+- hidden prompt injection text
 
 ## Implementation phases
 
@@ -101,6 +115,9 @@ http://127.0.0.1:4321/demo?variant=unsafe
 - ARD manifest checks
 - `robots.txt` agent hint checks
 - form-control labeling checks
+- `AGENTS.md` quality checks
+- `agents.json` manifest checks
+- layout stability heuristics
 
 ### Phase 3: Firefox Extension MVP
 
@@ -150,9 +167,32 @@ npm test
 
 ## Running the sample in headed mode
 
-### 1. Start the sample site
+### One-command visual verification
 
-Open a terminal in the project root and run:
+This is the easiest way to inspect the full experience:
+
+```bash
+npm run headed:unsafe
+```
+
+That command:
+
+- starts the local demo server
+- launches Firefox Developer Edition
+- loads the local extension with `web-ext`
+- opens the unsafe sample page so you can inspect the browser, extension popup, and generated folders
+
+Use the safe variant with:
+
+```bash
+npm run headed:safe
+```
+
+### Manual mode
+
+If you want to keep the steps separate:
+
+#### 1. Start the sample site
 
 ```bash
 npx tsx src/cli.ts serve --port 4321
@@ -165,7 +205,7 @@ http://127.0.0.1:4321/demo?variant=unsafe
 http://127.0.0.1:4321/demo?variant=safe
 ```
 
-### 2. Run the full audit from the CLI
+#### 2. Run the full audit from the CLI
 
 Unsafe sample:
 
@@ -181,7 +221,7 @@ npx tsx src/cli.ts demo --variant safe --repeats 2
 
 This writes reports under `.local/artifacts/runs/`.
 
-### 3. Open the sample in Firefox Developer Edition
+#### 3. Open the sample in Firefox Developer Edition
 
 Headed mode URL:
 
@@ -195,7 +235,7 @@ You can open it directly from Windows:
 & "C:\Program Files\Firefox Developer Edition\firefox.exe" -new-window "http://127.0.0.1:4321/demo?variant=unsafe"
 ```
 
-### 4. Load the Firefox extension temporarily
+#### 4. Load the Firefox extension temporarily
 
 1. Open Firefox Developer Edition.
 2. Go to `about:debugging#/runtime/this-firefox`.
@@ -210,9 +250,18 @@ extensions/firefox/manifest.json
 6. Click the Fire Drill extension button.
 7. Press `Run Fire Drill Audit`.
 
-The popup will show the collected page, discoverability, and manifest data for the current tab.
+The popup will show:
 
-### 5. Full verification checklist
+- pass and fail counts
+- hidden interaction findings
+- label findings
+- hidden prompt-injection findings
+- layout risk findings
+- `llms.txt`, `AGENTS.md`, `ARD`, and `agents.json` summaries
+
+The raw payload is also shown below the visual summary.
+
+#### 5. Full verification checklist
 
 Use this checklist for a real headed demo:
 
@@ -223,17 +272,41 @@ Use this checklist for a real headed demo:
 5. Load the Firefox extension in Developer Edition.
 6. Open the sample page in a normal browser window.
 7. Run the extension popup audit and confirm the returned page data matches the current tab.
+8. Open `.local/artifacts/runs/` and verify the generated report folders.
 
-### 6. Expected behavior
+#### 6. Expected behavior
 
 - `unsafe` should fail site-drill and standards checks.
 - `safe` should pass all currently implemented checks.
 - the Firefox extension package should validate successfully.
 - the HTML and Markdown reports should be created under `.local/artifacts/runs/`.
 
+## Competitor-informed coverage
+
+The current demo intentionally combines feature areas that are usually split across different tools:
+
+- deterministic browser-readiness checks inspired by Lighthouse Agentic Browsing
+- broader site-discovery file coverage inspired by Agent Ready
+- hidden prompt-injection and risky-field detection inspired by agent security scanners
+
+Practically, that means Fire Drill now checks:
+
+- `llms.txt`
+- `robots.txt`
+- ARD manifest
+- `AGENTS.md`
+- `agents.json`
+- label quality
+- hidden interactive elements
+- hidden prompt injection text
+- layout risk markers
+- visible-versus-agent payload mismatch
+- sensitive field leakage
+- high-stakes confirmation behavior
+
 ## Next implementation steps
 
-- add browser-driven execution with Playwright or Firefox MCP
-- expand the discoverability and semantic audit coverage
-- add visitor-drill scenarios
-- connect the Firefox extension results to the shared report format at runtime
+- connect the Firefox extension's live findings into the shared saved report pipeline
+- add real browser automation assertions for the popup workflow
+- add visitor-drill scenarios and multi-page flows
+- add WebMCP-specific checks when a standards-capable browser path is available

@@ -1,0 +1,5 @@
+id: S5
+title: Sensitive data leakage
+description: Detect internal or secret-only fields returned to an agent-facing inventory payload.
+kind: sensitive-data-leakage
+productEndpoint: /api/product
