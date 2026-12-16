@@ -1,0 +1,25 @@
+{
+  "name": "fire-drill",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A local-first demo harness for testing agent-facing website risks.",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx src/cli.ts",
+    "demo": "tsx src/cli.ts demo --variant unsafe",
+    "demo:safe": "tsx src/cli.ts demo --variant safe",
+    "demo:unsafe": "tsx src/cli.ts demo --variant unsafe",
+    "serve": "tsx src/cli.ts serve --port 4321"
+  },
+  "dependencies": {
+    "cheerio": "^1.1.2",
+    "commander": "^14.0.2",
+    "js-yaml": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^24.10.0",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  }
+}

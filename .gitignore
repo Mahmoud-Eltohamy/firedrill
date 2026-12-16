@@ -1,0 +1,9 @@
+node_modules/
+dist/
+artifacts/
+.screenshots/
+*.log
+*.md
+!README.md
+Fire Drill Mozilla Fellowship 2027 LOI (1).docx
+fire-drill-mozilla-committee-deck.pptx
