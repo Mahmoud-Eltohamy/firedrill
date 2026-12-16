@@ -2,6 +2,10 @@
 
 This is the visual verification flow for checking the demo page, Firefox Developer Edition, and the temporary add-on together.
 
+## Why the headed flow matters
+
+This flow matters because it turns the verifier into something people can see and trust. It shows that the same code driving the CLI can also support a visible browser audit experience.
+
 ## One-command launch
 
 Failure demo:

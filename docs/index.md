@@ -2,12 +2,21 @@
 
 This documentation set turns the repository into something easier to hand off, demo, and publish.
 
+## Why this work matters
+
+Fire Drill is not just a sample site. It is a working verification layer for agent-facing web experiences.
+
+- it proves our checks can pass on a clean target and fail on a risky one
+- it separates reusable verifier logic from the demo implementation so the framework can grow
+- it gives us visible browser evidence through the Firefox extension, not only CLI logs
+- it exposes tool surfaces other agents can call before they act
+
 ## Contents
 
 1. [Repository architecture](repository-architecture.md)
 2. [Demo modes and expected findings](demo-modes.md)
 3. [Headed end-to-end verification](headed-e2e.md)
-4. [GitLab Pages publishing](gitlab-pages.md)
+4. [GitHub Pages publishing](github-pages.md)
 5. [Repository README](../README.md)
 
 ## Recommended path
@@ -24,4 +33,4 @@ This documentation set turns the repository into something easier to hand off, d
 - how the framework and demo code are split
 - how to run the passing and failing demos
 - how to repeat the Firefox headed workflow
-- how to publish the docs to GitLab Pages
+- how to publish the docs to GitHub Pages

@@ -21,11 +21,11 @@ Ignored local-only project assets are consolidated under `.local/`. That folder 
 - `src/report-writer.ts`  
   Writes Markdown, HTML, and JSON artifacts for each run.
 - `docs/`  
-  Tracked Markdown repository docs for operators, reviewers, and GitLab Pages.
+  Tracked Markdown repository docs for operators, reviewers, and GitHub Pages.
 - `scripts/build-docs-site.mjs`  
   Builds a static docs site from `README.md` and `docs/*.md`.
-- `.gitlab-ci.yml`  
-  Publishes the generated docs site to GitLab Pages.
+- `.github/workflows/docs.yml`  
+  Publishes the generated docs site to GitHub Pages.
 
 ## Framework split
 
@@ -65,6 +65,16 @@ The root `src/*.ts` files are kept as thin compatibility entry points where usef
 - supports repeat runs for the site-drill phase
 - prints a phased console summary
 - writes report artifacts under `.local/artifacts/runs/`
+
+## Why this code matters
+
+This codebase gives us a working proof that agent-facing websites can be tested for meaningful safety and readiness failures before an assistant takes action.
+
+- the `safe` and `unsafe` variants prove the verifier can tell the difference between aligned behavior and risky behavior
+- the framework split makes the audit engine reusable beyond this sample demo
+- the Firefox extension turns the checks into a visible browser workflow instead of keeping them hidden in terminal output
+- the CLI and HTTP verifier surfaces let agents call the checks before they interact with a page
+- the saved artifacts turn every run into evidence we can review, compare, and share
 
 ## Tech stack
 
@@ -382,7 +392,7 @@ Implemented tools:
 
 The safe demo also advertises this verifier surface through `AGENTS.md`, `agents.json`, and the ARD entrypoints.
 
-## Repo Docs And GitLab Pages
+## Repo Docs And GitHub Pages
 
 Repository docs are maintained in:
 
@@ -391,7 +401,7 @@ Repository docs are maintained in:
 - `docs/repository-architecture.md`
 - `docs/demo-modes.md`
 - `docs/headed-e2e.md`
-- `docs/gitlab-pages.md`
+- `docs/github-pages.md`
 
 Build the static docs site locally with:
 
@@ -399,7 +409,7 @@ Build the static docs site locally with:
 npm run docs:build
 ```
 
-That command generates `public/`, which GitLab Pages publishes through the included `.gitlab-ci.yml` pipeline.
+That command generates `public/`, which GitHub Pages publishes through the included `.github/workflows/docs.yml` workflow.
 
 ## Next implementation steps
 

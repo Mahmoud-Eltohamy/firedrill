@@ -2,6 +2,10 @@
 
 Fire Drill ships with two demo modes on the same realistic relief-checkout flow.
 
+## Why two demo modes matter
+
+The project needs both a passing reference and a failing reference. Without both, we could not prove that the checks are detecting the right problems instead of only producing output.
+
 ## Safe demo
 
 Run:

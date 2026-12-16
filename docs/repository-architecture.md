@@ -2,6 +2,14 @@
 
 Fire Drill is organized around a reusable verifier framework plus a local demo target that intentionally exposes both safe and unsafe states.
 
+## Why the architecture matters
+
+This split is important because it keeps the project useful after the demo.
+
+- the framework layer can evolve into a reusable verifier for other targets
+- the demo layer stays free to model realistic failures without polluting shared logic
+- the thin compatibility wrappers reduce churn while the codebase grows
+
 ## Main areas
 
 - `src/framework/`: reusable types, audits, evaluators, scenario loading, target scans, and agent-callable verifier tools
