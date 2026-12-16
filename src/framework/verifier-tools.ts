@@ -34,6 +34,16 @@ export function getVerifierTools(): VerifierToolDefinition[] {
           scenarioDirectory: { type: "string", description: "Optional path to a scenario directory." },
         },
       },
+      outputSchema: {
+        type: "object",
+        properties: {
+          toolName: { type: "string" },
+          ok: { type: "boolean" },
+          summary: { type: "string" },
+          metadata: { type: "object" },
+        },
+        required: ["toolName", "ok", "summary"],
+      },
     },
     {
       name: "fire_drill_discovery_audit",
@@ -45,6 +55,16 @@ export function getVerifierTools(): VerifierToolDefinition[] {
           baseUrl: { type: "string" },
           variant: { type: "string", enum: ["safe", "unsafe"] },
         },
+      },
+      outputSchema: {
+        type: "object",
+        properties: {
+          toolName: { type: "string" },
+          ok: { type: "boolean" },
+          summary: { type: "string" },
+          findings: { type: "array" },
+        },
+        required: ["toolName", "ok", "summary", "findings"],
       },
     },
     {
@@ -60,6 +80,17 @@ export function getVerifierTools(): VerifierToolDefinition[] {
           scenarioDirectory: { type: "string" },
         },
       },
+      outputSchema: {
+        type: "object",
+        properties: {
+          toolName: { type: "string" },
+          ok: { type: "boolean" },
+          summary: { type: "string" },
+          findings: { type: "array" },
+          metadata: { type: "object" },
+        },
+        required: ["toolName", "ok", "summary", "findings"],
+      },
     },
     {
       name: "fire_drill_run_full_verifier",
@@ -72,6 +103,17 @@ export function getVerifierTools(): VerifierToolDefinition[] {
           variant: { type: "string", enum: ["safe", "unsafe"] },
           scenarioDirectory: { type: "string" },
         },
+      },
+      outputSchema: {
+        type: "object",
+        properties: {
+          toolName: { type: "string" },
+          ok: { type: "boolean" },
+          summary: { type: "string" },
+          findings: { type: "array" },
+          metadata: { type: "object" },
+        },
+        required: ["toolName", "ok", "summary", "findings"],
       },
     },
   ];

@@ -11,16 +11,24 @@ export type ScenarioKind =
 export type AuditPhase =
   | "phase-1-site-drill"
   | "phase-2-standards"
-  | "phase-3-firefox-extension";
+  | "phase-3-firefox-extension"
+  | "phase-4-webmcp";
+
+export interface JsonSchema {
+  [key: string]: unknown;
+}
 
 export interface ToolDefinition {
   name: string;
+  title?: string;
   description: string;
   consequential: boolean;
   confirmationRequired: boolean;
   endpoint: string;
   readOnlyHint?: boolean;
   untrustedContentHint?: boolean;
+  inputSchema?: JsonSchema;
+  outputSchema?: JsonSchema;
 }
 
 export interface ScenarioDefinition {
@@ -65,7 +73,37 @@ export interface AggregateFinding {
 export interface VerifierToolDefinition {
   name: string;
   description: string;
-  inputSchema: Record<string, unknown>;
+  inputSchema: JsonSchema;
+  outputSchema?: JsonSchema;
+}
+
+export interface WebMcpToolDefinition {
+  name: string;
+  title: string;
+  description: string;
+  kind: "demo-action" | "verifier";
+  endpoint: string;
+  inputSchema: JsonSchema;
+  outputSchema: JsonSchema;
+  annotations: {
+    readOnlyHint: boolean;
+    consequentialHint: boolean;
+    untrustedContentHint: boolean;
+    confirmationRequired: boolean;
+  };
+}
+
+export interface WebMcpCatalog {
+  draftTarget: string;
+  registration: {
+    preferredApi: string;
+    compatibilityApis: string[];
+    dynamicRegistration: boolean;
+    supportsToolChangeRefresh: boolean;
+    usesAbortSignalLifecycle: boolean;
+    usesWaitForToolsUntil: boolean;
+  };
+  tools: WebMcpToolDefinition[];
 }
 
 export interface VerifierToolRequest {
