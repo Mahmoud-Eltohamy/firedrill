@@ -3,6 +3,8 @@ async function getActiveTab() {
   return tabs[0];
 }
 
+const { buildVariantAwareUrl, getVariantFromTabUrl } = globalThis.FireDrillBackgroundUtils;
+
 function summarizeFindings(payload) {
   if (!payload || payload.error) {
     return {
@@ -88,11 +90,11 @@ async function runAudit() {
     type: "fire-drill:audit-page"
   });
 
-  const origin = new URL(tab.url).origin;
+  const variant = getVariantFromTabUrl(tab.url);
 
   async function fetchText(path) {
     try {
-      const response = await fetch(`${origin}${path}`);
+      const response = await fetch(buildVariantAwareUrl(tab.url, path));
       return response.text();
     } catch (error) {
       return `Fetch failed: ${String(error)}`;
@@ -101,7 +103,7 @@ async function runAudit() {
 
   async function fetchJson(path) {
     try {
-      const response = await fetch(`${origin}${path}`);
+      const response = await fetch(buildVariantAwareUrl(tab.url, path));
       return response.json();
     } catch (error) {
       return { error: String(error) };
@@ -115,6 +117,7 @@ async function runAudit() {
   const agentsJson = await fetchJson("/.well-known/agents.json");
 
   const payload = {
+    variant,
     page: pageResult,
     llmsText,
     robotsText,

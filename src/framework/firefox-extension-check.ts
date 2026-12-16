@@ -33,12 +33,13 @@ async function fileExists(filePath: string): Promise<boolean> {
 export async function runFirefoxExtensionChecks(): Promise<Finding[]> {
   const root = path.join(process.cwd(), "extensions", "firefox");
   const manifestPath = path.join(root, "manifest.json");
+  const backgroundUtilsPath = path.join(root, "background-utils.js");
   const backgroundPath = path.join(root, "background.js");
   const popupPath = path.join(root, "popup.html");
   const popupScriptPath = path.join(root, "popup.js");
   const contentScriptPath = path.join(root, "content-script.js");
 
-  const files = [manifestPath, backgroundPath, popupPath, popupScriptPath, contentScriptPath];
+  const files = [manifestPath, backgroundUtilsPath, backgroundPath, popupPath, popupScriptPath, contentScriptPath];
   const filePresence = await Promise.all(files.map((file) => fileExists(file)));
   const missingFiles = files.filter((_, index) => !filePresence[index]).map((file) => path.basename(file));
 
