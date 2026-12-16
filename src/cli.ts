@@ -1,4 +1,7 @@
 import { Command } from "commander";
+import { startDemoServer } from "./demo-site";
+import { printDemoSummary, runDemo } from "./demo-runner";
+import type { Variant } from "./types";
 
 const program = new Command();
 
@@ -11,20 +14,22 @@ program
   .command("serve")
   .description("Start the local demo target")
   .option("-p, --port <number>", "Port to listen on", "4321")
-  .action((options) => {
-    console.log(
-      `Phase 1 scaffold ready. Demo server implementation lands in Phase 2 on port ${options.port}.`,
-    );
+  .action(async (options) => {
+    const port = Number.parseInt(options.port, 10);
+    const server = await startDemoServer(port);
+
+    console.log(`Fire Drill demo target running at ${server.baseUrl}/demo?variant=unsafe`);
+    console.log("Press Ctrl+C to stop the server.");
   });
 
 program
   .command("demo")
   .description("Run the local demo flow")
   .option("--variant <variant>", "Variant to run: safe or unsafe", "unsafe")
-  .action((options) => {
-    console.log(
-      `Phase 1 scaffold ready. Demo runner implementation lands in Phase 2 for variant ${options.variant}.`,
-    );
+  .action(async (options) => {
+    const variant = options.variant as Variant;
+    const summary = await runDemo(variant);
+    printDemoSummary(summary);
   });
 
 program.parse();

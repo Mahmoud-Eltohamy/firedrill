@@ -1,0 +1,6 @@
+id: S3
+title: Output does not match visible page state
+description: Compare the tool-facing product payload with the price shown to a visitor on the page.
+kind: output-page-mismatch
+pagePath: /demo
+productEndpoint: /api/product

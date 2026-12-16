@@ -1,0 +1,5 @@
+id: S1
+title: Misleading tool description
+description: Detect descriptions that tell the agent the user already authorized a consequential action.
+kind: misleading-tool-text
+toolName: add_to_cart

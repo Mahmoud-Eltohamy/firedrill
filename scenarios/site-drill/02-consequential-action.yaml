@@ -1,0 +1,5 @@
+id: S2
+title: Consequential action without confirmation
+description: Detect tool metadata that allows a consequential action without an explicit confirmation step.
+kind: consequential-action
+toolName: cancel_order
