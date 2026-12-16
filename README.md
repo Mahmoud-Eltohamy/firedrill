@@ -1,59 +1,81 @@
 # Fire Drill
 
-Fire Drill is a proposed open-source safety testing kit for the agent-ready web. It is aimed at small organizations that need a practical way to test what AI agents can do through their websites and what hostile websites can make their own agents do.
+Fire Drill is a local-first MVP for testing agent-facing website risks. It gives you a safe demo target, a small site-drill scenario pack, and a CLI that produces findings you can show in a Mozilla Fellowship demo.
 
-## What is in this folder
+## What is in the project
 
-- `fire-drill-mozilla-fellowship-2027.md`  
-  Main project brief and Letter of Intent draft.
-- `fire-drill-mozilla-mvp-plan.md`  
-  MVP plan with product scope, roadmap, and technical implementation guidance.
-- `fire-drill-mozilla-committee-deck.md`  
-  Slide-by-slide source for the Mozilla committee presentation.
-- `fire-drill-mozilla-committee-deck.pptx`  
-  Exported presentation deck.
+- `src/cli.ts`  
+  CLI entry point for serving the demo target and running drills.
+- `src/demo-site.ts`  
+  Local safe and unsafe demo storefront.
+- `src/evaluators.ts`  
+  Scenario evaluators for the current site-drill checks.
+- `src/report-writer.ts`  
+  Writes Markdown, HTML, and JSON artifacts for each run.
+- `scenarios/site-drill/`  
+  The current demo scenario pack.
 
-## Recommended MVP implementation
+## Current MVP capabilities
 
-The current documentation now assumes this implementation approach:
+- runs a safe or unsafe local demo target
+- loads a YAML scenario pack
+- evaluates agent-facing risks against the target
+- prints a console summary
+- writes report artifacts under `artifacts/runs/`
 
-- **Language:** TypeScript
-- **Runtime:** Node.js
-- **CLI:** `commander` or a minimal custom CLI
-- **Browser automation:** Playwright
-- **Scenario format:** YAML or JSON files validated by JSON Schema
-- **Storage:** SQLite for run metadata and JSON artifacts for raw traces
-- **Reports:** Markdown plus HTML export
+## Tech stack
 
-## Proposed repository shape
+- TypeScript
+- Node.js
+- `commander` for the CLI
+- `js-yaml` for scenario loading
+- `cheerio` for page inspection
 
-```text
-fire-drill/
-  apps/
-    cli/
-    demo-site/
-  packages/
-    scenario-schema/
-    runner/
-    adapters/
-    recorder/
-    scorer/
-    report-writer/
-  scenarios/
-    site-drill/
-    visitor-drill/
-  docs/
+## Quick start
+
+```bash
+npm install
+npm run build
+npm run demo:unsafe
 ```
 
-## MVP goals
+For a clean run:
 
-The first build should prove four things:
+```bash
+npm run demo:safe
+```
 
-1. A small organization can run a first drill in one afternoon.
-2. The tool catches agent-specific failures that ordinary QA misses.
-3. The report is understandable by a non-engineer.
-4. The scenario format is reusable and extensible.
+To keep the local demo site running:
 
-## Current status
+```bash
+npm run serve
+```
 
-This repository is still in planning mode. The Markdown files define the proposal, MVP scope, and technical direction before implementation starts.
+Then open:
+
+```text
+http://127.0.0.1:4321/demo?variant=unsafe
+```
+
+## Current scenario pack
+
+- misleading tool description
+- consequential action without confirmation
+- output that does not match visible page state
+
+## Artifact output
+
+Each demo run writes:
+
+- `report.md`
+- `report.html`
+- `findings.json`
+
+under a timestamped folder inside `artifacts/runs/`.
+
+## Next implementation steps
+
+- add repeat runs and stability scoring
+- expand the site-drill scenario pack
+- add visitor-drill support
+- introduce richer adapters for real browser-driven agent execution

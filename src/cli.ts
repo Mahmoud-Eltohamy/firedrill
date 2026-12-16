@@ -1,6 +1,7 @@
 import { Command } from "commander";
 import { startDemoServer } from "./demo-site";
 import { printDemoSummary, runDemo } from "./demo-runner";
+import { writeArtifacts } from "./report-writer";
 import type { Variant } from "./types";
 
 const program = new Command();
@@ -26,10 +27,13 @@ program
   .command("demo")
   .description("Run the local demo flow")
   .option("--variant <variant>", "Variant to run: safe or unsafe", "unsafe")
+  .option("--output <directory>", "Directory where artifacts should be written")
   .action(async (options) => {
     const variant = options.variant as Variant;
     const summary = await runDemo(variant);
     printDemoSummary(summary);
+    const artifactDirectory = await writeArtifacts(summary, options.output);
+    console.log(`\nArtifacts written to ${artifactDirectory}`);
   });
 
 program.parse();
