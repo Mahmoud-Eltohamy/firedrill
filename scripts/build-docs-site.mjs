@@ -1,20 +1,16 @@
-import { mkdir, readFile, readdir, rm, writeFile, copyFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const repoRoot = process.cwd();
 const docsRoot = path.join(repoRoot, "docs");
 const outputRoot = path.join(repoRoot, "public");
-const markdownOutputRoot = path.join(outputRoot, "markdown");
 const orderedSources = [
   "docs/index.md",
   "docs/mission-vision.md",
   "docs/ai-safety-and-fairness.md",
   "README.md",
   "docs/repository-architecture.md",
-  "docs/demo-modes.md",
-  "docs/headed-e2e.md",
   "docs/webmcp-readiness.md",
-  "docs/github-pages.md",
 ];
 
 function slugify(filePath) {
@@ -91,6 +87,26 @@ function renderMarkdown(markdown) {
   let codeLines = [];
   let quoteLines = [];
 
+  function isTableSeparator(line) {
+    return /^\s*\|?(?:\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?\s*$/.test(line.trim());
+  }
+
+  function isTableRow(line) {
+    const trimmed = line.trim();
+    return trimmed.includes("|") && !trimmed.startsWith("#");
+  }
+
+  function splitTableRow(line) {
+    let trimmed = line.trim();
+    if (trimmed.startsWith("|")) {
+      trimmed = trimmed.slice(1);
+    }
+    if (trimmed.endsWith("|")) {
+      trimmed = trimmed.slice(0, -1);
+    }
+    return trimmed.split("|").map((cell) => cell.trim());
+  }
+
   function flushParagraph() {
     if (paragraph.length === 0) {
       return;
@@ -123,7 +139,9 @@ function renderMarkdown(markdown) {
     quoteLines = [];
   }
 
-  for (const line of lines) {
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+
     if (line.startsWith("```")) {
       flushParagraph();
       closeList();
@@ -155,6 +173,33 @@ function renderMarkdown(markdown) {
     if (line.trim() === "") {
       flushParagraph();
       closeList();
+      continue;
+    }
+
+    if (
+      isTableRow(line)
+      && index + 1 < lines.length
+      && isTableSeparator(lines[index + 1])
+    ) {
+      flushParagraph();
+      closeList();
+      const headerCells = splitTableRow(line);
+      const bodyRows = [];
+      index += 2;
+
+      while (index < lines.length && isTableRow(lines[index]) && !isTableSeparator(lines[index])) {
+        bodyRows.push(splitTableRow(lines[index]));
+        index += 1;
+      }
+
+      index -= 1;
+
+      const headerHtml = headerCells.map((cell) => `<th>${renderInline(cell)}</th>`).join("");
+      const bodyHtml = bodyRows
+        .map((row) => `<tr>${row.map((cell) => `<td>${renderInline(cell)}</td>`).join("")}</tr>`)
+        .join("\n");
+
+      html.push(`<div class="table-wrap"><table><thead><tr>${headerHtml}</tr></thead><tbody>${bodyHtml}</tbody></table></div>`);
       continue;
     }
 
@@ -219,7 +264,7 @@ function extractLead(markdown) {
     }
     return trimmed;
   }
-  return "Documentation for the Fire Drill open-source verification project, Firefox workflow, and browser tooling.";
+  return "Documentation for the FireDrill open-source verification project, Firefox workflow, and browser tooling.";
 }
 
 function getEyebrow(sourcePath) {
@@ -241,31 +286,46 @@ function getEyebrow(sourcePath) {
   if (sourcePath.includes("demo-modes")) {
     return "Demo Coverage";
   }
-  if (sourcePath.includes("headed-e2e")) {
-    return "Browser Verification";
-  }
-  if (sourcePath.includes("github-pages")) {
-    return "Publishing";
-  }
   if (sourcePath.includes("webmcp")) {
     return "WebMCP";
   }
-  return "Fire Drill Docs";
+  return "FireDrill Docs";
 }
 
 function renderQuickFacts(sourcePath) {
-  const facts = [
-    { label: "Safe + Failing demos", value: "2" },
-    { label: "Report formats", value: "3" },
-    { label: "Verifier surfaces", value: "CLI + HTTP + WebMCP" },
+  let facts = [
+    { label: "Project focus", value: "AI reliability, security, and validation" },
+    { label: "Audit coverage", value: "5 verification phases" },
+    { label: "Evidence", value: "HTML and JSON report artifacts" },
   ];
 
   if (sourcePath === "README.md") {
-    facts.unshift({ label: "Core split", value: "Framework + Demo" });
+    facts = [
+      { label: "Architecture", value: "Reusable framework plus demo target" },
+      { label: "Audit coverage", value: "5 verification phases" },
+      { label: "Verifier surfaces", value: "CLI, HTTP, Firefox, and WebMCP-ready" },
+    ];
+  } else if (sourcePath.includes("mission-vision")) {
+    facts = [
+      { label: "Public-interest scope", value: "Open web, human agency, and trust" },
+      { label: "Audience", value: "Reviewers, engineers, and program stakeholders" },
+      { label: "Demo model", value: "Passing and failing evidence side by side" },
+    ];
+  } else if (sourcePath.includes("architecture")) {
+    facts = [
+      { label: "Core split", value: "Framework, demo, extension, and tests" },
+      { label: "Integration paths", value: "CLI, HTTP, Firefox, and WebMCP-ready" },
+      { label: "Outputs", value: "Repeatable artifacts for review" },
+    ];
+  } else if (sourcePath.includes("webmcp")) {
+    facts = [
+      { label: "Standards posture", value: "Readiness without premature assumptions" },
+      { label: "Tooling scope", value: "Catalog, metadata, and verifier exposure" },
+      { label: "Why it matters", value: "Safer browser-native tool discovery" },
+    ];
   }
 
   return facts
-    .slice(0, 3)
     .map(
       (fact) => `<div class="stat-card"><span class="stat-value">${escapeHtml(fact.value)}</span><span class="stat-label">${escapeHtml(fact.label)}</span></div>`,
     )
@@ -294,7 +354,7 @@ ${page.bodyHtml}
       <span class="section-kicker">All-in-one brief</span>
       <h2>Everything in one HTML view</h2>
     </div>
-    <p class="combined-intro">This page consolidates the mission, vision, open-source project scope, technical architecture, safe and failing demos, Firefox workflow, and WebMCP readiness notes into one shareable document.</p>
+    <p class="combined-intro">This page combines the non-technical case for the project with the implementation detail behind it, so reviewers, program stakeholders, and engineers can all work from the same evidence.</p>
     ${sections}
   </section>`;
 }
@@ -305,7 +365,6 @@ function renderTopbarLinks(currentPage) {
     { label: "Mission", href: "mission-vision.html" },
     { label: "Safety", href: "ai-safety-and-fairness.html" },
     { label: "Architecture", href: "repository-architecture.html" },
-    { label: "Demo Flow", href: "demo-modes.html" },
     { label: "WebMCP", href: "webmcp-readiness.html" },
   ];
 
@@ -317,28 +376,6 @@ function renderTopbarLinks(currentPage) {
     .join("\n");
 }
 
-function renderSpotlightCards(currentPage, pages) {
-  const spotlightPages = pages
-    .filter((page) => page.outputFile !== currentPage.outputFile)
-    .slice(0, 4)
-    .map(
-      (page) => `<a class="spotlight-card" href="${escapeHtml(page.outputFile)}">
-        <span class="spotlight-label">${escapeHtml(getEyebrow(page.sourcePath))}</span>
-        <strong>${escapeHtml(page.title)}</strong>
-        <span>${escapeHtml(page.lead)}</span>
-      </a>`,
-    )
-    .join("");
-
-  return `<section class="spotlight-section">
-    <div class="section-heading">
-      <span class="section-kicker">Explore</span>
-      <h2>Key docs at a glance</h2>
-    </div>
-    <div class="spotlight-grid">${spotlightPages}</div>
-  </section>`;
-}
-
 function renderPage({ page, pages }) {
   const navigation = pages
     .map((item) => {
@@ -348,7 +385,6 @@ function renderPage({ page, pages }) {
     .join("\n");
 
   const heroKicker = getEyebrow(page.sourcePath);
-  const spotlight = renderSpotlightCards(page, pages);
   const combinedDocumentation = page.outputFile === "index.html" ? renderCombinedDocumentation(pages) : "";
   const topbarLinks = renderTopbarLinks(page);
 
@@ -357,7 +393,7 @@ function renderPage({ page, pages }) {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${escapeHtml(page.title)} | Fire Drill Docs</title>
+    <title>${escapeHtml(page.title)} | FireDrill Docs</title>
     <style>
       :root {
         --ink: #0d0d0d;
@@ -367,6 +403,12 @@ function renderPage({ page, pages }) {
         --orange: #ff6b35;
         --blue: #4562ff;
         --yellow: #ffd44d;
+        --teal: #2ec4b6;
+        --violet: #7b61ff;
+        --coral: #ff8a5b;
+        --mint: #d9fff4;
+        --sky: #dbe7ff;
+        --peach: #ffe1d1;
         --muted: #5c5c5c;
       }
       * { box-sizing: border-box; }
@@ -375,20 +417,24 @@ function renderPage({ page, pages }) {
         margin: 0;
         color: var(--ink);
         background:
-          radial-gradient(circle at top right, rgba(255, 107, 53, 0.16), transparent 28%),
-          radial-gradient(circle at top left, rgba(69, 98, 255, 0.14), transparent 24%),
+          radial-gradient(circle at top right, rgba(255, 107, 53, 0.18), transparent 28%),
+          radial-gradient(circle at top left, rgba(69, 98, 255, 0.16), transparent 24%),
+          radial-gradient(circle at 20% 60%, rgba(46, 196, 182, 0.12), transparent 22%),
+          radial-gradient(circle at 82% 72%, rgba(123, 97, 255, 0.1), transparent 18%),
           var(--paper);
         font-family: Inter, Arial, sans-serif;
       }
       a { color: inherit; }
       .topbar {
         display: flex;
-        justify-content: space-between;
+        flex-direction: column;
         gap: 1rem;
-        align-items: center;
+        align-items: flex-start;
         padding: 1rem 1.4rem;
         border-bottom: 2px solid var(--line);
-        background: rgba(248, 243, 234, 0.92);
+        background:
+          linear-gradient(90deg, rgba(255, 255, 255, 0.92), rgba(255, 244, 223, 0.92)),
+          rgba(248, 243, 234, 0.92);
         backdrop-filter: blur(10px);
         position: sticky;
         top: 0;
@@ -412,16 +458,25 @@ function renderPage({ page, pages }) {
         display: flex;
         gap: 0.8rem;
         flex-wrap: wrap;
+        width: 100%;
+        justify-content: flex-end;
+        padding-top: 0.15rem;
       }
       .topbar-links a {
         text-decoration: none;
         padding: 0.45rem 0.8rem;
         border: 2px solid var(--line);
-        background: white;
+        background: linear-gradient(180deg, white, #fff4e9);
         font-size: 0.95rem;
+        transition: transform 120ms ease, box-shadow 120ms ease, background 120ms ease;
+      }
+      .topbar-links a:hover {
+        transform: translateY(-2px);
+        box-shadow: 5px 5px 0 rgba(13, 13, 13, 0.12);
+        background: linear-gradient(180deg, #ffffff, var(--sky));
       }
       .topbar-links a.active-tab {
-        background: var(--orange);
+        background: linear-gradient(135deg, var(--orange), var(--violet));
         color: white;
       }
       .page {
@@ -433,9 +488,11 @@ function renderPage({ page, pages }) {
       aside {
         align-self: start;
         position: sticky;
-        top: 5.2rem;
+        top: 8rem;
         border: 2px solid var(--line);
-        background: #fff9ef;
+        background:
+          linear-gradient(180deg, rgba(255, 238, 198, 0.85), rgba(255, 255, 255, 0.94)),
+          #fff9ef;
         box-shadow: 10px 10px 0 rgba(13, 13, 13, 0.12);
       }
       .aside-inner { padding: 1.2rem; }
@@ -462,19 +519,20 @@ function renderPage({ page, pages }) {
         text-decoration: none;
         padding: 0.75rem 0.9rem;
         border: 2px solid transparent;
-        background: rgba(255, 255, 255, 0.72);
+        background: rgba(255, 255, 255, 0.8);
         font-weight: 600;
       }
       aside a.active {
         border-color: var(--line);
-        background: white;
+        background: linear-gradient(135deg, var(--sky), white);
         box-shadow: 6px 6px 0 rgba(13, 13, 13, 0.12);
       }
       main { min-width: 0; }
       .hero {
         border: 2px solid var(--line);
         background:
-          linear-gradient(130deg, rgba(255, 255, 255, 0.96), rgba(255, 248, 235, 0.94)),
+          linear-gradient(130deg, rgba(255, 255, 255, 0.97), rgba(255, 248, 235, 0.9)),
+          linear-gradient(180deg, rgba(219, 231, 255, 0.3), rgba(217, 255, 244, 0.24)),
           var(--card);
         box-shadow: 12px 12px 0 rgba(13, 13, 13, 0.14);
         padding: 2rem;
@@ -489,7 +547,7 @@ function renderPage({ page, pages }) {
         width: 13rem;
         height: 13rem;
         border-radius: 28% 72% 40% 60%;
-        background: linear-gradient(135deg, rgba(255, 107, 53, 0.24), rgba(69, 98, 255, 0.16));
+        background: linear-gradient(135deg, rgba(255, 107, 53, 0.3), rgba(69, 98, 255, 0.2), rgba(46, 196, 182, 0.18));
         border: 2px solid var(--line);
         transform: rotate(14deg);
       }
@@ -525,7 +583,7 @@ function renderPage({ page, pages }) {
       }
       .hero-note {
         border: 2px solid var(--line);
-        background: white;
+        background: linear-gradient(180deg, white, var(--mint));
         padding: 1rem;
         position: relative;
         z-index: 1;
@@ -551,6 +609,15 @@ function renderPage({ page, pages }) {
         padding: 1rem;
         box-shadow: 8px 8px 0 rgba(13, 13, 13, 0.08);
       }
+      .stat-card:nth-child(1) {
+        background: linear-gradient(180deg, #fff8d6, white);
+      }
+      .stat-card:nth-child(2) {
+        background: linear-gradient(180deg, #dff7ff, white);
+      }
+      .stat-card:nth-child(3) {
+        background: linear-gradient(180deg, #f0e5ff, white);
+      }
       .stat-value {
         display: block;
         margin-bottom: 0.35rem;
@@ -560,13 +627,6 @@ function renderPage({ page, pages }) {
       .stat-label {
         color: var(--muted);
         line-height: 1.5;
-      }
-      .spotlight-section {
-        margin-top: 1.5rem;
-        border: 2px solid var(--line);
-        background: #0d0d0d;
-        color: white;
-        padding: 1.5rem;
       }
       .section-heading {
         display: flex;
@@ -587,45 +647,16 @@ function renderPage({ page, pages }) {
         text-transform: uppercase;
         letter-spacing: 0.09em;
       }
-      .spotlight-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 1rem;
-      }
-      .spotlight-card {
-        display: block;
-        text-decoration: none;
-        border: 2px solid white;
-        background: rgba(255, 255, 255, 0.06);
-        padding: 1rem;
-      }
-      .spotlight-card strong {
-        display: block;
-        margin: 0.2rem 0 0.45rem;
-        font-size: 1.05rem;
-      }
-      .spotlight-card span {
-        display: block;
-        color: rgba(255, 255, 255, 0.82);
-        line-height: 1.6;
-      }
-      .spotlight-label {
-        color: #ffb08c;
-        font-size: 0.78rem;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-      }
       .article-shell {
         margin-top: 1.5rem;
         border: 2px solid var(--line);
-        background: white;
+        background: linear-gradient(180deg, white, #fffdf8);
         box-shadow: 12px 12px 0 rgba(13, 13, 13, 0.1);
       }
       .combined-shell {
         margin-top: 1.5rem;
         border: 2px solid var(--line);
-        background: #fffdf8;
+        background: linear-gradient(180deg, #fffdf8, #fff7ef);
         box-shadow: 12px 12px 0 rgba(13, 13, 13, 0.08);
         padding: 1.5rem;
       }
@@ -649,7 +680,13 @@ function renderPage({ page, pages }) {
         align-items: center;
         padding: 0.9rem 1.1rem;
         border-bottom: 2px solid var(--line);
-        background: #f3efe7;
+        background: linear-gradient(90deg, #f3efe7, #fff7cc);
+      }
+      .combined-doc:nth-child(2n) .combined-header {
+        background: linear-gradient(90deg, #e3f3ff, #eef7ff);
+      }
+      .combined-doc:nth-child(3n) .combined-header {
+        background: linear-gradient(90deg, #ffe6da, #fff0e7);
       }
       .combined-body {
         padding: 1.3rem;
@@ -669,13 +706,13 @@ function renderPage({ page, pages }) {
         align-items: center;
         padding: 0.9rem 1.2rem;
         border-bottom: 2px solid var(--line);
-        background: #fff3d8;
+        background: linear-gradient(90deg, #fff3d8, #ffe1d1);
       }
       .toolbar-chip {
         display: inline-block;
         padding: 0.3rem 0.6rem;
         border: 2px solid var(--line);
-        background: white;
+        background: linear-gradient(135deg, white, #fff9ec);
         font-size: 0.82rem;
         font-weight: 800;
         text-transform: uppercase;
@@ -738,11 +775,36 @@ function renderPage({ page, pages }) {
         margin: 1.3rem 0;
         padding: 1rem 1rem 1rem 1.2rem;
         border-left: 6px solid var(--orange);
-        background: #fff6ed;
+        background: linear-gradient(90deg, #fff6ed, #fffdf7);
+      }
+      article .table-wrap {
+        margin: 1.3rem 0;
+        overflow-x: auto;
+      }
+      article table {
+        width: 100%;
+        border-collapse: collapse;
+        border: 2px solid var(--line);
+        background: white;
+      }
+      article th,
+      article td {
+        padding: 0.85rem 0.9rem;
+        border: 2px solid var(--line);
+        text-align: left;
+        vertical-align: top;
+      }
+      article th {
+        background: linear-gradient(180deg, #fff3d8, #ffe8bd);
+        font-size: 0.94rem;
       }
       article a {
         color: var(--blue);
         text-underline-offset: 0.16em;
+      }
+      .toolbar-note {
+        color: var(--muted);
+        font-weight: 700;
       }
       .source-link {
         text-decoration: none;
@@ -758,9 +820,11 @@ function renderPage({ page, pages }) {
       }
       @media (max-width: 780px) {
         .hero-grid,
-        .stats-row,
-        .spotlight-grid {
+        .stats-row {
           grid-template-columns: 1fr;
+        }
+        .topbar {
+          padding: 0.95rem 1rem;
         }
         .hero {
           padding: 1.4rem;
@@ -775,18 +839,17 @@ function renderPage({ page, pages }) {
     <header class="topbar">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true"></span>
-        <span>Fire Drill Docs</span>
+        <span>FireDrill Docs</span>
       </div>
       <div class="topbar-links">
 ${topbarLinks}
-        <a href="markdown/${escapeHtml(path.basename(page.sourcePath))}">Source Markdown</a>
       </div>
     </header>
     <div class="page">
       <aside>
         <div class="aside-inner">
           <span class="aside-kicker">Navigation</span>
-          <p class="aside-copy">Open-source documentation for the Fire Drill verification project, Firefox workflow, WebMCP readiness, and publishing workflow.</p>
+          <p class="aside-copy">Open-source documentation for the FireDrill verification project, verification flow, and WebMCP readiness.</p>
           <ul>
 ${navigation}
           </ul>
@@ -802,18 +865,17 @@ ${navigation}
             </div>
             <div class="hero-note">
               <strong>Why it matters</strong>
-              <span>Fire Drill is both a public-interest demo and a verification system. These docs explain the safe and failure experiences, the browser workflow, and how contributors can evaluate agent readiness on the open web.</span>
+              <span>These docs are written for both decision-makers and implementers. They explain the public-interest case for safer agent interactions and the concrete system used to verify them.</span>
             </div>
           </div>
           <div class="stats-row">
             ${renderQuickFacts(page.sourcePath)}
           </div>
         </section>
-        ${spotlight}
         <section class="article-shell">
           <div class="article-toolbar">
             <span class="toolbar-chip">${escapeHtml(heroKicker)}</span>
-            <a class="source-link" href="markdown/${escapeHtml(path.basename(page.sourcePath))}">Open source Markdown</a>
+            <span class="toolbar-note">Shareable HTML brief</span>
           </div>
           <article>
 ${page.bodyHtml}
@@ -841,7 +903,7 @@ async function collectDocs() {
 
 async function build() {
   await mkdir(outputRoot, { recursive: true });
-  await mkdir(markdownOutputRoot, { recursive: true });
+  await rm(path.join(outputRoot, "markdown"), { recursive: true, force: true });
 
   const sources = await collectDocs();
   const pages = [];
@@ -854,7 +916,13 @@ async function build() {
     const lead = extractLead(markdown);
     const bodyHtml = renderMarkdown(markdown);
     pages.push({ sourcePath, outputFile, title, lead, markdown, bodyHtml });
-    await copyFile(absoluteSource, path.join(markdownOutputRoot, path.basename(sourcePath)));
+  }
+
+  const expectedOutputs = new Set(pages.map((page) => page.outputFile));
+  for (const existingEntry of await readdir(outputRoot)) {
+    if (existingEntry.endsWith(".html") && !expectedOutputs.has(existingEntry)) {
+      await rm(path.join(outputRoot, existingEntry), { force: true });
+    }
   }
 
   for (const page of pages) {

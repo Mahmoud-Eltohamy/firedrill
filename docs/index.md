@@ -1,10 +1,10 @@
-# Fire Drill Documentation
+# FireDrill Documentation
 
-This documentation explains what Fire Drill does, how to run it, and how to show the difference between a trustworthy agent experience and a risky one.
+This documentation explains what FireDrill does, how to run it, and how to show the difference between a trustworthy agent experience and a risky one.
 
-## Why Fire Drill exists
+## Why FireDrill exists
 
-Fire Drill is more than a sample site. It is an open-source verification layer for websites and web apps that expect AI agents to read content, use tools, or take actions on behalf of people.
+FireDrill is more than a sample site. It is an open-source verification layer for websites and web apps that expect AI agents to read content, use tools, or take actions on behalf of people.
 
 - it proves our checks can pass on a clean target and fail on a risky one
 - it separates reusable verifier logic from the demo implementation so the framework can grow
@@ -18,11 +18,8 @@ Fire Drill is more than a sample site. It is an open-source verification layer f
 1. [Mission and vision](mission-vision.md)
 2. [AI safety and fairness](ai-safety-and-fairness.md)
 3. [Repository architecture](repository-architecture.md)
-4. [Demo modes and expected findings](demo-modes.md)
-5. [Headed end-to-end verification](headed-e2e.md)
-6. [WebMCP readiness](webmcp-readiness.md)
-7. [GitHub Pages publishing](github-pages.md)
-8. [Repository README](../README.md)
+4. [WebMCP readiness](webmcp-readiness.md)
+5. [Repository README](../README.md)
 
 ## Recommended path
 
@@ -30,15 +27,11 @@ Fire Drill is more than a sample site. It is an open-source verification layer f
 2. Verify the project with `npm run build` and `npm test`.
 3. Run the clean reference demo with `npm run demo:safe`.
 4. Run the failure demo with `npm run demo:unsafe`.
-5. Launch the headed Firefox walkthrough with `npm run headed:unsafe`.
-6. Build the static docs site with `npm run docs:build`.
+5. Build the static docs site with `npm run docs:build`.
 
-## What these docs cover
-
-- how the framework and demo code are split
-- how the mission, vision, and Mozilla-facing problem statement fit the implementation
-- how Fire Drill implements AI safety today and where fairness still needs more work
-- how to run the passing and failing demos
-- how to repeat the Firefox headed workflow
-- how Fire Drill approaches WebMCP readiness
-- how to publish the docs to GitHub Pages
+| Main question | What FireDrill provides |
+| --- | --- |
+| Why does this project matter now? | An open-source way to evaluate AI reliability, security, and validation on agent-facing websites |
+| How do we know the checks are real? | Safe and unsafe demos, repeatable reports, and visible exported evidence |
+| What kinds of failures can be caught? | Detection of hidden prompt injection, unsafe actions, weak discovery files, and policy mismatches |
+| How is the system built and extended? | Reusable framework modules, verifier tools, and WebMCP readiness checks |

@@ -1,6 +1,6 @@
 # Repository Architecture
 
-Fire Drill is organized around a reusable verification framework plus a local demo target that intentionally exposes both safe and unsafe states.
+FireDrill is organized around a reusable verification framework plus a local demo target that intentionally exposes both safe and unsafe states.
 
 ## Why the architecture matters
 
@@ -47,7 +47,7 @@ Direct bias and disparate-impact testing are not yet implemented as first-class 
 
 ## Agent integration points
 
-Fire Drill exposes agent-callable verifier tools through CLI, HTTP, and a WebMCP-ready path:
+FireDrill exposes agent-callable verifier tools through CLI, HTTP, and a WebMCP-ready path:
 
 - `npx tsx src/cli.ts tools`
 - `npx tsx src/cli.ts verify --tool ...`

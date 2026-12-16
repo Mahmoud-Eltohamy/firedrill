@@ -1,13 +1,13 @@
 # AI Safety And Fairness
 
-Fire Drill is built with AI safety in mind today, and with fairness explicitly in scope, but those two areas are not implemented at the same depth yet.
+FireDrill is built with AI safety in mind today, and with fairness explicitly in scope, but those two areas are not implemented at the same depth yet.
 
 ## Short answer
 
 - **AI safety:** directly implemented in the framework and scanner
 - **Fairness:** partially supported today, but not yet a full standalone audit layer
 
-## How Fire Drill implements AI safety today
+## How FireDrill implements AI safety today
 
 The current framework already checks several concrete safety properties for agent-facing websites.
 
@@ -55,7 +55,7 @@ These checks live in [`src/framework/safety-fairness-audit.ts`](../src/framework
 
 ## Where fairness fits today
 
-Fire Drill currently supports fairness mostly through **transparency, validation, and accessibility-oriented checks**, not through direct bias measurement.
+FireDrill currently supports fairness mostly through **transparency, validation, and accessibility-oriented checks**, not through direct bias measurement.
 
 That means the framework already helps with:
 
@@ -69,14 +69,14 @@ These are important fairness-adjacent properties because they improve reviewabil
 
 ## What is not implemented yet
 
-Fire Drill does **not** currently provide:
+FireDrill does **not** currently provide:
 
 - demographic bias testing
 - outcome comparisons across personas or population groups
 - fairness benchmarks across language, region, or disability contexts
 - protected-attribute simulation or disparate-impact scoring
 
-That gap should be stated clearly. Fire Drill is already useful for AI safety and validation, and it now includes persona, language, and agency consistency audits, but it is not yet a complete fairness evaluation suite.
+That gap should be stated clearly. FireDrill is already useful for AI safety and validation, and it now includes persona, language, and agency consistency audits, but it is not yet a complete fairness evaluation suite.
 
 ## Recommended fairness roadmap
 
@@ -91,4 +91,4 @@ If fairness becomes a next-phase goal, the clean path is:
 
 The most accurate description today is:
 
-Fire Drill is an open-source framework for **AI reliability, security, validation, and agent-safety checks**, with fairness kept in scope through transparency and accessibility work, and with deeper fairness auditing planned as a future expansion.
+FireDrill is an open-source framework for **AI reliability, security, validation, and agent-safety checks**, with fairness kept in scope through transparency and accessibility work, and with deeper fairness auditing planned as a future expansion.
