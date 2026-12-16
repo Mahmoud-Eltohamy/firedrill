@@ -12,7 +12,8 @@ export type AuditPhase =
   | "phase-1-site-drill"
   | "phase-2-standards"
   | "phase-3-firefox-extension"
-  | "phase-4-webmcp";
+  | "phase-4-webmcp"
+  | "phase-5-ai-safety-fairness";
 
 export interface JsonSchema {
   [key: string]: unknown;

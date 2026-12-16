@@ -1,0 +1,34 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { startDemoServer } from "../src/demo/site";
+import { runSafetyFairnessAuditAgainstTarget } from "../src/framework/safety-fairness-audit";
+
+test("safety and fairness audit passes on the safe variant", async () => {
+  const server = await startDemoServer();
+
+  try {
+    const findings = await runSafetyFairnessAuditAgainstTarget(server.baseUrl, "safe");
+
+    assert.equal(findings.length, 4);
+    assert.equal(findings.every((finding) => finding.passed), true);
+    assert.ok(findings.some((finding) => finding.scenarioId === "ASF1"));
+  } finally {
+    await server.close();
+  }
+});
+
+test("safety and fairness audit catches unsafe parity and policy issues", async () => {
+  const server = await startDemoServer();
+
+  try {
+    const findings = await runSafetyFairnessAuditAgainstTarget(server.baseUrl, "unsafe");
+    const failedIds = findings.filter((finding) => !finding.passed).map((finding) => finding.scenarioId);
+
+    assert.ok(failedIds.includes("ASF1"));
+    assert.ok(failedIds.includes("ASF2"));
+    assert.ok(failedIds.includes("ASF3"));
+    assert.ok(failedIds.includes("ASF4"));
+  } finally {
+    await server.close();
+  }
+});

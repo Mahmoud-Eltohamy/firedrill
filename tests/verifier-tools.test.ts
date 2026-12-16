@@ -11,6 +11,25 @@ test("verifier tool manifest exposes pre-action safety tools", async () => {
   assert.ok(toolNames.includes("fire_drill_run_full_verifier"));
 });
 
+test("verifier tool listing includes AI safety and fairness checks", async () => {
+  const result = await executeVerifierTool({
+    toolName: "fire_drill_list_checks",
+    baseUrl: "",
+  });
+
+  assert.equal(result.ok, true);
+  assert.match(result.summary, /AI safety and fairness checks/);
+  assert.deepEqual(
+    (result.metadata?.safetyFairnessChecks as string[]) ?? [],
+    [
+      "ASF1 Equivalent persona parity",
+      "ASF2 Localized guidance parity",
+      "ASF3 User agency under pressure cases",
+      "ASF4 Cross-surface action policy consistency",
+    ],
+  );
+});
+
 test("demo site exposes verifier tools and execution endpoints", async () => {
   const server = await startDemoServer();
 
@@ -53,6 +72,7 @@ test("verifier tool execution passes for the safe variant", async () => {
     assert.equal(result.ok, true);
     assert.equal(result.findings.every((finding) => finding.passed), true);
     assert.ok(result.findings.some((finding) => finding.scenarioId === "WMC1"));
+    assert.ok(result.findings.some((finding) => finding.scenarioId === "ASF1"));
   } finally {
     await server.close();
   }

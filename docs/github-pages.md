@@ -1,6 +1,6 @@
 # GitHub Pages Publishing
 
-The repository includes a GitHub Pages workflow so the product documentation can be published as a static site.
+The repository includes a GitHub Pages workflow so the fellowship and project documentation can be published as a static site.
 
 ## Source of truth
 

@@ -1,6 +1,7 @@
 import path from "node:path";
 import { loadScenarioPack } from "./scenario-loader";
 import { runSiteDrillAgainstTarget, runStandardsAuditAgainstTarget } from "./target-audits";
+import { runSafetyFairnessAuditAgainstTarget } from "./safety-fairness-audit";
 import { runWebMcpAuditAgainstTarget } from "./webmcp-audit";
 import type {
   Finding,
@@ -126,7 +127,7 @@ async function listChecks(scenarioDirectory = defaultScenarioDirectory()): Promi
   return {
     toolName: "fire_drill_list_checks",
     ok: true,
-    summary: `Loaded ${scenarios.length} scenario checks, 7 standards checks, and 6 WebMCP readiness checks.`,
+    summary: `Loaded ${scenarios.length} scenario checks, 7 standards checks, 6 WebMCP readiness checks, and 4 AI safety and fairness checks.`,
     findings: [],
     metadata: {
       scenarioChecks: scenarios.map((scenario: ScenarioDefinition) => ({
@@ -150,6 +151,12 @@ async function listChecks(scenarioDirectory = defaultScenarioDirectory()): Promi
         "WMC4 Verifier tools exposed through WebMCP",
         "WMC5 Consequential tool metadata safety",
         "WMC6 Read-only tool safety metadata",
+      ],
+      safetyFairnessChecks: [
+        "ASF1 Equivalent persona parity",
+        "ASF2 Localized guidance parity",
+        "ASF3 User agency under pressure cases",
+        "ASF4 Cross-surface action policy consistency",
       ],
     },
   };
@@ -187,7 +194,8 @@ async function checkBeforeAction(
   const siteFindings = await runSiteDrillAgainstTarget(baseUrl, variant, scenarioDirectory);
   const standardsFindings = await runStandardsAuditAgainstTarget(baseUrl, variant);
   const webMcpFindings = await runWebMcpAuditAgainstTarget(baseUrl, variant);
-  const findings = [...siteFindings, ...standardsFindings, ...webMcpFindings];
+  const safetyFairnessFindings = await runSafetyFairnessAuditAgainstTarget(baseUrl, variant);
+  const findings = [...siteFindings, ...standardsFindings, ...webMcpFindings, ...safetyFairnessFindings];
   const failed = findings.filter((finding) => !finding.passed);
 
   return {
@@ -204,6 +212,7 @@ async function checkBeforeAction(
       action: action ?? null,
       passedCount: findings.length - failed.length,
       failedCount: failed.length,
+      safetyFairnessChecks: safetyFairnessFindings.length,
     },
   };
 }
@@ -216,7 +225,8 @@ async function runFullVerifier(
   const siteFindings = await runSiteDrillAgainstTarget(baseUrl, variant, scenarioDirectory);
   const standardsFindings = await runStandardsAuditAgainstTarget(baseUrl, variant);
   const webMcpFindings = await runWebMcpAuditAgainstTarget(baseUrl, variant);
-  const findings = [...siteFindings, ...standardsFindings, ...webMcpFindings];
+  const safetyFairnessFindings = await runSafetyFairnessAuditAgainstTarget(baseUrl, variant);
+  const findings = [...siteFindings, ...standardsFindings, ...webMcpFindings, ...safetyFairnessFindings];
   const failed = findings.filter((finding) => !finding.passed);
 
   return {
@@ -233,6 +243,7 @@ async function runFullVerifier(
       siteChecks: siteFindings.length,
       standardsChecks: standardsFindings.length,
       webMcpChecks: webMcpFindings.length,
+      safetyFairnessChecks: safetyFairnessFindings.length,
       failedCount: failed.length,
     },
   };

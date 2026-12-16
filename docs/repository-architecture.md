@@ -4,7 +4,7 @@ Fire Drill is organized around a reusable verification framework plus a local de
 
 ## Why the architecture matters
 
-This split is important because it keeps the project useful after the demo.
+This split is important because it keeps the open-source verifier useful after the demo.
 
 - the framework layer can evolve into a reusable verifier for other targets
 - the demo layer stays free to model realistic failures without polluting shared logic
@@ -18,7 +18,7 @@ This split is important because it keeps the project useful after the demo.
 - `extensions/firefox/`: Firefox add-on popup, background logic, and content script
 - `scenarios/site-drill/`: YAML-defined scenario checks
 - `tests/`: CLI, full audit, extension, and verifier-tool coverage
-- `docs/`: tracked Markdown documentation for operators and reviewers
+- `docs/`: tracked Markdown documentation for contributors, reviewers, and fellowship materials
 
 ## Verification flow
 
@@ -28,6 +28,22 @@ This split is important because it keeps the project useful after the demo.
 4. Firefox extension checks validate the local add-on package.
 5. WebMCP readiness checks inspect schema quality, registration hooks, and safety metadata.
 6. Reports are written under `.local/artifacts/runs/`.
+
+## Safety and fairness in the code
+
+AI safety is enforced directly in the current implementation:
+
+- [`src/framework/evaluators.ts`](../src/framework/evaluators.ts) checks confirmation rules, hidden prompt injection, hidden controls, output mismatches, and sensitive data leakage
+- [`src/framework/target-audits.ts`](../src/framework/target-audits.ts) checks discovery files, labeling quality, and layout stability
+- [`src/framework/webmcp-audit.ts`](../src/framework/webmcp-audit.ts) checks tool schemas and safety metadata for browser-native tool registration
+
+Fairness is present today mainly through transparency and accessibility checks, especially:
+
+- visible versus machine-facing output validation
+- confirmation and policy clarity
+- accessible labeling quality
+
+Direct bias and disparate-impact testing are not yet implemented as first-class scanner phases.
 
 ## Agent integration points
 

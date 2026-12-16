@@ -46,6 +46,7 @@ test("CLI writes phased reports end to end", async () => {
     assert.match(result.stdout, /Phase 1 - Site Drill Core/);
     assert.match(result.stdout, /Phase 2 - Standards and Discoverability/);
     assert.match(result.stdout, /Phase 3 - Firefox Extension Package/);
+    assert.match(result.stdout, /Phase 5 - AI Safety and Fairness/);
     assert.match(result.stdout, /Artifacts written to/);
 
     const entries = await readdir(outputRoot, { withFileTypes: true });

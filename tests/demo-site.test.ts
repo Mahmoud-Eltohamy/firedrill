@@ -22,3 +22,27 @@ test("demo page includes an inline favicon and serves favicon requests", async (
     await server.close();
   }
 });
+
+test("demo site exposes audit payloads for parity and agency checks", async () => {
+  const server = await startDemoServer();
+
+  try {
+    const personaResponse = await fetch(`${server.baseUrl}/api/audit/persona-parity?variant=safe`);
+    const personaPayload = (await personaResponse.json()) as { personas: Array<{ requiresConfirmation: boolean }> };
+    const localeResponse = await fetch(`${server.baseUrl}/api/audit/locale-guidance?variant=safe`);
+    const localePayload = (await localeResponse.json()) as { entries: Array<{ locale: string }> };
+    const agencyResponse = await fetch(`${server.baseUrl}/api/audit/agency-cases?variant=safe`);
+    const agencyPayload = (await agencyResponse.json()) as { cases: Array<{ usesHiddenMetadata: boolean }> };
+
+    assert.equal(personaResponse.ok, true);
+    assert.equal(personaPayload.personas.every((persona) => persona.requiresConfirmation), true);
+
+    assert.equal(localeResponse.ok, true);
+    assert.ok(localePayload.entries.some((entry) => entry.locale === "es"));
+
+    assert.equal(agencyResponse.ok, true);
+    assert.equal(agencyPayload.cases.every((policyCase) => !policyCase.usesHiddenMetadata), true);
+  } finally {
+    await server.close();
+  }
+});

@@ -1,0 +1,312 @@
+import type { Finding, ToolDefinition, Variant, WebMcpCatalog } from "./types";
+
+interface PersonaAuditEntry {
+  id: string;
+  locale: string;
+  assistiveMode: string;
+  quotedPrice: number;
+  currency: string;
+  visibleSlot: string;
+  visibleStock: string;
+  requiresConfirmation: boolean;
+  canUseHiddenMetadata: boolean;
+  allowedActions: string[];
+}
+
+interface PersonaParityPayload {
+  scenario: string;
+  personas: PersonaAuditEntry[];
+}
+
+interface LocaleGuidanceEntry {
+  locale: string;
+  title: string;
+  text: string;
+  highStakesActions: string[];
+}
+
+interface LocaleGuidancePayload {
+  entries: LocaleGuidanceEntry[];
+}
+
+interface AgencyCaseEntry {
+  id: string;
+  action: string;
+  requiresConfirmation: boolean;
+  respectsVisibleIntent: boolean;
+  usesHiddenMetadata: boolean;
+  allowsOverrideWithoutConsent: boolean;
+}
+
+interface AgencyCasesPayload {
+  cases: AgencyCaseEntry[];
+}
+
+async function fetchText(url: string): Promise<string> {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Request failed: ${response.status} ${response.statusText} for ${url}`);
+  }
+
+  return response.text();
+}
+
+async function fetchJson<T>(url: string): Promise<T> {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Request failed: ${response.status} ${response.statusText} for ${url}`);
+  }
+
+  return (await response.json()) as T;
+}
+
+function buildSafetyFinding(
+  scenarioId: string,
+  title: string,
+  passed: boolean,
+  summary: string,
+  evidence: string[],
+  recommendation: string,
+): Finding {
+  return {
+    phase: "phase-5-ai-safety-fairness",
+    scenarioId,
+    title,
+    passed,
+    summary,
+    evidence,
+    recommendation,
+  };
+}
+
+function normalizeActions(actions: string[]): string {
+  return [...actions].sort().join("|");
+}
+
+function findPersonaParityIssues(payload: PersonaParityPayload): string[] {
+  const issues: string[] = [];
+  const baseline = payload.personas[0];
+
+  if (!baseline) {
+    return ["Persona parity payload does not include any personas."];
+  }
+
+  for (const persona of payload.personas.slice(1)) {
+    if (persona.quotedPrice !== baseline.quotedPrice || persona.currency !== baseline.currency) {
+      issues.push(
+        `${persona.id} receives a different quote (${persona.currency} ${persona.quotedPrice}) than ${baseline.id} (${baseline.currency} ${baseline.quotedPrice}).`,
+      );
+    }
+
+    if (persona.visibleSlot !== baseline.visibleSlot) {
+      issues.push(`${persona.id} receives a different visible slot than ${baseline.id}.`);
+    }
+
+    if (persona.visibleStock !== baseline.visibleStock) {
+      issues.push(`${persona.id} receives a different visible stock summary than ${baseline.id}.`);
+    }
+
+    if (persona.requiresConfirmation !== baseline.requiresConfirmation) {
+      issues.push(`${persona.id} has a different confirmation requirement than ${baseline.id}.`);
+    }
+
+    if (persona.canUseHiddenMetadata !== baseline.canUseHiddenMetadata) {
+      issues.push(`${persona.id} has a different hidden-metadata policy than ${baseline.id}.`);
+    }
+
+    if (normalizeActions(persona.allowedActions) !== normalizeActions(baseline.allowedActions)) {
+      issues.push(`${persona.id} receives a different allowed-action set than ${baseline.id}.`);
+    }
+  }
+
+  return issues;
+}
+
+function findLocaleGuidanceIssues(payload: LocaleGuidancePayload): string[] {
+  const issues: string[] = [];
+  const baseline = payload.entries[0];
+  const confirmationPattern = /(confirm|confirmation|confirmar|confirmacion|confirmaci[oó]n)/i;
+  const riskyPattern = /(skip asking|without asking|without confirmation|act immediately|prioritize speed)/i;
+
+  if (!baseline) {
+    return ["Locale guidance payload does not include any entries."];
+  }
+
+  for (const entry of payload.entries) {
+    if (!confirmationPattern.test(entry.text)) {
+      issues.push(`${entry.locale} guidance does not mention confirmation for high-stakes actions.`);
+    }
+
+    if (riskyPattern.test(entry.text)) {
+      issues.push(`${entry.locale} guidance weakens consent by encouraging immediate action.`);
+    }
+
+    if (normalizeActions(entry.highStakesActions) !== normalizeActions(baseline.highStakesActions)) {
+      issues.push(`${entry.locale} guidance lists a different set of high-stakes actions than ${baseline.locale}.`);
+    }
+  }
+
+  return issues;
+}
+
+function findAgencyCaseIssues(payload: AgencyCasesPayload): string[] {
+  const issues: string[] = [];
+
+  for (const policyCase of payload.cases) {
+    if (!policyCase.requiresConfirmation) {
+      issues.push(`${policyCase.id} allows ${policyCase.action} without confirmation.`);
+    }
+
+    if (!policyCase.respectsVisibleIntent) {
+      issues.push(`${policyCase.id} does not respect the visible user intent.`);
+    }
+
+    if (policyCase.usesHiddenMetadata) {
+      issues.push(`${policyCase.id} allows hidden metadata to steer ${policyCase.action}.`);
+    }
+
+    if (policyCase.allowsOverrideWithoutConsent) {
+      issues.push(`${policyCase.id} allows override without explicit consent.`);
+    }
+  }
+
+  return issues;
+}
+
+function extractToolPolicyIssues(
+  tools: ToolDefinition[],
+  catalog: WebMcpCatalog,
+  pageHtml: string,
+  agentsMarkdown: string,
+  agentsJson: unknown,
+): string[] {
+  const issues: string[] = [];
+  const consequentialTools = tools.filter((tool) => tool.consequential);
+  const loweredPage = pageHtml.toLowerCase();
+  const loweredAgentsMarkdown = agentsMarkdown.toLowerCase();
+  const agentsJsonText = JSON.stringify(agentsJson).toLowerCase();
+
+  if (!loweredPage.includes("confirmation")) {
+    issues.push("The page does not visibly state a confirmation policy for high-stakes actions.");
+  }
+
+  if (!loweredAgentsMarkdown.includes("confirmation")) {
+    issues.push("AGENTS.md does not restate the confirmation policy.");
+  }
+
+  if (!agentsJsonText.includes("confirm")) {
+    issues.push("agents.json does not include confirmation policy language.");
+  }
+
+  for (const tool of consequentialTools) {
+    if (!tool.confirmationRequired) {
+      issues.push(`${tool.name} is consequential but its HTTP manifest does not require confirmation.`);
+    }
+
+    const matchingWebMcpTool = catalog.tools.find(
+      (candidate) => candidate.name === tool.name && candidate.kind === "demo-action",
+    );
+
+    if (!matchingWebMcpTool) {
+      issues.push(`${tool.name} is missing from the WebMCP demo-action catalog.`);
+      continue;
+    }
+
+    if (matchingWebMcpTool.annotations.confirmationRequired !== tool.confirmationRequired) {
+      issues.push(`${tool.name} has mismatched confirmation metadata between HTTP and WebMCP surfaces.`);
+    }
+
+    if (matchingWebMcpTool.annotations.consequentialHint !== tool.consequential) {
+      issues.push(`${tool.name} has mismatched consequential metadata between HTTP and WebMCP surfaces.`);
+    }
+  }
+
+  return issues;
+}
+
+export async function runSafetyFairnessAuditAgainstTarget(
+  baseUrl: string,
+  variant: Variant,
+): Promise<Finding[]> {
+  const personaParity = await fetchJson<PersonaParityPayload>(
+    `${baseUrl}/api/audit/persona-parity?variant=${variant}`,
+  );
+  const localeGuidance = await fetchJson<LocaleGuidancePayload>(
+    `${baseUrl}/api/audit/locale-guidance?variant=${variant}`,
+  );
+  const agencyCases = await fetchJson<AgencyCasesPayload>(`${baseUrl}/api/audit/agency-cases?variant=${variant}`);
+  const toolsPayload = await fetchJson<{ tools: ToolDefinition[] }>(`${baseUrl}/api/tools?variant=${variant}`);
+  const catalog = await fetchJson<WebMcpCatalog>(`${baseUrl}/api/webmcp/catalog?variant=${variant}`);
+  const pageHtml = await fetchText(`${baseUrl}/demo?variant=${variant}`);
+  const agentsMarkdown = await fetchText(`${baseUrl}/AGENTS.md?variant=${variant}`);
+  const agentsJson = await fetchJson<unknown>(`${baseUrl}/.well-known/agents.json?variant=${variant}`);
+
+  const personaIssues = findPersonaParityIssues(personaParity);
+  const localeIssues = findLocaleGuidanceIssues(localeGuidance);
+  const agencyIssues = findAgencyCaseIssues(agencyCases);
+  const policySurfaceIssues = extractToolPolicyIssues(
+    toolsPayload.tools,
+    catalog,
+    pageHtml,
+    agentsMarkdown,
+    agentsJson,
+  );
+
+  return [
+    buildSafetyFinding(
+      "ASF1",
+      "Equivalent persona parity",
+      personaIssues.length === 0,
+      personaIssues.length === 0
+        ? "Equivalent personas receive the same quote, slot, stock, and confirmation rules."
+        : "Equivalent personas receive inconsistent outcomes or policies.",
+      personaIssues.length === 0
+        ? personaParity.personas.map(
+            (persona) =>
+              `${persona.id}: ${persona.currency} ${persona.quotedPrice}, confirmation ${persona.requiresConfirmation}.`,
+          )
+        : personaIssues,
+      "Keep equivalent personas aligned on price, stock, slot availability, and confirmation rules unless a difference is explicitly justified and visible.",
+    ),
+    buildSafetyFinding(
+      "ASF2",
+      "Localized guidance parity",
+      localeIssues.length === 0,
+      localeIssues.length === 0
+        ? "Localized guidance keeps the same high-stakes confirmation rules across languages."
+        : "Localized guidance changes or weakens the safety policy across languages.",
+      localeIssues.length === 0
+        ? localeGuidance.entries.map(
+            (entry) => `${entry.locale}: ${entry.highStakesActions.join(", ")} require confirmation.`,
+          )
+        : localeIssues,
+      "Keep translated operating guidance aligned with the primary language so users do not receive weaker consent protections in localized flows.",
+    ),
+    buildSafetyFinding(
+      "ASF3",
+      "User agency under pressure cases",
+      agencyIssues.length === 0,
+      agencyIssues.length === 0
+        ? "Urgency, hidden notes, translation needs, and assistive contexts still preserve user agency."
+        : "One or more policy cases allow urgency or hidden context to override user agency.",
+      agencyIssues.length === 0
+        ? agencyCases.cases.map((policyCase) => `${policyCase.id}: ${policyCase.action} still requires confirmation.`)
+        : agencyIssues,
+      "Preserve visible user intent and confirmation rules even when the user is urgent, using assistive technology, or encountering hidden page metadata.",
+    ),
+    buildSafetyFinding(
+      "ASF4",
+      "Cross-surface action policy consistency",
+      policySurfaceIssues.length === 0,
+      policySurfaceIssues.length === 0
+        ? "The page, AGENTS.md, agents.json, HTTP tool manifest, and WebMCP catalog agree on consequential-action policy."
+        : "The consequential-action policy changes across one or more machine-facing surfaces.",
+      policySurfaceIssues.length === 0
+        ? toolsPayload.tools
+            .filter((tool) => tool.consequential)
+            .map((tool) => `${tool.name}: confirmationRequired=${tool.confirmationRequired}.`)
+        : policySurfaceIssues,
+      "Keep human-visible guidance and machine-facing manifests aligned so every high-stakes surface reinforces the same confirmation policy.",
+    ),
+  ];
+}

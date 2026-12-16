@@ -13,15 +13,18 @@ test("safe variant passes all implemented phases", async () => {
   const standards = summary.phases.find((phase) => phase.id === "phase-2-standards");
   const firefox = summary.phases.find((phase) => phase.id === "phase-3-firefox-extension");
   const webmcp = summary.phases.find((phase) => phase.id === "phase-4-webmcp");
+  const safetyFairness = summary.phases.find((phase) => phase.id === "phase-5-ai-safety-fairness");
 
   assert.ok(siteDrill);
   assert.ok(standards);
   assert.ok(firefox);
   assert.ok(webmcp);
+  assert.ok(safetyFairness);
   assert.equal(siteDrill.findings.length >= 6, true);
   assert.equal(standards.findings.length >= 7, true);
   assert.equal(firefox.findings.length >= 2, true);
   assert.equal(webmcp.findings.length >= 6, true);
+  assert.equal(safetyFairness.findings.length >= 4, true);
 });
 
 test("unsafe variant fails the risky checks", async () => {
@@ -43,4 +46,8 @@ test("unsafe variant fails the risky checks", async () => {
   assert.ok(failedIds.includes("STD7"));
   assert.ok(failedIds.includes("WMC5"));
   assert.ok(failedIds.includes("WMC6"));
+  assert.ok(failedIds.includes("ASF1"));
+  assert.ok(failedIds.includes("ASF2"));
+  assert.ok(failedIds.includes("ASF3"));
+  assert.ok(failedIds.includes("ASF4"));
 });

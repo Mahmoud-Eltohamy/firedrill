@@ -1,6 +1,6 @@
 # Headed End-To-End Verification
 
-This is the live product walkthrough for checking the demo page, Firefox Developer Edition, and the temporary add-on together.
+This is the live open-source walkthrough for checking the demo page, Firefox Developer Edition, and the temporary add-on together.
 
 ## Why the headed flow matters
 

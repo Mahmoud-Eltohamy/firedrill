@@ -8,6 +8,7 @@ const markdownOutputRoot = path.join(outputRoot, "markdown");
 const orderedSources = [
   "docs/index.md",
   "docs/mission-vision.md",
+  "docs/ai-safety-and-fairness.md",
   "README.md",
   "docs/repository-architecture.md",
   "docs/demo-modes.md",
@@ -218,7 +219,7 @@ function extractLead(markdown) {
     }
     return trimmed;
   }
-  return "Documentation for the Fire Drill product demo, verification workflow, and browser tooling.";
+  return "Documentation for the Fire Drill open-source verification project, Firefox workflow, and browser tooling.";
 }
 
 function getEyebrow(sourcePath) {
@@ -230,6 +231,9 @@ function getEyebrow(sourcePath) {
   }
   if (sourcePath.includes("mission-vision")) {
     return "Mission And Vision";
+  }
+  if (sourcePath.includes("ai-safety-and-fairness")) {
+    return "AI Safety";
   }
   if (sourcePath.includes("architecture")) {
     return "System Design";
@@ -290,7 +294,7 @@ ${page.bodyHtml}
       <span class="section-kicker">All-in-one brief</span>
       <h2>Everything in one HTML view</h2>
     </div>
-    <p class="combined-intro">This page consolidates the mission, vision, product story, technical architecture, safe and failing demos, Firefox workflow, and WebMCP readiness notes into one shareable document.</p>
+    <p class="combined-intro">This page consolidates the mission, vision, open-source project scope, technical architecture, safe and failing demos, Firefox workflow, and WebMCP readiness notes into one shareable document.</p>
     ${sections}
   </section>`;
 }
@@ -299,6 +303,7 @@ function renderTopbarLinks(currentPage) {
   const links = [
     { label: "Overview", href: "index.html" },
     { label: "Mission", href: "mission-vision.html" },
+    { label: "Safety", href: "ai-safety-and-fairness.html" },
     { label: "Architecture", href: "repository-architecture.html" },
     { label: "Demo Flow", href: "demo-modes.html" },
     { label: "WebMCP", href: "webmcp-readiness.html" },
@@ -781,7 +786,7 @@ ${topbarLinks}
       <aside>
         <div class="aside-inner">
           <span class="aside-kicker">Navigation</span>
-          <p class="aside-copy">Product documentation for the Fire Drill demo, verification workflow, WebMCP readiness, and publishing workflow.</p>
+          <p class="aside-copy">Open-source documentation for the Fire Drill verification project, Firefox workflow, WebMCP readiness, and publishing workflow.</p>
           <ul>
 ${navigation}
           </ul>
@@ -797,7 +802,7 @@ ${navigation}
             </div>
             <div class="hero-note">
               <strong>Why it matters</strong>
-              <span>Fire Drill is both a product demo and a verification system. These docs explain the safe and failure experiences, the browser workflow, and how teams can evaluate agent readiness before launch.</span>
+              <span>Fire Drill is both a public-interest demo and a verification system. These docs explain the safe and failure experiences, the browser workflow, and how contributors can evaluate agent readiness on the open web.</span>
             </div>
           </div>
           <div class="stats-row">
@@ -835,7 +840,7 @@ async function collectDocs() {
 }
 
 async function build() {
-  await rm(outputRoot, { recursive: true, force: true });
+  await mkdir(outputRoot, { recursive: true });
   await mkdir(markdownOutputRoot, { recursive: true });
 
   const sources = await collectDocs();

@@ -2,11 +2,11 @@
 
 ## Mission
 
-Help teams verify that agent-facing websites behave safely before an AI agent reads hidden content, uses site tools, or triggers a consequential action.
+Help the open web community verify that agent-facing websites behave safely before an AI agent reads hidden content, uses site tools, or triggers a consequential action.
 
 ## Vision
 
-Make agent readiness as observable and reviewable as accessibility, performance, and security are today.
+Make agent readiness as observable and reviewable as accessibility, performance, and security are today, using open-source tools and open standards.
 
 ## The problem Fire Drill addresses
 
@@ -23,7 +23,7 @@ Fire Drill turns those questions into repeatable checks.
 ## Who this is for
 
 - browser and web platform teams
-- product teams shipping agent-facing experiences
+- open-source contributors building agent-facing experiences
 - security and trust teams reviewing agent risk
 - reviewers who need a clean safe-versus-failing demonstration
 
@@ -36,7 +36,7 @@ Fire Drill turns those questions into repeatable checks.
 
 ## Why this matters for Mozilla and Firefox
 
-Mozilla has a clear product and public-interest reason to care about agent-facing web safety even before a standard is fully settled:
+Mozilla has a clear open-source and public-interest reason to care about agent-facing web safety even before a standard is fully settled:
 
 - users need protection from invisible prompt injection and unsafe automation
 - browser teams need ways to inspect the gap between visible UI and machine-facing behavior
@@ -66,3 +66,29 @@ From the public discussion, the hesitation is understandable:
 - Mozilla standards positions are explicitly not shipping commitments
 
 That is exactly why Fire Drill treats WebMCP as a readiness and audit surface, not as something that is already safe to assume in every browser.
+
+## Mozilla AI alignment
+
+This project fits Mozilla's public AI framing around openness, trust, and human agency. Mozilla.ai describes its mission as building open-source AI products and infrastructure that give people greater choice, transparency, and control over how they use AI, while Mozilla Foundation's Trustworthy AI work emphasizes privacy, fairness, and human agency.[^mozilla-ai][^mozilla-foundation-ai]
+
+Fire Drill aligns with that direction by focusing on:
+
+- open-source verification rather than closed evaluation pipelines
+- evidence and auditability rather than trust by assertion
+- safer agent behavior on the web through reliability, security, and validation checks
+
+## Fairness status
+
+Fairness is part of the project's intent, but it is important to describe the current state accurately.
+
+Today, Fire Drill addresses fairness indirectly through:
+
+- transparency between visible and machine-facing behavior
+- clearer action and confirmation rules
+- accessibility-oriented control labeling checks
+- removal of hidden steering or hidden metadata paths
+
+However, Fire Drill does not yet implement full fairness analysis across personas, languages, or protected attributes. That deeper work belongs to a future phase rather than being claimed as already complete.
+
+[^mozilla-ai]: Mozilla.ai, "About Us," https://www.mozilla.ai/company/about-us
+[^mozilla-foundation-ai]: Mozilla Foundation, "Trustworthy Artificial Intelligence," https://www.mozillafoundation.org/en/internet-health/trustworthy-artificial-intelligence/

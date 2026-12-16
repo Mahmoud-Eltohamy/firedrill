@@ -1,8 +1,8 @@
 # Fire Drill
 
-Fire Drill helps teams verify whether a website is ready for AI agents before those agents read, reason, or take action. It combines a realistic demo experience, a browser extension, and exportable reports so product teams can see both successful and failing outcomes with the same codebase.
+Fire Drill is an open-source verification project for AI reliability, security, and validation on agent-facing websites. It combines a realistic demo target, a Firefox extension, and exportable reports so contributors and reviewers can inspect both passing and failing outcomes with the same codebase.
 
-The included demo is an emergency-relief checkout flow built to surface the issues that matter most in agent-facing products: unsafe action handling, weak discovery signals, hidden prompt injection, data leakage, and mismatches between what a page shows and what an agent receives.
+The included demo is an emergency-relief checkout flow built to surface issues that matter in trustworthy AI on the open web: unsafe action handling, weak discovery signals, hidden prompt injection, data leakage, and mismatches between what a page shows and what an agent receives.
 
 The codebase is now split so the reusable verifier framework lives under `src/framework/` and the sample website plus browser launchers live under `src/demo/`.
 
@@ -68,15 +68,56 @@ The root `src/*.ts` files are kept as thin compatibility entry points where usef
 - prints a phased console summary
 - writes report artifacts under `.local/artifacts/runs/`
 
-## Why teams use Fire Drill
+## Why Fire Drill matters
 
-Fire Drill gives product, security, and platform teams a practical way to show that an agent-facing experience behaves safely before it is trusted with real actions.
+Fire Drill is designed as open-source infrastructure for evaluating whether AI agents can interact with websites safely and transparently.
 
 - the `safe` and `unsafe` variants prove the verifier can tell the difference between aligned behavior and risky behavior
 - the framework split makes the audit engine reusable beyond this sample demo
 - the Firefox extension turns the checks into a visible browser workflow instead of keeping them hidden in terminal output
 - the CLI, HTTP, and WebMCP-ready surfaces let agents call the checks before they interact with a page
-- the saved artifacts turn every run into evidence we can review, compare, and share
+- the saved artifacts turn every run into evidence contributors, reviewers, and researchers can review, compare, and share
+
+## AI safety and fairness
+
+Yes, AI safety is already a core part of the framework. Fairness is in scope too, but it is only partially implemented today and the docs should be explicit about that.
+
+What Fire Drill currently enforces in code:
+
+- confirmation before consequential actions
+- detection of misleading tool descriptions and unsafe tool metadata
+- hidden prompt-injection detection
+- sensitive data leakage detection
+- visible page versus agent payload validation
+- discovery-file quality checks for safer agent operation
+- accessible labeling checks for interactive controls
+- equivalent-persona parity checks for quote and policy consistency
+- localized guidance parity checks across languages
+- pressure-case audits that preserve user agency under urgency or hidden context
+- cross-surface policy consistency checks across page copy, manifests, and tool catalogs
+
+What this supports from a fairness perspective today:
+
+- consistency between what users see and what agents receive
+- clearer and more reviewable action policies
+- reduced exposure to hidden steering and opaque metadata
+- better accessibility signals through control labeling checks
+
+What is not fully implemented yet:
+
+- demographic bias audits
+- disparate-impact analysis across user groups
+- multilingual or cultural fairness checks
+- outcome-comparison testing across personas or protected attributes
+
+So the honest position is: Fire Drill already implements strong AI safety checks, and it supports fairness indirectly through transparency, validation, and accessibility checks, but it does not yet provide a full fairness scanner on its own.
+
+The current AI safety and fairness phase includes four concrete audits:
+
+- `ASF1` Equivalent persona parity
+- `ASF2` Localized guidance parity
+- `ASF3` User agency under pressure cases
+- `ASF4` Cross-surface action policy consistency
 
 ## Tech stack
 

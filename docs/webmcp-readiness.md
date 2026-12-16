@@ -1,6 +1,6 @@
 # WebMCP Readiness
 
-Fire Drill now includes a WebMCP-ready path for teams that want to prepare for browser-native tool registration.
+Fire Drill now includes a WebMCP-ready path for open-source contributors and reviewers who want to prepare for browser-native tool registration.
 
 ## What Fire Drill adds today
 
@@ -11,7 +11,7 @@ Fire Drill now includes a WebMCP-ready path for teams that want to prepare for b
 
 ## Why it matters
 
-WebMCP creates a path for websites to publish tools directly inside the browser context. For product teams, that means agent actions can become easier to discover, easier to govern, and easier to test.
+WebMCP creates a path for websites to publish tools directly inside the browser context. For an open web verification project, that means agent actions can become easier to discover, easier to govern, and easier to test.
 
 Fire Drill uses this readiness path to answer practical questions:
 
