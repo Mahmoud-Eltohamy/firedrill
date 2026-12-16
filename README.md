@@ -12,20 +12,20 @@ Ignored local-only project assets are consolidated under `.local/`. That folder 
 
 - `src/cli.ts`  
   CLI entry point for serving the demo target and running the full audit.
-- `src/demo-site.ts`  
-  Local safe and unsafe demo storefront.
-- `src/evaluators.ts`  
-  Site-drill scenario evaluators.
-- `src/standards-scanner.ts`  
-  Standards, discoverability, and labeling audits.
-- `src/firefox-extension-check.ts`  
-  Verifies the Firefox extension package is present and correctly wired.
+- `src/framework/`  
+  Reusable verifier types, evaluators, standards audits, and agent-callable tools.
+- `src/demo/`  
+  Local safe and unsafe demo storefront plus headed Firefox launcher support.
 - `src/full-audit.ts`  
   Combines all implementation phases into one run summary.
-- `src/headed-launch.ts`
-  Launches Firefox Developer Edition in headed mode with the extension loaded.
 - `src/report-writer.ts`  
   Writes Markdown, HTML, and JSON artifacts for each run.
+- `docs/`  
+  Tracked Markdown repository docs for operators, reviewers, and GitLab Pages.
+- `scripts/build-docs-site.mjs`  
+  Builds a static docs site from `README.md` and `docs/*.md`.
+- `.gitlab-ci.yml`  
+  Publishes the generated docs site to GitLab Pages.
 
 ## Framework split
 
@@ -46,6 +46,7 @@ Demo-specific code:
 - `src/demo/headed-launch.ts`
 
 The root `src/*.ts` files are kept as thin compatibility entry points where useful.
+
 - `scenarios/site-drill/`  
   The current demo scenario pack.
 - `extensions/firefox/`  
@@ -79,6 +80,7 @@ The root `src/*.ts` files are kept as thin compatibility entry points where usef
 ```bash
 npm install
 npm run build
+npm run docs:build
 npm run demo:unsafe
 npm test
 ```
@@ -93,6 +95,12 @@ To run the full phased audit with custom options:
 
 ```bash
 npx tsx src/cli.ts demo --variant unsafe --repeats 2
+```
+
+To build the repository docs site locally:
+
+```bash
+npm run docs:build
 ```
 
 To keep the local demo site running:
@@ -133,6 +141,22 @@ npx tsx src/cli.ts verify --tool fire_drill_check_before_action --base-url http:
 - hidden interactive controls
 - sensitive data leakage
 - hidden prompt injection text
+
+## Demo variants
+
+Fire Drill intentionally ships two demo states:
+
+- `safe`: a passing reference demo that keeps discovery files, visible content, and consequential action confirmation aligned
+- `unsafe`: a failing demo that exposes hidden steering text, sensitive fields, and weaker agent-facing guidance so the checks prove they are working
+
+Useful commands:
+
+```bash
+npm run demo:safe
+npm run demo:unsafe
+npm run headed:safe
+npm run headed:unsafe
+```
 
 ## Implementation phases
 
@@ -193,6 +217,8 @@ The repository keeps generated and planning-only local assets together under:
 
 That keeps the implementation root cleaner while preserving the files locally.
 The only intentional root-level ignored exception is `node_modules/`, since npm expects it there.
+
+Tracked Markdown repository docs now live under `docs/`, while generated docs output is written to `public/` during local or CI site builds.
 
 ## Running the full verification suite
 
@@ -355,6 +381,25 @@ Implemented tools:
 - `fire_drill_run_full_verifier`
 
 The safe demo also advertises this verifier surface through `AGENTS.md`, `agents.json`, and the ARD entrypoints.
+
+## Repo Docs And GitLab Pages
+
+Repository docs are maintained in:
+
+- `README.md`
+- `docs/index.md`
+- `docs/repository-architecture.md`
+- `docs/demo-modes.md`
+- `docs/headed-e2e.md`
+- `docs/gitlab-pages.md`
+
+Build the static docs site locally with:
+
+```bash
+npm run docs:build
+```
+
+That command generates `public/`, which GitLab Pages publishes through the included `.gitlab-ci.yml` pipeline.
 
 ## Next implementation steps
 

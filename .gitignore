@@ -2,6 +2,9 @@ node_modules/
 dist/
 .local/
 .trae-html-share-packages/
+public/
 *.log
 *.md
 !README.md
+!docs/*.md
+!docs/**/*.md

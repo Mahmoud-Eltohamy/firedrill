@@ -5,6 +5,7 @@
   "description": "A local-first demo harness for testing agent-facing website risks.",
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "docs:build": "node scripts/build-docs-site.mjs",
     "test": "tsx --test tests/**/*.test.ts",
     "test:e2e": "tsx --test tests/**/*.test.ts",
     "dev": "tsx src/cli.ts",

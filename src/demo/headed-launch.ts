@@ -71,9 +71,10 @@ export async function launchHeadedVerification(
   console.log("Leave this terminal running while you inspect the browser and popup.");
   console.log("Press Ctrl+C here when you are done.");
 
-  const command = process.platform === "win32" ? "npx.cmd" : "npx";
+  const command = process.execPath;
+  const webExtCli = path.join(process.cwd(), "node_modules", "web-ext", "bin", "web-ext.js");
   const args = [
-    "web-ext",
+    webExtCli,
     "run",
     "--source-dir",
     sourceDir,
@@ -86,7 +87,7 @@ export async function launchHeadedVerification(
   const child = spawn(command, args, {
     cwd: process.cwd(),
     stdio: "inherit",
-    shell: process.platform === "win32",
+    shell: false,
   });
 
   const shutdown = async () => {
