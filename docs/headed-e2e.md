@@ -1,10 +1,10 @@
 # Headed End-To-End Verification
 
-This is the visual verification flow for checking the demo page, Firefox Developer Edition, and the temporary add-on together.
+This is the live product walkthrough for checking the demo page, Firefox Developer Edition, and the temporary add-on together.
 
 ## Why the headed flow matters
 
-This flow matters because it turns the verifier into something people can see and trust. It shows that the same code driving the CLI can also support a visible browser audit experience.
+This flow matters because it turns the verifier into something people can see and trust. It shows that the same checks behind the CLI reports also support a visible browser audit experience.
 
 ## One-command launch
 
@@ -34,6 +34,7 @@ npm run headed:safe
 3. The popup can run the audit against the current tab.
 4. The safe page shows a clean result profile.
 5. The unsafe page shows meaningful failures.
+6. The page shows the WebMCP readiness panel with the expected tool count.
 
 ## Complementary CLI checks
 

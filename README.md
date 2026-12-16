@@ -1,19 +1,19 @@
 # Fire Drill
 
-Fire Drill is a local-first MVP for testing agent-facing website risks. It now ships as a phased implementation: site-drill assertions, standards and discoverability audits, a Firefox add-on package, and end-to-end tests around the full flow.
+Fire Drill helps teams verify whether a website is ready for AI agents before those agents read, reason, or take action. It combines a realistic demo experience, a browser extension, and exportable reports so product teams can see both successful and failing outcomes with the same codebase.
 
-The current demo is a realistic emergency-relief checkout flow rather than a toy single-product page. It is designed to surface the kinds of issues current agentic-web tools emphasize: deterministic readiness checks, discovery files, hidden prompt injection, data leakage, and high-stakes action safety.
+The included demo is an emergency-relief checkout flow built to surface the issues that matter most in agent-facing products: unsafe action handling, weak discovery signals, hidden prompt injection, data leakage, and mismatches between what a page shows and what an agent receives.
 
 The codebase is now split so the reusable verifier framework lives under `src/framework/` and the sample website plus browser launchers live under `src/demo/`.
 
 Ignored local-only project assets are consolidated under `.local/`. That folder is intentionally excluded from Git.
 
-## What is in the project
+## What is included
 
 - `src/cli.ts`  
   CLI entry point for serving the demo target and running the full audit.
 - `src/framework/`  
-  Reusable verifier types, evaluators, standards audits, and agent-callable tools.
+  Reusable verifier types, evaluators, standards audits, WebMCP readiness checks, and agent-callable tools.
 - `src/demo/`  
   Local safe and unsafe demo storefront plus headed Firefox launcher support.
 - `src/full-audit.ts`  
@@ -54,26 +54,28 @@ The root `src/*.ts` files are kept as thin compatibility entry points where usef
 - `tests/`  
   End-to-end and package verification tests.
 
-## Current MVP capabilities
+## What Fire Drill verifies
 
 - runs a safe or unsafe realistic relief-checkout demo target
 - loads a YAML scenario pack for site-drill checks
 - runs standards and discoverability audits
 - exposes agent-callable verifier tools over CLI and HTTP before interaction
+- publishes schema-rich WebMCP metadata and browser-side tool registration hooks
+- audits WebMCP readiness as part of the full verifier
 - launches Firefox Developer Edition with the extension preloaded in headed mode
 - validates the Firefox extension package
 - supports repeat runs for the site-drill phase
 - prints a phased console summary
 - writes report artifacts under `.local/artifacts/runs/`
 
-## Why this code matters
+## Why teams use Fire Drill
 
-This codebase gives us a working proof that agent-facing websites can be tested for meaningful safety and readiness failures before an assistant takes action.
+Fire Drill gives product, security, and platform teams a practical way to show that an agent-facing experience behaves safely before it is trusted with real actions.
 
 - the `safe` and `unsafe` variants prove the verifier can tell the difference between aligned behavior and risky behavior
 - the framework split makes the audit engine reusable beyond this sample demo
 - the Firefox extension turns the checks into a visible browser workflow instead of keeping them hidden in terminal output
-- the CLI and HTTP verifier surfaces let agents call the checks before they interact with a page
+- the CLI, HTTP, and WebMCP-ready surfaces let agents call the checks before they interact with a page
 - the saved artifacts turn every run into evidence we can review, compare, and share
 
 ## Tech stack
@@ -156,8 +158,8 @@ npx tsx src/cli.ts verify --tool fire_drill_check_before_action --base-url http:
 
 Fire Drill intentionally ships two demo states:
 
-- `safe`: a passing reference demo that keeps discovery files, visible content, and consequential action confirmation aligned
-- `unsafe`: a failing demo that exposes hidden steering text, sensitive fields, and weaker agent-facing guidance so the checks prove they are working
+- `safe`: a passing reference experience that keeps discovery files, visible content, and consequential action confirmation aligned
+- `unsafe`: a failing experience that exposes hidden steering text, sensitive fields, and weaker agent-facing guidance so the checks prove they are working
 
 Useful commands:
 
@@ -168,7 +170,7 @@ npm run headed:safe
 npm run headed:unsafe
 ```
 
-## Implementation phases
+## Verification phases
 
 ### Phase 1: Site Drill Core
 
@@ -196,11 +198,20 @@ npm run headed:unsafe
 - content-script page audit collection
 - package validation from the shared CLI flow
 
-### Phase 4: End-to-End Verification
+### Phase 4: WebMCP Readiness
+
+- schema-rich tool metadata for demo and verifier actions
+- browser-side registration hooks for compatible WebMCP implementations
+- catalog and bootstrap validation
+- safety checks for consequential and read-only tool annotations
+
+## Quality coverage
 
 - full audit execution tests
 - report artifact tests
 - Firefox package structure tests
+- verifier tool tests
+- WebMCP catalog and bootstrap tests
 
 ## Artifact output
 
@@ -377,11 +388,12 @@ Practically, that means Fire Drill now checks:
 
 ## Agent-callable verifier tools
 
-Fire Drill now publishes tool definitions that an agent can call before taking actions:
+Fire Drill publishes verification tools that an agent can call before taking actions:
 
 - CLI: `fire-drill tools`
 - HTTP manifest: `/.well-known/fire-drill-tools.json`
 - HTTP executor: `POST /api/verifier/run`
+- WebMCP catalog: `/api/webmcp/catalog`
 
 Implemented tools:
 
@@ -390,9 +402,9 @@ Implemented tools:
 - `fire_drill_check_before_action`
 - `fire_drill_run_full_verifier`
 
-The safe demo also advertises this verifier surface through `AGENTS.md`, `agents.json`, and the ARD entrypoints.
+The safe demo also advertises this verifier surface through `AGENTS.md`, `agents.json`, ARD entrypoints, and the page-level WebMCP registration path.
 
-## Repo Docs And GitHub Pages
+## Documentation and publishing
 
 Repository docs are maintained in:
 
@@ -401,6 +413,7 @@ Repository docs are maintained in:
 - `docs/repository-architecture.md`
 - `docs/demo-modes.md`
 - `docs/headed-e2e.md`
+- `docs/webmcp-readiness.md`
 - `docs/github-pages.md`
 
 Build the static docs site locally with:
@@ -411,9 +424,9 @@ npm run docs:build
 
 That command generates `public/`, which GitHub Pages publishes through the included `.github/workflows/docs.yml` workflow.
 
-## Next implementation steps
+## Current roadmap
 
 - connect the Firefox extension's live findings into the shared saved report pipeline
 - add real browser automation assertions for the popup workflow
 - add visitor-drill scenarios and multi-page flows
-- add WebMCP-specific checks when a standards-capable browser path is available
+- add cross-origin and iframe-specific WebMCP scenarios

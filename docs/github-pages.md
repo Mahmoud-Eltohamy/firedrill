@@ -1,13 +1,13 @@
 # GitHub Pages Publishing
 
-The repository now includes a GitHub Pages workflow so the tracked Markdown docs can be published as a static site.
+The repository includes a GitHub Pages workflow so the product documentation can be published as a static site.
 
 ## Source of truth
 
 - `README.md`
 - `docs/*.md`
 
-These Markdown files stay in the repository as the editable source material.
+These Markdown files stay in the repository as the editable source material for the public-facing documentation.
 
 ## Local build
 
@@ -47,4 +47,5 @@ Publishing the docs matters because this project is both a codebase and a demons
 - what the verifier checks
 - why the safe and unsafe demos exist
 - how the Firefox extension fits into the workflow
+- how WebMCP readiness fits into the roadmap
 - why the framework split and agent-callable tools are important

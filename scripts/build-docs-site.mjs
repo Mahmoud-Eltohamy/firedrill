@@ -208,7 +208,7 @@ function extractLead(markdown) {
     }
     return trimmed;
   }
-  return "Documentation for the Fire Drill verifier, demo flows, and browser tooling.";
+  return "Documentation for the Fire Drill product demo, verification workflow, and browser tooling.";
 }
 
 function getEyebrow(sourcePath) {
@@ -677,7 +677,7 @@ function renderPage({ page, pages }) {
       <aside>
         <div class="aside-inner">
           <span class="aside-kicker">Navigation</span>
-          <p class="aside-copy">A stronger presentation layer for the verifier, demo flows, browser checks, and publishing workflow.</p>
+          <p class="aside-copy">Product documentation for the Fire Drill demo, verification workflow, WebMCP readiness, and publishing workflow.</p>
           <ul>
 ${navigation}
           </ul>
@@ -693,7 +693,7 @@ ${navigation}
             </div>
             <div class="hero-note">
               <strong>Why it matters</strong>
-              <span>Fire Drill is not just documentation for a demo. It explains the verification system we built, why the safe and unsafe targets exist, and how agents can use the checks before they act.</span>
+              <span>Fire Drill is both a product demo and a verification system. These docs explain the safe and failure experiences, the browser workflow, and how teams can evaluate agent readiness before launch.</span>
             </div>
           </div>
           <div class="stats-row">

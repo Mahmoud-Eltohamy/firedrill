@@ -1,6 +1,6 @@
 # Repository Architecture
 
-Fire Drill is organized around a reusable verifier framework plus a local demo target that intentionally exposes both safe and unsafe states.
+Fire Drill is organized around a reusable verification framework plus a local demo target that intentionally exposes both safe and unsafe states.
 
 ## Why the architecture matters
 
@@ -12,7 +12,7 @@ This split is important because it keeps the project useful after the demo.
 
 ## Main areas
 
-- `src/framework/`: reusable types, audits, evaluators, scenario loading, target scans, and agent-callable verifier tools
+- `src/framework/`: reusable types, audits, evaluators, scenario loading, target scans, WebMCP readiness logic, and agent-callable verifier tools
 - `src/demo/`: the relief-checkout demo server, site-drill runner, and headed Firefox launcher
 - `src/*.ts`: compatibility entry points kept thin so older imports still work
 - `extensions/firefox/`: Firefox add-on popup, background logic, and content script
@@ -26,15 +26,17 @@ This split is important because it keeps the project useful after the demo.
 2. The framework runs site-drill checks against that target.
 3. Standards audits inspect discovery and agent-facing files.
 4. Firefox extension checks validate the local add-on package.
-5. Reports are written under `.local/artifacts/runs/`.
+5. WebMCP readiness checks inspect schema quality, registration hooks, and safety metadata.
+6. Reports are written under `.local/artifacts/runs/`.
 
 ## Agent integration points
 
-Fire Drill exposes agent-callable verifier tools through both CLI and HTTP:
+Fire Drill exposes agent-callable verifier tools through CLI, HTTP, and a WebMCP-ready path:
 
 - `npx tsx src/cli.ts tools`
 - `npx tsx src/cli.ts verify --tool ...`
 - `/.well-known/fire-drill-tools.json`
 - `POST /api/verifier/run`
+- `/api/webmcp/catalog`
 
-These tools are intended to help an agent run discovery and pre-action safety checks before interacting with a site.
+These integration points are intended to help an agent run discovery and pre-action safety checks before interacting with a site.
