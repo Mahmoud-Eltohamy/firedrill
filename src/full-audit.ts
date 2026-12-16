@@ -1,7 +1,7 @@
-import { runSiteDrill } from "./demo-runner";
-import { runFirefoxExtensionChecks } from "./firefox-extension-check";
+import { runSiteDrill } from "./demo/site-drill-runner";
+import { runFirefoxExtensionChecks } from "./framework/firefox-extension-check";
 import { runStandardsAudit } from "./standards-scanner";
-import type { AggregateFinding, Finding, PhaseRun, Variant } from "./types";
+import type { AggregateFinding, Finding, PhaseRun, Variant } from "./framework/types";
 
 export interface FullAuditSummary {
   variant: Variant;

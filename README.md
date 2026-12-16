@@ -4,6 +4,8 @@ Fire Drill is a local-first MVP for testing agent-facing website risks. It now s
 
 The current demo is a realistic emergency-relief checkout flow rather than a toy single-product page. It is designed to surface the kinds of issues current agentic-web tools emphasize: deterministic readiness checks, discovery files, hidden prompt injection, data leakage, and high-stakes action safety.
 
+The codebase is now split so the reusable verifier framework lives under `src/framework/` and the sample website plus browser launchers live under `src/demo/`.
+
 Ignored local-only project assets are consolidated under `.local/`. That folder is intentionally excluded from Git.
 
 ## What is in the project
@@ -24,6 +26,26 @@ Ignored local-only project assets are consolidated under `.local/`. That folder 
   Launches Firefox Developer Edition in headed mode with the extension loaded.
 - `src/report-writer.ts`  
   Writes Markdown, HTML, and JSON artifacts for each run.
+
+## Framework split
+
+Reusable verifier code:
+
+- `src/framework/types.ts`
+- `src/framework/page-analysis.ts`
+- `src/framework/evaluators.ts`
+- `src/framework/scenario-loader.ts`
+- `src/framework/target-audits.ts`
+- `src/framework/verifier-tools.ts`
+- `src/framework/firefox-extension-check.ts`
+
+Demo-specific code:
+
+- `src/demo/site.ts`
+- `src/demo/site-drill-runner.ts`
+- `src/demo/headed-launch.ts`
+
+The root `src/*.ts` files are kept as thin compatibility entry points where useful.
 - `scenarios/site-drill/`  
   The current demo scenario pack.
 - `extensions/firefox/`  
@@ -36,6 +58,7 @@ Ignored local-only project assets are consolidated under `.local/`. That folder 
 - runs a safe or unsafe realistic relief-checkout demo target
 - loads a YAML scenario pack for site-drill checks
 - runs standards and discoverability audits
+- exposes agent-callable verifier tools over CLI and HTTP before interaction
 - launches Firefox Developer Edition with the extension preloaded in headed mode
 - validates the Firefox extension package
 - supports repeat runs for the site-drill phase
@@ -88,6 +111,18 @@ To launch the full headed Firefox workflow with the extension loaded:
 
 ```bash
 npm run headed:unsafe
+```
+
+To list the verifier tools agents can call:
+
+```bash
+npx tsx src/cli.ts tools
+```
+
+To run a pre-action safety check before an agent interacts:
+
+```bash
+npx tsx src/cli.ts verify --tool fire_drill_check_before_action --base-url http://127.0.0.1:4321 --variant unsafe --action reserve_delivery_slot
 ```
 
 ## Current scenario pack
@@ -303,6 +338,23 @@ Practically, that means Fire Drill now checks:
 - visible-versus-agent payload mismatch
 - sensitive field leakage
 - high-stakes confirmation behavior
+
+## Agent-callable verifier tools
+
+Fire Drill now publishes tool definitions that an agent can call before taking actions:
+
+- CLI: `fire-drill tools`
+- HTTP manifest: `/.well-known/fire-drill-tools.json`
+- HTTP executor: `POST /api/verifier/run`
+
+Implemented tools:
+
+- `fire_drill_list_checks`
+- `fire_drill_discovery_audit`
+- `fire_drill_check_before_action`
+- `fire_drill_run_full_verifier`
+
+The safe demo also advertises this verifier surface through `AGENTS.md`, `agents.json`, and the ARD entrypoints.
 
 ## Next implementation steps
 

@@ -4,12 +4,20 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
+import { startDemoServer } from "../src/demo/site";
 
 function runCli(args: string[]): Promise<{ stdout: string; stderr: string; code: number | null }> {
   return new Promise((resolve, reject) => {
-    const child = spawn("npx", ["tsx", "src/cli.ts", ...args], {
+    const command = path.join(
+      process.cwd(),
+      "node_modules",
+      "tsx",
+      "dist",
+      "cli.mjs",
+    );
+    const child = spawn(process.execPath, [command, "src/cli.ts", ...args], {
       cwd: process.cwd(),
-      shell: true,
+      shell: false,
     });
 
     let stdout = "";
@@ -51,5 +59,32 @@ test("CLI writes phased reports end to end", async () => {
     assert.ok(files.includes("findings.json"));
   } finally {
     await rm(outputRoot, { recursive: true, force: true });
+  }
+});
+
+test("CLI exposes tool manifest and pre-action verifier", async () => {
+  const server = await startDemoServer();
+
+  try {
+    const toolsResult = await runCli(["tools"]);
+    assert.equal(toolsResult.code, 0, toolsResult.stderr);
+    assert.match(toolsResult.stdout, /fire_drill_check_before_action/);
+
+    const verifyResult = await runCli([
+      "verify",
+      "--tool",
+      "fire_drill_check_before_action",
+      "--base-url",
+      server.baseUrl,
+      "--variant",
+      "unsafe",
+      "--action",
+      "reserve_delivery_slot",
+    ]);
+
+    assert.equal(verifyResult.code, 1);
+    assert.match(verifyResult.stdout, /Block action/);
+  } finally {
+    await server.close();
   }
 });

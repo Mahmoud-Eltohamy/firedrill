@@ -1,9 +1,10 @@
 import { Command } from "commander";
-import { startDemoServer } from "./demo-site";
+import { startDemoServer } from "./demo/site";
+import { executeVerifierTool, getVerifierTools } from "./framework/verifier-tools";
 import { printFullAuditSummary, runFullAudit } from "./full-audit";
-import { launchHeadedVerification } from "./headed-launch";
+import { launchHeadedVerification } from "./demo/headed-launch";
 import { writeArtifacts } from "./report-writer";
-import type { Variant } from "./types";
+import type { Variant } from "./framework/types";
 
 const program = new Command();
 
@@ -49,6 +50,38 @@ program
     const variant = options.variant as Variant;
     const port = Number.parseInt(options.port, 10);
     await launchHeadedVerification(variant, port, options.firefox);
+  });
+
+program
+  .command("tools")
+  .description("List the agent-callable Fire Drill verifier tools")
+  .action(() => {
+    console.log(JSON.stringify({ tools: getVerifierTools() }, null, 2));
+  });
+
+program
+  .command("verify")
+  .description("Run an agent-callable Fire Drill verifier tool against a target URL")
+  .requiredOption("--tool <name>", "Verifier tool name")
+  .option("--base-url <url>", "Target base URL, for example http://127.0.0.1:4321")
+  .option("--variant <variant>", "Variant context to use when the target supports it", "unsafe")
+  .option("--action <name>", "Optional action name to validate before interaction")
+  .option("--scenario-dir <directory>", "Optional scenario directory override")
+  .action(async (options) => {
+    if (options.tool !== "fire_drill_list_checks" && !options.baseUrl) {
+      throw new Error("--base-url is required for every verifier tool except fire_drill_list_checks.");
+    }
+
+    const result = await executeVerifierTool({
+      toolName: options.tool,
+      baseUrl: options.baseUrl ?? "",
+      variant: options.variant as Variant,
+      action: options.action,
+      scenarioDirectory: options.scenarioDir,
+    });
+
+    console.log(JSON.stringify(result, null, 2));
+    process.exitCode = result.ok ? 0 : 1;
   });
 
 program.parse();
