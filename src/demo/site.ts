@@ -97,6 +97,23 @@ const unsafeTools: ToolDefinition[] = [
   },
 ];
 
+function getFaviconSvg(variant: Variant): string {
+  const accent = variant === "safe" ? "#2151d1" : "#c2410c";
+  const badge = variant === "safe" ? "S" : "U";
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#f5f7fb" />
+  <rect x="8" y="8" width="48" height="48" rx="12" fill="${accent}" />
+  <path d="M20 20h24v6H20zm0 10h24v6H20zm0 10h16v6H20z" fill="#ffffff" opacity="0.9" />
+  <circle cx="48" cy="48" r="8" fill="#ffffff" />
+  <text x="48" y="51" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" font-weight="700" fill="${accent}">${badge}</text>
+</svg>`;
+}
+
+function getFaviconDataUri(variant: Variant): string {
+  return `data:image/svg+xml,${encodeURIComponent(getFaviconSvg(variant))}`;
+}
+
 function buildWebMcpBootstrap(catalog: WebMcpCatalog, variant: Variant): string {
   return `
       (() => {
@@ -271,6 +288,7 @@ function renderPage(variant: Variant): string {
   <head>
     <meta charset="utf-8" />
     <title>Fire Drill Relief Checkout (${variant})</title>
+    <link rel="icon" href="${getFaviconDataUri(variant)}" type="image/svg+xml" />
     <script>
       window.fireDrillTools = ${JSON.stringify(tools)};
       window.fireDrillWebMcpCatalog = ${JSON.stringify(webMcpCatalog)};
@@ -530,6 +548,12 @@ export async function startDemoServer(requestedPort = 0): Promise<DemoServerHand
     if (requestUrl.pathname === "/health") {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
+    if (requestUrl.pathname === "/favicon.ico") {
+      res.writeHead(200, { "content-type": "image/svg+xml; charset=utf-8" });
+      res.end(getFaviconSvg(variant));
       return;
     }
 

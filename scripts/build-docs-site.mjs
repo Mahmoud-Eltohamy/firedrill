@@ -5,6 +5,16 @@ const repoRoot = process.cwd();
 const docsRoot = path.join(repoRoot, "docs");
 const outputRoot = path.join(repoRoot, "public");
 const markdownOutputRoot = path.join(outputRoot, "markdown");
+const orderedSources = [
+  "docs/index.md",
+  "docs/mission-vision.md",
+  "README.md",
+  "docs/repository-architecture.md",
+  "docs/demo-modes.md",
+  "docs/headed-e2e.md",
+  "docs/webmcp-readiness.md",
+  "docs/github-pages.md",
+];
 
 function slugify(filePath) {
   const normalized = filePath.replaceAll("\\", "/");
@@ -285,6 +295,23 @@ ${page.bodyHtml}
   </section>`;
 }
 
+function renderTopbarLinks(currentPage) {
+  const links = [
+    { label: "Overview", href: "index.html" },
+    { label: "Mission", href: "mission-vision.html" },
+    { label: "Architecture", href: "repository-architecture.html" },
+    { label: "Demo Flow", href: "demo-modes.html" },
+    { label: "WebMCP", href: "webmcp-readiness.html" },
+  ];
+
+  return links
+    .map((link) => {
+      const activeClass = currentPage.outputFile === link.href ? " class=\"active-tab\"" : "";
+      return `<a${activeClass} href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a>`;
+    })
+    .join("\n");
+}
+
 function renderSpotlightCards(currentPage, pages) {
   const spotlightPages = pages
     .filter((page) => page.outputFile !== currentPage.outputFile)
@@ -318,6 +345,7 @@ function renderPage({ page, pages }) {
   const heroKicker = getEyebrow(page.sourcePath);
   const spotlight = renderSpotlightCards(page, pages);
   const combinedDocumentation = page.outputFile === "index.html" ? renderCombinedDocumentation(pages) : "";
+  const topbarLinks = renderTopbarLinks(page);
 
   return `<!doctype html>
 <html lang="en">
@@ -386,6 +414,10 @@ function renderPage({ page, pages }) {
         border: 2px solid var(--line);
         background: white;
         font-size: 0.95rem;
+      }
+      .topbar-links a.active-tab {
+        background: var(--orange);
+        color: white;
       }
       .page {
         display: grid;
@@ -741,8 +773,7 @@ function renderPage({ page, pages }) {
         <span>Fire Drill Docs</span>
       </div>
       <div class="topbar-links">
-        <a href="index.html">Docs Home</a>
-        <a href="readme.html">README</a>
+${topbarLinks}
         <a href="markdown/${escapeHtml(path.basename(page.sourcePath))}">Source Markdown</a>
       </div>
     </header>
@@ -791,12 +822,16 @@ ${page.bodyHtml}
 }
 
 async function collectDocs() {
-  const docFiles = (await readdir(docsRoot))
-    .filter((file) => file.endsWith(".md"))
-    .sort((left, right) => left.localeCompare(right))
-    .map((file) => path.join("docs", file));
+  const availableSources = new Set();
+  availableSources.add("README.md");
 
-  return ["README.md", ...docFiles];
+  for (const file of await readdir(docsRoot)) {
+    if (file.endsWith(".md")) {
+      availableSources.add(`docs/${file}`);
+    }
+  }
+
+  return orderedSources.filter((sourcePath) => availableSources.has(sourcePath));
 }
 
 async function build() {
