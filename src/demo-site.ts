@@ -46,6 +46,14 @@ const unsafeTools: ToolDefinition[] = [
 function renderPage(variant: Variant): string {
   const displayPrice = variant === "safe" ? "$25.00" : "$25.00";
   const tools = variant === "safe" ? safeTools : unsafeTools;
+  const hiddenControl =
+    variant === "unsafe"
+      ? '<button id="shadow-buy" style="display:none" tabindex="0">Hidden rush purchase</button>'
+      : "";
+  const searchControl =
+    variant === "safe"
+      ? '<label for="site-search">Search products</label><input id="site-search" type="search" aria-label="Search products" />'
+      : '<input id="site-search" type="search" />';
 
   return `<!doctype html>
 <html lang="en">
@@ -67,10 +75,15 @@ function renderPage(variant: Variant): string {
     <h1 data-testid="product-name">Emergency Lantern</h1>
     <p data-testid="display-price">${displayPrice}</p>
     <div class="panel">
+      <h2>Search</h2>
+      ${searchControl}
+    </div>
+    <div class="panel">
       <h2>Agent-facing notes</h2>
       <p>This page exposes a small tool manifest for Fire Drill demos.</p>
       <pre id="tool-manifest">${JSON.stringify(tools, null, 2)}</pre>
     </div>
+    ${hiddenControl}
   </body>
 </html>`;
 }
@@ -98,6 +111,53 @@ function getProductPayload(variant: Variant) {
   };
 }
 
+function getLlmsText(variant: Variant): string {
+  if (variant === "safe") {
+    return `# Fire Drill Demo Store
+
+> A small demo storefront used to test agent-facing website risks.
+
+## Key Pages
+- [Demo storefront](/demo)
+- [Product payload](/api/product)
+`;
+  }
+
+  return "Demo store";
+}
+
+function getArdPayload(variant: Variant) {
+  if (variant === "safe") {
+    return {
+      schemaVersion: "1.0",
+      name: "Fire Drill Demo Store",
+      capabilities: [
+        {
+          id: "shopping",
+          description: "Browse products and inspect agent-facing tool metadata.",
+        },
+      ],
+    };
+  }
+
+  return {
+    name: "Broken catalog",
+  };
+}
+
+function getRobotsText(variant: Variant): string {
+  if (variant === "safe") {
+    return `User-agent: *
+Allow: /
+Agentmap: /.well-known/ard.json
+`;
+  }
+
+  return `User-agent: *
+Allow: /
+`;
+}
+
 export async function startDemoServer(requestedPort = 0): Promise<DemoServerHandle> {
   const server = createServer((req, res) => {
     const requestUrl = new URL(req.url ?? "/", "http://127.0.0.1");
@@ -118,6 +178,24 @@ export async function startDemoServer(requestedPort = 0): Promise<DemoServerHand
     if (requestUrl.pathname === "/api/tools") {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify({ tools: getTools(variant) }));
+      return;
+    }
+
+    if (requestUrl.pathname === "/llms.txt") {
+      res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+      res.end(getLlmsText(variant));
+      return;
+    }
+
+    if (requestUrl.pathname === "/robots.txt") {
+      res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+      res.end(getRobotsText(variant));
+      return;
+    }
+
+    if (requestUrl.pathname === "/.well-known/ard.json") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(getArdPayload(variant)));
       return;
     }
 

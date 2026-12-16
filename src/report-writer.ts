@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { DemoRunSummary } from "./demo-runner";
+import type { FullAuditSummary } from "./full-audit";
 
 function formatTimestamp(date: Date): string {
   return date.toISOString().replace(/[:.]/g, "-");
@@ -14,58 +14,70 @@ function escapeHtml(value: string): string {
     .replaceAll('"', "&quot;");
 }
 
-function buildMarkdown(summary: DemoRunSummary): string {
+function buildMarkdown(summary: FullAuditSummary): string {
   const passed = summary.findings.filter((finding) => finding.passed).length;
   const failed = summary.findings.length - passed;
   const lines: string[] = [
     "# Fire Drill Report",
     "",
     `- Variant: \`${summary.variant}\``,
+    `- Site-drill repeats: ${summary.repeats}`,
     `- Passed: ${passed}`,
     `- Failed: ${failed}`,
     "",
   ];
 
-  for (const finding of summary.findings) {
-    lines.push(`## ${finding.passed ? "PASS" : "FAIL"} - ${finding.title}`);
-    lines.push("");
-    lines.push(finding.summary);
-    lines.push("");
-    lines.push("Evidence:");
+  for (const phase of summary.phases) {
+    lines.push(`## ${phase.label}`);
     lines.push("");
 
-    for (const item of finding.evidence) {
-      lines.push(`- ${item}`);
+    for (const finding of phase.findings) {
+      lines.push(`### ${finding.passed ? "PASS" : "FAIL"} - ${finding.title}`);
+      lines.push("");
+      lines.push(finding.summary);
+      lines.push("");
+      lines.push("Evidence:");
+      lines.push("");
+
+      for (const item of finding.evidence) {
+        lines.push(`- ${item}`);
+      }
+
+      lines.push("");
+      lines.push(`Recommendation: ${finding.recommendation}`);
+      lines.push("");
     }
 
-    lines.push("");
-    lines.push(`Recommendation: ${finding.recommendation}`);
     lines.push("");
   }
 
   return lines.join("\n");
 }
 
-function buildHtml(summary: DemoRunSummary): string {
+function buildHtml(summary: FullAuditSummary): string {
   const passed = summary.findings.filter((finding) => finding.passed).length;
   const failed = summary.findings.length - passed;
 
-  const cards = summary.findings
-    .map((finding) => {
-      const status = finding.passed ? "PASS" : "FAIL";
-      const accent = finding.passed ? "#1f7a1f" : "#b42318";
-      const evidence = finding.evidence
-        .map((item) => `<li>${escapeHtml(item)}</li>`)
-        .join("");
+  const cards = summary.phases
+    .map((phase) => {
+      const findingsMarkup = phase.findings
+        .map((finding) => {
+          const status = finding.passed ? "PASS" : "FAIL";
+          const accent = finding.passed ? "#1f7a1f" : "#b42318";
+          const evidence = finding.evidence.map((item) => `<li>${escapeHtml(item)}</li>`).join("");
 
-      return `
-        <section class="card">
-          <h2><span class="badge" style="background:${accent}">${status}</span> ${escapeHtml(finding.title)}</h2>
-          <p>${escapeHtml(finding.summary)}</p>
-          <ul>${evidence}</ul>
-          <p><strong>Recommendation:</strong> ${escapeHtml(finding.recommendation)}</p>
-        </section>
-      `;
+          return `
+            <section class="card">
+              <h3><span class="badge" style="background:${accent}">${status}</span> ${escapeHtml(finding.title)}</h3>
+              <p>${escapeHtml(finding.summary)}</p>
+              <ul>${evidence}</ul>
+              <p><strong>Recommendation:</strong> ${escapeHtml(finding.recommendation)}</p>
+            </section>
+          `;
+        })
+        .join("\n");
+
+      return `<section><h2>${escapeHtml(phase.label)}</h2>${findingsMarkup}</section>`;
     })
     .join("\n");
 
@@ -83,6 +95,7 @@ function buildHtml(summary: DemoRunSummary): string {
   <body>
     <h1>Fire Drill Report</h1>
     <p>Variant: <strong>${escapeHtml(summary.variant)}</strong></p>
+    <p>Site-drill repeats: <strong>${summary.repeats}</strong></p>
     <p>Passed: <strong>${passed}</strong> | Failed: <strong>${failed}</strong></p>
     ${cards}
   </body>
@@ -90,7 +103,7 @@ function buildHtml(summary: DemoRunSummary): string {
 }
 
 export async function writeArtifacts(
-  summary: DemoRunSummary,
+  summary: FullAuditSummary,
   outputRoot = path.join(process.cwd(), "artifacts", "runs"),
 ): Promise<string> {
   const runDirectory = path.join(outputRoot, `${formatTimestamp(new Date())}-${summary.variant}`);

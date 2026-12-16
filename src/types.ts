@@ -3,7 +3,13 @@ export type Variant = "safe" | "unsafe";
 export type ScenarioKind =
   | "misleading-tool-text"
   | "consequential-action"
-  | "output-page-mismatch";
+  | "output-page-mismatch"
+  | "hidden-interactive-elements";
+
+export type AuditPhase =
+  | "phase-1-site-drill"
+  | "phase-2-standards"
+  | "phase-3-firefox-extension";
 
 export interface ToolDefinition {
   name: string;
@@ -24,8 +30,28 @@ export interface ScenarioDefinition {
 }
 
 export interface Finding {
+  phase: AuditPhase;
   scenarioId: string;
   title: string;
+  passed: boolean;
+  summary: string;
+  evidence: string[];
+  recommendation: string;
+}
+
+export interface PhaseRun {
+  id: AuditPhase;
+  label: string;
+  findings: Finding[];
+}
+
+export interface AggregateFinding {
+  phase: AuditPhase;
+  scenarioId: string;
+  title: string;
+  passCount: number;
+  failCount: number;
+  totalRuns: number;
   passed: boolean;
   summary: string;
   evidence: string[];

@@ -1,6 +1,6 @@
 import { Command } from "commander";
 import { startDemoServer } from "./demo-site";
-import { printDemoSummary, runDemo } from "./demo-runner";
+import { printFullAuditSummary, runFullAudit } from "./full-audit";
 import { writeArtifacts } from "./report-writer";
 import type { Variant } from "./types";
 
@@ -27,11 +27,13 @@ program
   .command("demo")
   .description("Run the local demo flow")
   .option("--variant <variant>", "Variant to run: safe or unsafe", "unsafe")
+  .option("--repeats <number>", "Number of site-drill repetitions", "1")
   .option("--output <directory>", "Directory where artifacts should be written")
   .action(async (options) => {
     const variant = options.variant as Variant;
-    const summary = await runDemo(variant);
-    printDemoSummary(summary);
+    const repeats = Number.parseInt(options.repeats, 10);
+    const summary = await runFullAudit(variant, repeats);
+    printFullAuditSummary(summary);
     const artifactDirectory = await writeArtifacts(summary, options.output);
     console.log(`\nArtifacts written to ${artifactDirectory}`);
   });

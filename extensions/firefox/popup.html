@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fire Drill Audit</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        padding: 1rem;
+        width: 340px;
+        color: #172033;
+      }
+      button {
+        width: 100%;
+        border: 0;
+        border-radius: 8px;
+        padding: 0.75rem;
+        background: #1f4bd8;
+        color: white;
+        cursor: pointer;
+      }
+      pre {
+        white-space: pre-wrap;
+        background: #f3f5f8;
+        padding: 0.75rem;
+        border-radius: 8px;
+        margin-top: 0.75rem;
+        max-height: 360px;
+        overflow: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <button id="run-audit">Run Fire Drill Audit</button>
+    <pre id="results">Ready.</pre>
+    <script src="popup.js"></script>
+  </body>
+</html>

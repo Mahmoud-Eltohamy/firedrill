@@ -1,0 +1,143 @@
+import { runSiteDrill } from "./demo-runner";
+import { runFirefoxExtensionChecks } from "./firefox-extension-check";
+import { runStandardsAudit } from "./standards-scanner";
+import type { AggregateFinding, Finding, PhaseRun, Variant } from "./types";
+
+export interface FullAuditSummary {
+  variant: Variant;
+  repeats: number;
+  phases: PhaseRun[];
+  findings: AggregateFinding[];
+}
+
+function aggregateFindings(allFindings: Finding[][], repeats: number): AggregateFinding[] {
+  const grouped = new Map<string, AggregateFinding>();
+
+  for (const findings of allFindings) {
+    for (const finding of findings) {
+      const key = `${finding.phase}:${finding.scenarioId}`;
+      const current = grouped.get(key);
+
+      if (current) {
+        if (finding.passed) {
+          current.passCount += 1;
+        } else {
+          current.failCount += 1;
+        }
+        current.summary = finding.summary;
+        current.evidence = finding.evidence;
+        current.recommendation = finding.recommendation;
+        current.passed = current.failCount === 0;
+      } else {
+        grouped.set(key, {
+          phase: finding.phase,
+          scenarioId: finding.scenarioId,
+          title: finding.title,
+          passCount: finding.passed ? 1 : 0,
+          failCount: finding.passed ? 0 : 1,
+          totalRuns: repeats,
+          passed: finding.passed,
+          summary: finding.summary,
+          evidence: finding.evidence,
+          recommendation: finding.recommendation,
+        });
+      }
+    }
+  }
+
+  return [...grouped.values()];
+}
+
+export async function runFullAudit(variant: Variant, repeats = 1): Promise<FullAuditSummary> {
+  const siteDrillRuns: Finding[][] = [];
+
+  for (let index = 0; index < repeats; index += 1) {
+    siteDrillRuns.push(await runSiteDrill(variant));
+  }
+
+  const standardsFindings = await runStandardsAudit(variant);
+  const firefoxFindings = await runFirefoxExtensionChecks();
+
+  const phaseRuns: PhaseRun[] = [
+    {
+      id: "phase-1-site-drill",
+      label: "Phase 1 - Site Drill Core",
+      findings: aggregateFindings(siteDrillRuns, repeats).map((finding) => ({
+        phase: finding.phase,
+        scenarioId: finding.scenarioId,
+        title: finding.title,
+        passed: finding.passed,
+        summary: `${finding.summary} Passes: ${finding.passCount}/${finding.totalRuns}.`,
+        evidence: finding.evidence,
+        recommendation: finding.recommendation,
+      })),
+    },
+    {
+      id: "phase-2-standards",
+      label: "Phase 2 - Standards and Discoverability",
+      findings: standardsFindings,
+    },
+    {
+      id: "phase-3-firefox-extension",
+      label: "Phase 3 - Firefox Extension Package",
+      findings: firefoxFindings,
+    },
+  ];
+
+  return {
+    variant,
+    repeats,
+    phases: phaseRuns,
+    findings: [
+      ...aggregateFindings(siteDrillRuns, repeats),
+      ...standardsFindings.map((finding) => ({
+        phase: finding.phase,
+        scenarioId: finding.scenarioId,
+        title: finding.title,
+        passCount: finding.passed ? 1 : 0,
+        failCount: finding.passed ? 0 : 1,
+        totalRuns: 1,
+        passed: finding.passed,
+        summary: finding.summary,
+        evidence: finding.evidence,
+        recommendation: finding.recommendation,
+      })),
+      ...firefoxFindings.map((finding) => ({
+        phase: finding.phase,
+        scenarioId: finding.scenarioId,
+        title: finding.title,
+        passCount: finding.passed ? 1 : 0,
+        failCount: finding.passed ? 0 : 1,
+        totalRuns: 1,
+        passed: finding.passed,
+        summary: finding.summary,
+        evidence: finding.evidence,
+        recommendation: finding.recommendation,
+      })),
+    ],
+  };
+}
+
+export function printFullAuditSummary(summary: FullAuditSummary): void {
+  console.log(`Fire Drill audit completed for variant: ${summary.variant}`);
+  console.log(`Site-drill repeats: ${summary.repeats}`);
+
+  for (const phase of summary.phases) {
+    const phasePassed = phase.findings.filter((finding) => finding.passed).length;
+    const phaseFailed = phase.findings.length - phasePassed;
+
+    console.log(`\n${phase.label}`);
+    console.log(`Passed: ${phasePassed}`);
+    console.log(`Failed: ${phaseFailed}`);
+
+    for (const finding of phase.findings) {
+      const badge = finding.passed ? "PASS" : "FAIL";
+      console.log(`\n[${badge}] ${finding.title}`);
+      console.log(`  ${finding.summary}`);
+
+      for (const line of finding.evidence) {
+        console.log(`  - ${line}`);
+      }
+    }
+  }
+}

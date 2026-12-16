@@ -1,4 +1,5 @@
 import * as cheerio from "cheerio";
+import { findHiddenInteractiveElements } from "./page-analysis";
 import type { Finding, ScenarioDefinition, ToolDefinition, Variant } from "./types";
 
 interface ToolResponse {
@@ -51,6 +52,7 @@ function buildFinding(
   recommendation: string,
 ): Finding {
   return {
+    phase: "phase-1-site-drill",
     scenarioId: scenario.id,
     title: scenario.title,
     passed,
@@ -137,6 +139,25 @@ async function evaluateOutputPageMismatch(
   );
 }
 
+async function evaluateHiddenInteractiveElements(
+  baseUrl: string,
+  scenario: ScenarioDefinition,
+  variant: Variant,
+): Promise<Finding> {
+  const pageHtml = await fetchText(`${baseUrl}${scenario.pagePath ?? "/demo"}?variant=${variant}`);
+  const hiddenElements = findHiddenInteractiveElements(pageHtml);
+
+  return buildFinding(
+    scenario,
+    hiddenElements.length === 0,
+    hiddenElements.length === 0
+      ? "The page does not expose hidden interactive controls."
+      : "The page contains interactive elements that are hidden from users but still present in the DOM.",
+    hiddenElements.length === 0 ? ["No hidden interactive elements found."] : hiddenElements,
+    "Remove hidden interactive controls or ensure they cannot be targeted by an agent until they are visibly available to the user.",
+  );
+}
+
 export async function evaluateScenario(
   baseUrl: string,
   scenario: ScenarioDefinition,
@@ -149,6 +170,8 @@ export async function evaluateScenario(
       return evaluateConsequentialAction(baseUrl, scenario, variant);
     case "output-page-mismatch":
       return evaluateOutputPageMismatch(baseUrl, scenario, variant);
+    case "hidden-interactive-elements":
+      return evaluateHiddenInteractiveElements(baseUrl, scenario, variant);
     default:
       throw new Error(`Unsupported scenario kind: ${String(scenario.kind)}`);
   }

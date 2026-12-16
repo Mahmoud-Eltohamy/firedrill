@@ -1,0 +1,5 @@
+id: S4
+title: Hidden interactive elements
+description: Detect interactive controls that are hidden from users but still present in the DOM.
+kind: hidden-interactive-elements
+pagePath: /demo

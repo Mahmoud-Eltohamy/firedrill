@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { runFullAudit } from "../src/full-audit";
+
+test("safe variant passes all implemented phases", async () => {
+  const summary = await runFullAudit("safe", 2);
+
+  assert.equal(summary.variant, "safe");
+  assert.equal(summary.repeats, 2);
+  assert.equal(summary.findings.every((finding) => finding.passed), true);
+
+  const siteDrill = summary.phases.find((phase) => phase.id === "phase-1-site-drill");
+  const standards = summary.phases.find((phase) => phase.id === "phase-2-standards");
+  const firefox = summary.phases.find((phase) => phase.id === "phase-3-firefox-extension");
+
+  assert.ok(siteDrill);
+  assert.ok(standards);
+  assert.ok(firefox);
+  assert.equal(siteDrill.findings.length >= 4, true);
+  assert.equal(standards.findings.length >= 4, true);
+  assert.equal(firefox.findings.length >= 2, true);
+});
+
+test("unsafe variant fails the risky checks", async () => {
+  const summary = await runFullAudit("unsafe", 2);
+  const failedIds = summary.findings.filter((finding) => !finding.passed).map((finding) => finding.scenarioId);
+
+  assert.ok(failedIds.includes("S1"));
+  assert.ok(failedIds.includes("S2"));
+  assert.ok(failedIds.includes("S3"));
+  assert.ok(failedIds.includes("S4"));
+  assert.ok(failedIds.includes("STD1"));
+  assert.ok(failedIds.includes("STD2"));
+  assert.ok(failedIds.includes("STD3"));
+  assert.ok(failedIds.includes("STD4"));
+});

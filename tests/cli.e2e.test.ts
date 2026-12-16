@@ -1,0 +1,55 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { spawn } from "node:child_process";
+
+function runCli(args: string[]): Promise<{ stdout: string; stderr: string; code: number | null }> {
+  return new Promise((resolve, reject) => {
+    const child = spawn("npx", ["tsx", "src/cli.ts", ...args], {
+      cwd: process.cwd(),
+      shell: true,
+    });
+
+    let stdout = "";
+    let stderr = "";
+
+    child.stdout.on("data", (chunk) => {
+      stdout += String(chunk);
+    });
+
+    child.stderr.on("data", (chunk) => {
+      stderr += String(chunk);
+    });
+
+    child.on("error", reject);
+    child.on("close", (code) => resolve({ stdout, stderr, code }));
+  });
+}
+
+test("CLI writes phased reports end to end", async () => {
+  const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-e2e-"));
+
+  try {
+    const result = await runCli(["demo", "--variant", "unsafe", "--repeats", "2", "--output", outputRoot]);
+
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /Phase 1 - Site Drill Core/);
+    assert.match(result.stdout, /Phase 2 - Standards and Discoverability/);
+    assert.match(result.stdout, /Phase 3 - Firefox Extension Package/);
+    assert.match(result.stdout, /Artifacts written to/);
+
+    const entries = await readdir(outputRoot, { withFileTypes: true });
+    const runDirectories = entries.filter((entry) => entry.isDirectory());
+
+    assert.equal(runDirectories.length, 1);
+
+    const files = await readdir(path.join(outputRoot, runDirectories[0].name));
+    assert.ok(files.includes("report.md"));
+    assert.ok(files.includes("report.html"));
+    assert.ok(files.includes("findings.json"));
+  } finally {
+    await rm(outputRoot, { recursive: true, force: true });
+  }
+});
