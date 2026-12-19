@@ -106,6 +106,14 @@ The Firefox add-on turns the readiness surface into an interactive workflow:
 - a **Settings** tab exposes a master toggle, a per-origin allowlist, an optional in-page annotation overlay, and the local MCP gateway connection
 - an action **badge** reflects aggregate tool risk, and reports export to JSON or HTML
 
+![Tools tab: inspecting the live registry with per-tool annotation badges](images/panel-tools.png)
+
+![Events tab: the toolchange / toolactivated / toolcancel timeline](images/panel-events.png)
+
+![Author tab: linting a tool definition and registering it into the page](images/panel-author.png)
+
+![Conformance tab: WMC1-WMC14 results with JSON, HTML and TypeScript exports](images/panel-conformance.png)
+
 ### Authoring workbench
 
 A dependency-free spec linter (`extensions/firefox/webmcp-lint.js`) and a live conformance engine

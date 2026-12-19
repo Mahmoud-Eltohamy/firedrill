@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const repoRoot = process.cwd();
@@ -43,6 +43,16 @@ function normalizeHref(href) {
   return href;
 }
 
+// README lives at the repo root and references `docs/images/*`, while pages in
+// `docs/` reference `images/*`. Both are emitted next to the copied `images/`
+// folder at the site root, so collapse the README form to match.
+function normalizeImageSrc(src) {
+  if (src.startsWith("docs/images/")) {
+    return src.slice("docs/".length);
+  }
+  return src;
+}
+
 function renderInline(text) {
   let index = 0;
   let html = "";
@@ -53,6 +63,19 @@ function renderInline(text) {
       if (closing !== -1) {
         html += `<code>${escapeHtml(text.slice(index + 1, closing))}</code>`;
         index = closing + 1;
+        continue;
+      }
+    }
+
+    if (text[index] === "!" && text[index + 1] === "[") {
+      const labelEnd = text.indexOf("]", index + 2);
+      const openParen = text.indexOf("(", labelEnd);
+      const closeParen = text.indexOf(")", openParen);
+      if (labelEnd !== -1 && openParen === labelEnd + 1 && closeParen !== -1) {
+        const label = text.slice(index + 2, labelEnd);
+        const src = text.slice(openParen + 1, closeParen);
+        html += `<img src="${escapeHtml(normalizeImageSrc(src))}" alt="${escapeHtml(label)}" loading="lazy" />`;
+        index = closeParen + 1;
         continue;
       }
     }
@@ -807,6 +830,15 @@ function renderPage({ page, pages }) {
         color: var(--blue);
         text-underline-offset: 0.16em;
       }
+      article img {
+        display: block;
+        max-width: 100%;
+        height: auto;
+        margin: 1.2rem 0;
+        border: 2px solid var(--line);
+        box-shadow: 8px 8px 0 rgba(13, 13, 13, 0.08);
+        background: white;
+      }
       .toolbar-note {
         color: var(--muted);
         font-weight: 700;
@@ -906,9 +938,26 @@ async function collectDocs() {
   return orderedSources.filter((sourcePath) => availableSources.has(sourcePath));
 }
 
+async function copyImages() {
+  const source = path.join(docsRoot, "images");
+  const destination = path.join(outputRoot, "images");
+  let entries;
+  try {
+    entries = await readdir(source);
+  } catch {
+    return;
+  }
+  await mkdir(destination, { recursive: true });
+  for (const entry of entries) {
+    await copyFile(path.join(source, entry), path.join(destination, entry));
+  }
+}
+
 async function build() {
   await mkdir(outputRoot, { recursive: true });
   await rm(path.join(outputRoot, "markdown"), { recursive: true, force: true });
+  await rm(path.join(outputRoot, "images"), { recursive: true, force: true });
+  await copyImages();
 
   const sources = await collectDocs();
   const pages = [];

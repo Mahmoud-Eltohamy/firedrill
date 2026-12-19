@@ -86,6 +86,22 @@ The tabs:
 - **Events tab** — shows a live timeline of `toolchange`, `toolactivated`, and `toolcancel` lifecycle events.
 - **Settings tab** — master enable/disable toggle, per-origin allowlist, confirmation requirement for consequential tools, and an optional in-page annotation overlay.
 
+Screenshots of the panel (captured from the real popup markup):
+
+![Audit tab: pass/fail checks and export actions after a run](docs/images/panel-audit.png)
+
+![Tools tab: live WebMCP registry with annotation badges and schemas](docs/images/panel-tools.png)
+
+![Confirmation gate blocking a consequential tool](docs/images/panel-confirm-dialog.png)
+
+![Events tab: toolchange / toolactivated / toolcancel timeline](docs/images/panel-events.png)
+
+![Author tab: JSON tool definition linter and registration](docs/images/panel-author.png)
+
+![Conformance tab: WMC1-WMC14 results with JSON, HTML and TypeScript exports](docs/images/panel-conformance.png)
+
+![Settings tab: confirmation gating, per-origin allowlist and the local MCP gateway](docs/images/panel-settings.png)
+
 Safety controls:
 
 - consequential tools are gated behind an explicit confirmation gate before any action; decisions are stored per origin
