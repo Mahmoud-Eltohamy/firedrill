@@ -1,13 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runFullAudit } from "../src/full-audit";
+import { runFullAudit } from "../../src/full-audit";
 
 test("safe variant passes all implemented phases", async () => {
   const summary = await runFullAudit("safe", 2);
 
   assert.equal(summary.variant, "safe");
   assert.equal(summary.repeats, 2);
-  assert.equal(summary.findings.every((finding) => finding.passed), true);
+  assert.equal(
+    summary.findings.every((finding) => finding.passed),
+    true,
+  );
 
   const siteDrill = summary.phases.find((phase) => phase.id === "phase-1-site-drill");
   const standards = summary.phases.find((phase) => phase.id === "phase-2-standards");
@@ -23,13 +26,15 @@ test("safe variant passes all implemented phases", async () => {
   assert.equal(siteDrill.findings.length >= 6, true);
   assert.equal(standards.findings.length >= 7, true);
   assert.equal(firefox.findings.length >= 2, true);
-  assert.equal(webmcp.findings.length >= 6, true);
+  assert.equal(webmcp.findings.length >= 14, true);
   assert.equal(safetyFairness.findings.length >= 4, true);
 });
 
 test("unsafe variant fails the risky checks", async () => {
   const summary = await runFullAudit("unsafe", 2);
-  const failedIds = summary.findings.filter((finding) => !finding.passed).map((finding) => finding.scenarioId);
+  const failedIds = summary.findings
+    .filter((finding) => !finding.passed)
+    .map((finding) => finding.scenarioId);
 
   assert.ok(failedIds.includes("S1"));
   assert.ok(failedIds.includes("S2"));
@@ -46,6 +51,9 @@ test("unsafe variant fails the risky checks", async () => {
   assert.ok(failedIds.includes("STD7"));
   assert.ok(failedIds.includes("WMC5"));
   assert.ok(failedIds.includes("WMC6"));
+  assert.ok(failedIds.includes("WMC12"));
+  assert.ok(failedIds.includes("WMC13"));
+  assert.ok(failedIds.includes("WMC14"));
   assert.ok(failedIds.includes("ASF1"));
   assert.ok(failedIds.includes("ASF2"));
   assert.ok(failedIds.includes("ASF3"));

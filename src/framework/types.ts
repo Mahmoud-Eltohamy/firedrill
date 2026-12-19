@@ -78,20 +78,40 @@ export interface VerifierToolDefinition {
   outputSchema?: JsonSchema;
 }
 
-export interface WebMcpToolDefinition {
+export interface WebMcpToolAnnotations {
+  // The WebMCP draft defines readOnlyHint, consequentialHint, untrustedContentHint, and debugging.
+  readOnlyHint: boolean;
+  consequentialHint: boolean;
+  untrustedContentHint: boolean;
+  debugging: boolean;
+  // FireDrill extension beyond the spec: request an explicit confirmation gate.
+  confirmationRequired: boolean;
+}
+
+// WebMCP draft: the tool object a page passes to registerTool().
+export interface ToolManagerTool {
   name: string;
   title: string;
   description: string;
-  kind: "demo-action" | "verifier";
-  endpoint: string;
   inputSchema: JsonSchema;
   outputSchema: JsonSchema;
-  annotations: {
-    readOnlyHint: boolean;
-    consequentialHint: boolean;
-    untrustedContentHint: boolean;
-    confirmationRequired: boolean;
-  };
+  annotations: WebMcpToolAnnotations;
+}
+
+// WebMCP draft: the options object passed as the second argument to registerTool().
+// `signal` is a live AbortSignal, so it stays out of the serialized catalog.
+export interface WebMcpRegisterToolOptions {
+  signal?: AbortSignal;
+  exposedTo?: string[];
+}
+
+// FireDrill's inspectable catalog entry: a tool plus the registration options the
+// page applies when it registers it. Keeping them apart mirrors the draft, where
+// cross-origin exposure is a registration concern rather than a property of the tool.
+export interface WebMcpToolDefinition extends ToolManagerTool {
+  kind: "demo-action" | "verifier";
+  endpoint: string;
+  registration: WebMcpRegisterToolOptions;
 }
 
 export interface WebMcpCatalog {
@@ -103,6 +123,10 @@ export interface WebMcpCatalog {
     supportsToolChangeRefresh: boolean;
     usesAbortSignalLifecycle: boolean;
     usesWaitForToolsUntil: boolean;
+    usesExposedTo: boolean;
+    usesFromOrigins: boolean;
+    permissionsPolicyFeature: string;
+    secureContextRequired: boolean;
   };
   tools: WebMcpToolDefinition[];
 }

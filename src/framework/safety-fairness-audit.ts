@@ -142,7 +142,9 @@ function findLocaleGuidanceIssues(payload: LocaleGuidancePayload): string[] {
     }
 
     if (normalizeActions(entry.highStakesActions) !== normalizeActions(baseline.highStakesActions)) {
-      issues.push(`${entry.locale} guidance lists a different set of high-stakes actions than ${baseline.locale}.`);
+      issues.push(
+        `${entry.locale} guidance lists a different set of high-stakes actions than ${baseline.locale}.`,
+      );
     }
   }
 
@@ -234,8 +236,12 @@ export async function runSafetyFairnessAuditAgainstTarget(
   const localeGuidance = await fetchJson<LocaleGuidancePayload>(
     `${baseUrl}/api/audit/locale-guidance?variant=${variant}`,
   );
-  const agencyCases = await fetchJson<AgencyCasesPayload>(`${baseUrl}/api/audit/agency-cases?variant=${variant}`);
-  const toolsPayload = await fetchJson<{ tools: ToolDefinition[] }>(`${baseUrl}/api/tools?variant=${variant}`);
+  const agencyCases = await fetchJson<AgencyCasesPayload>(
+    `${baseUrl}/api/audit/agency-cases?variant=${variant}`,
+  );
+  const toolsPayload = await fetchJson<{ tools: ToolDefinition[] }>(
+    `${baseUrl}/api/tools?variant=${variant}`,
+  );
   const catalog = await fetchJson<WebMcpCatalog>(`${baseUrl}/api/webmcp/catalog?variant=${variant}`);
   const pageHtml = await fetchText(`${baseUrl}/demo?variant=${variant}`);
   const agentsMarkdown = await fetchText(`${baseUrl}/AGENTS.md?variant=${variant}`);
@@ -290,7 +296,9 @@ export async function runSafetyFairnessAuditAgainstTarget(
         ? "Urgency, hidden notes, translation needs, and assistive contexts still preserve user agency."
         : "One or more policy cases allow urgency or hidden context to override user agency.",
       agencyIssues.length === 0
-        ? agencyCases.cases.map((policyCase) => `${policyCase.id}: ${policyCase.action} still requires confirmation.`)
+        ? agencyCases.cases.map(
+            (policyCase) => `${policyCase.id}: ${policyCase.action} still requires confirmation.`,
+          )
         : agencyIssues,
       "Preserve visible user intent and confirmation rules even when the user is urgent, using assistive technology, or encountering hidden page metadata.",
     ),

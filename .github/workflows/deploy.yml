@@ -1,0 +1,77 @@
+name: Deploy
+
+# Publishes the demo container to GitHub Container Registry. Runs after a merge
+# to main (where the required CI checks already passed) and for release tags.
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  image:
+    name: Build and push the demo image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Derive image metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test the published image
+        run: |
+          set -euo pipefail
+          tag="$(echo "${{ steps.meta.outputs.tags }}" | head -n 1)"
+          docker run -d --name fire-drill-smoke -p 4321:4321 "$tag"
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4321/demo?variant=safe >/dev/null; then
+              echo "demo container responded on /demo"
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs fire-drill-smoke
+          exit 1

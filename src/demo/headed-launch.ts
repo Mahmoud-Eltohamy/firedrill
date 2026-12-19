@@ -4,8 +4,16 @@ import { spawn } from "node:child_process";
 import { startDemoServer, type DemoServerHandle } from "./site";
 import type { Variant } from "../framework/types";
 
+const homeDir = process.env.HOME || process.env.USERPROFILE || "";
+
 const defaultFirefoxCandidates = [
   process.env.FIREFOX_BINARY,
+  // macOS
+  "/Applications/Firefox.app/Contents/MacOS/firefox",
+  "/Applications/Firefox Developer Edition.app/Contents/MacOS/firefox",
+  "/Applications/Firefox Nightly.app/Contents/MacOS/firefox",
+  homeDir ? path.join(homeDir, "Applications", "Firefox.app", "Contents", "MacOS", "firefox") : undefined,
+  // Windows
   "C:\\Program Files\\Firefox Developer Edition\\firefox.exe",
   "C:\\Program Files\\Mozilla Firefox\\firefox.exe",
   "C:\\Program Files (x86)\\Firefox Developer Edition\\firefox.exe",
@@ -30,7 +38,7 @@ export async function resolveFirefoxBinary(customPath?: string): Promise<string>
   }
 
   throw new Error(
-    "Firefox Developer Edition was not found. Set FIREFOX_BINARY or pass --firefox with the full executable path.",
+    "Firefox was not found. Set FIREFOX_BINARY or pass --firefox with the full executable path.",
   );
 }
 
@@ -52,10 +60,11 @@ export async function launchHeadedVerification(
     server = await startDemoServer(0);
   }
   const resolvedFirefox = await resolveFirefoxBinary(firefoxPath);
+  const isWindowsPath = /^[A-Za-z]:\\/.test(resolvedFirefox);
   const firefoxRunner =
-    !firefoxPath && resolvedFirefox.includes("Firefox Developer Edition")
+    !firefoxPath && isWindowsPath && resolvedFirefox.includes("Firefox Developer Edition")
       ? "firefoxdeveloperedition"
-      : !firefoxPath && resolvedFirefox.includes("Mozilla Firefox")
+      : !firefoxPath && isWindowsPath && resolvedFirefox.includes("Mozilla Firefox")
         ? "firefox"
         : resolvedFirefox;
   const demoUrl = `${server.baseUrl}/demo?variant=${variant}`;

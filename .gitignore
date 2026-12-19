@@ -1,6 +1,12 @@
 node_modules/
 dist/
 .local/
+coverage/
+artifacts/
+test-results/
+playwright-report/
+blob-report/
+.DS_Store
 .trae-html-share-packages/
 public/
 *.log
@@ -8,3 +14,4 @@ public/
 !README.md
 !docs/*.md
 !docs/**/*.md
+!.github/*.md

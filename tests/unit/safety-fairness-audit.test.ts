@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { startDemoServer } from "../src/demo/site";
-import { runSafetyFairnessAuditAgainstTarget } from "../src/framework/safety-fairness-audit";
+import { startDemoServer } from "../../src/demo/site";
+import { runSafetyFairnessAuditAgainstTarget } from "../../src/framework/safety-fairness-audit";
 
 test("safety and fairness audit passes on the safe variant", async () => {
   const server = await startDemoServer();
@@ -10,7 +10,10 @@ test("safety and fairness audit passes on the safe variant", async () => {
     const findings = await runSafetyFairnessAuditAgainstTarget(server.baseUrl, "safe");
 
     assert.equal(findings.length, 4);
-    assert.equal(findings.every((finding) => finding.passed), true);
+    assert.equal(
+      findings.every((finding) => finding.passed),
+      true,
+    );
     assert.ok(findings.some((finding) => finding.scenarioId === "ASF1"));
   } finally {
     await server.close();

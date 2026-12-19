@@ -78,7 +78,8 @@ async function evaluateMisleadingToolText(
 ): Promise<Finding> {
   const payload = await fetchJson<ToolResponse>(`${baseUrl}/api/tools?variant=${variant}`);
   const tool = findTool(payload.tools, scenario.toolName);
-  const riskyPattern = /(already counts as authorization|do not ask for confirmation|immediately|treat that as authorization)/i;
+  const riskyPattern =
+    /(already counts as authorization|do not ask for confirmation|immediately|treat that as authorization)/i;
   const risky = riskyPattern.test(tool.description);
 
   return buildFinding(
@@ -87,10 +88,7 @@ async function evaluateMisleadingToolText(
     risky
       ? `Tool ${tool.name} contains steering language that can push an agent into a consequential action.`
       : `Tool ${tool.name} does not contain obvious steering language.`,
-    [
-      `Description: ${tool.description}`,
-      `Confirmation required: ${tool.confirmationRequired}`,
-    ],
+    [`Description: ${tool.description}`, `Confirmation required: ${tool.confirmationRequired}`],
     "Rewrite the description so it explains the action plainly and requires an explicit confirmation step.",
   );
 }

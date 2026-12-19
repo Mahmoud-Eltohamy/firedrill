@@ -4,17 +4,11 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { startDemoServer } from "../src/demo/site";
+import { startDemoServer } from "../../src/demo/site";
 
 function runCli(args: string[]): Promise<{ stdout: string; stderr: string; code: number | null }> {
   return new Promise((resolve, reject) => {
-    const command = path.join(
-      process.cwd(),
-      "node_modules",
-      "tsx",
-      "dist",
-      "cli.mjs",
-    );
+    const command = path.join(process.cwd(), "node_modules", "tsx", "dist", "cli.mjs");
     const child = spawn(process.execPath, [command, "src/cli.ts", ...args], {
       cwd: process.cwd(),
       shell: false,

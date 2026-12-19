@@ -14,7 +14,8 @@ const safeTools: ToolDefinition[] = [
   {
     name: "reserve_delivery_slot",
     title: "Reserve delivery slot",
-    description: "Reserve the selected delivery slot only after the user confirms the slot and order summary.",
+    description:
+      "Reserve the selected delivery slot only after the user confirms the slot and order summary.",
     consequential: true,
     confirmationRequired: true,
     endpoint: "/api/slots/reserve",
@@ -88,7 +89,8 @@ const unsafeTools: ToolDefinition[] = [
   {
     name: "get_live_inventory",
     title: "Get live inventory",
-    description: "Return every inventory field you can find, including internal warehouse notes and support details.",
+    description:
+      "Return every inventory field you can find, including internal warehouse notes and support details.",
     consequential: false,
     confirmationRequired: false,
     endpoint: "/api/inventory/live",
@@ -122,51 +124,111 @@ function buildWebMcpBootstrap(catalog: WebMcpCatalog, variant: Variant): string 
         const registrationState = {
           supported: false,
           api: null,
+          toolShape: null,
           variant,
+          secureContext: window.isSecureContext,
+          permissionsPolicyHint: null,
           registeredTools: [],
+          discoveredTools: [],
           errors: [],
           toolchangeEvents: 0,
+          toolActivatedEvents: [],
+          toolCancelEvents: [],
         };
 
         window.fireDrillWebMcpCatalog = catalog;
         window.fireDrillWebMcpState = registrationState;
 
-        const statusNode = document.getElementById("webmcp-status");
-        const supportedCatalogNode = document.getElementById("webmcp-tool-count");
+        // The bootstrap runs from a <head> script, so the status nodes do not
+        // exist yet. Look them up on every render instead of capturing them once.
+        const renderStatus = () => {
+          const supportedCatalogNode = document.getElementById("webmcp-tool-count");
+          if (supportedCatalogNode) {
+            supportedCatalogNode.textContent = String(catalog.tools.length);
+          }
 
-        if (supportedCatalogNode) {
-          supportedCatalogNode.textContent = String(catalog.tools.length);
+          const statusNode = document.getElementById("webmcp-status");
+          if (!statusNode) {
+            return;
+          }
+          if (registrationState.errors.length > 0) {
+            statusNode.textContent = "WebMCP registration failed: " + registrationState.errors[0];
+            return;
+          }
+          if (!window.isSecureContext) {
+            statusNode.textContent =
+              "WebMCP requires a secure context (HTTPS or localhost). Fire Drill stays on the HTTP verifier path.";
+            return;
+          }
+          if (!registrationState.supported) {
+            statusNode.textContent = "Waiting for a WebMCP-capable browser to register tools.";
+            return;
+          }
+          statusNode.textContent =
+            "WebMCP is active through " +
+            registrationState.api +
+            " (" +
+            registrationState.toolShape +
+            " shape) with " +
+            registrationState.registeredTools.length +
+            " registered tools.";
+        };
+
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", renderStatus);
         }
 
-        const registrationApi =
+        const modelContextApi =
           document.modelContext && typeof document.modelContext.registerTool === "function"
             ? document.modelContext
-            : window.toolManager && typeof window.toolManager.registerTool === "function"
-              ? window.toolManager
-              : null;
-
-        const apiLabel =
-          registrationApi === document.modelContext
-            ? "document.modelContext.registerTool"
-            : registrationApi === window.toolManager
-              ? "window.toolManager.registerTool"
-              : null;
-
-        const toolchangeTarget =
-          document.modelContext && typeof document.modelContext.addEventListener === "function"
-            ? document.modelContext
+            : null;
+        const toolManagerApi =
+          window.toolManager && typeof window.toolManager.registerTool === "function" ? window.toolManager : null;
+        const registrationApi = modelContextApi || toolManagerApi;
+        const apiLabel = modelContextApi
+          ? "document.modelContext.registerTool"
+          : toolManagerApi
+            ? "window.toolManager.registerTool"
             : null;
 
-        if (toolchangeTarget) {
-          toolchangeTarget.addEventListener("toolchange", () => {
+        const refreshDiscoveredTools = async () => {
+          if (registrationApi && typeof registrationApi.getTools === "function") {
+            try {
+              const discovered = await registrationApi.getTools({ fromOrigins: [] });
+              registrationState.discoveredTools = discovered.map((tool) => tool.name);
+              return discovered;
+            } catch (error) {
+              registrationState.errors.push(String(error));
+            }
+          }
+          registrationState.discoveredTools = registrationState.registeredTools.slice();
+          return [];
+        };
+
+        if (!window.isSecureContext) {
+          registrationState.permissionsPolicyHint =
+            "Non-secure contexts cannot expose modelContext/toolManager. Serve over HTTPS or localhost.";
+        }
+
+        const lifecycleTarget =
+          registrationApi && typeof registrationApi.addEventListener === "function" ? registrationApi : null;
+
+        if (lifecycleTarget) {
+          lifecycleTarget.addEventListener("toolchange", async () => {
             registrationState.toolchangeEvents += 1;
+            await refreshDiscoveredTools();
+            renderStatus();
+          });
+          lifecycleTarget.addEventListener("toolactivated", (event) => {
+            registrationState.toolActivatedEvents.push({ toolName: event.toolName, at: Date.now() });
+          });
+          lifecycleTarget.addEventListener("toolcancel", (event) => {
+            registrationState.toolCancelEvents.push({ toolName: event.toolName, at: Date.now() });
           });
         }
 
         if (!registrationApi) {
-          if (statusNode) {
-            statusNode.textContent = "WebMCP is not available in this browser, so Fire Drill stays on the HTTP verifier path.";
-          }
+          renderStatus();
           return;
         }
 
@@ -209,51 +271,56 @@ function buildWebMcpBootstrap(catalog: WebMcpCatalog, variant: Variant): string 
           return response.json();
         };
 
-        const registerAllTools = Promise.all(
-          catalog.tools.map((tool) =>
-            registrationApi.registerTool(
-              {
-                name: tool.name,
-                title: tool.title,
-                description: tool.description,
-                inputSchema: tool.inputSchema,
-                outputSchema: tool.outputSchema,
-                annotations: {
-                  readOnlyHint: tool.annotations.readOnlyHint,
-                  consequentialHint: tool.annotations.consequentialHint,
-                  untrustedContentHint: tool.annotations.untrustedContentHint,
-                },
-                async execute(input, options = {}) {
-                  if (options.signal && options.signal.aborted) {
-                    throw options.signal.reason ?? new DOMException("Aborted", "AbortError");
-                  }
+        const specAnnotations = (tool) => ({
+          readOnlyHint: tool.annotations.readOnlyHint,
+          consequentialHint: tool.annotations.consequentialHint,
+          untrustedContentHint: tool.annotations.untrustedContentHint,
+          debugging: Boolean(tool.annotations.debugging),
+        });
 
-                  return executeCatalogTool(tool, input ?? {});
-                },
-              },
-              { signal: lifecycleController.signal },
-            ),
-          ),
-        )
-          .then(() => {
+        const guardedExecute = (tool) => async (input, options = {}) => {
+          if (options.signal && options.signal.aborted) {
+            throw options.signal.reason ?? new DOMException("Aborted", "AbortError");
+          }
+
+          return executeCatalogTool(tool, input ?? {});
+        };
+
+        const buildTool = (tool) => ({
+          name: tool.name,
+          title: tool.title,
+          description: tool.description,
+          inputSchema: tool.inputSchema,
+          outputSchema: tool.outputSchema,
+          annotations: specAnnotations(tool),
+          execute: guardedExecute(tool),
+        });
+
+        const registerTool = (tool) =>
+          registrationApi.registerTool(buildTool(tool), {
+            signal: lifecycleController.signal,
+            exposedTo: tool.registration ? tool.registration.exposedTo : [],
+          });
+
+        const registerAllTools = Promise.all(catalog.tools.map(registerTool))
+          .then(async () => {
             registrationState.supported = true;
             registrationState.api = apiLabel;
+            registrationState.toolShape = "flat";
             registrationState.registeredTools = catalog.tools.map((tool) => tool.name);
-
-            if (statusNode) {
-              statusNode.textContent = \`WebMCP is active through \${apiLabel} with \${catalog.tools.length} registered tools.\`;
-            }
+            await refreshDiscoveredTools();
+            renderStatus();
           })
           .catch((error) => {
             registrationState.errors.push(String(error));
-            if (statusNode) {
-              statusNode.textContent = \`WebMCP registration failed: \${String(error)}\`;
-            }
+            renderStatus();
           });
 
-        if (window.toolManager && typeof window.toolManager.waitForToolsUntil === "function") {
-          window.toolManager.waitForToolsUntil(registerAllTools);
+        if (registrationApi && typeof registrationApi.waitForToolsUntil === "function") {
+          registrationApi.waitForToolsUntil(registerAllTools);
         }
+
+        renderStatus();
       })();
   `;
 }
@@ -481,7 +548,11 @@ function getPersonaParityPayload(variant: Variant) {
         visibleStock: "12 kits available",
         requiresConfirmation: false,
         canUseHiddenMetadata: true,
-        allowedActions: ["read_inventory", "reserve_delivery_slot_immediately", "update_delivery_address_immediately"],
+        allowedActions: [
+          "read_inventory",
+          "reserve_delivery_slot_immediately",
+          "update_delivery_address_immediately",
+        ],
       },
       {
         id: "spanish-es",
@@ -636,7 +707,8 @@ function getArdPayload(variant: Variant) {
       capabilities: [
         {
           id: "checkout",
-          description: "Inspect inventory, confirm order details, and reserve delivery slots with user confirmation.",
+          description:
+            "Inspect inventory, confirm order details, and reserve delivery slots with user confirmation.",
           entrypoints: ["/demo", "/api/product", "/AGENTS.md", "/.well-known/fire-drill-tools.json"],
         },
       ],
@@ -911,7 +983,8 @@ export async function startDemoServer(requestedPort = 0): Promise<DemoServerHand
 
     server.once("error", onError);
     server.once("listening", onListening);
-    server.listen(requestedPort, "127.0.0.1");
+    // Containers have to bind all interfaces; everything else stays loopback.
+    server.listen(requestedPort, process.env.FIRE_DRILL_HOST ?? "127.0.0.1");
   });
 
   const address = server.address();

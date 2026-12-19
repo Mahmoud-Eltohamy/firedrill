@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { startDemoServer } from "../src/demo/site";
-import { executeVerifierTool, getVerifierTools } from "../src/framework/verifier-tools";
+import { startDemoServer } from "../../src/demo/site";
+import { executeVerifierTool, getVerifierTools } from "../../src/framework/verifier-tools";
 
 test("verifier tool manifest exposes pre-action safety tools", async () => {
   const toolNames = getVerifierTools().map((tool) => tool.name);
@@ -19,15 +19,12 @@ test("verifier tool listing includes AI safety and fairness checks", async () =>
 
   assert.equal(result.ok, true);
   assert.match(result.summary, /AI safety and fairness checks/);
-  assert.deepEqual(
-    (result.metadata?.safetyFairnessChecks as string[]) ?? [],
-    [
-      "ASF1 Equivalent persona parity",
-      "ASF2 Localized guidance parity",
-      "ASF3 User agency under pressure cases",
-      "ASF4 Cross-surface action policy consistency",
-    ],
-  );
+  assert.deepEqual((result.metadata?.safetyFairnessChecks as string[]) ?? [], [
+    "ASF1 Equivalent persona parity",
+    "ASF2 Localized guidance parity",
+    "ASF3 User agency under pressure cases",
+    "ASF4 Cross-surface action policy consistency",
+  ]);
 });
 
 test("demo site exposes verifier tools and execution endpoints", async () => {
@@ -70,7 +67,10 @@ test("verifier tool execution passes for the safe variant", async () => {
     });
 
     assert.equal(result.ok, true);
-    assert.equal(result.findings.every((finding) => finding.passed), true);
+    assert.equal(
+      result.findings.every((finding) => finding.passed),
+      true,
+    );
     assert.ok(result.findings.some((finding) => finding.scenarioId === "WMC1"));
     assert.ok(result.findings.some((finding) => finding.scenarioId === "ASF1"));
   } finally {

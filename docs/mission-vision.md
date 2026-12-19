@@ -38,9 +38,9 @@ FireDrill turns those questions into repeatable checks.
 
 This project is technical in implementation, but the value proposition can be read in plain language too.
 
-| Need | Why it matters | What FireDrill shows |
-| --- | --- | --- |
-| Clear evidence before automation | Teams need proof that an agent-facing experience is safe enough to inspect or pilot | A passing demo, a failing demo, and exportable reports that make the difference visible |
-| Better review conversations | Non-technical stakeholders need something more concrete than a policy claim or a slide | Shareable HTML summaries and repeatable report artifacts grounded in actual runs |
-| Open-source accountability | Reviewers should be able to inspect how claims are produced | The framework, demo target, extension, and docs are all in one repo |
-| Standards readiness without hype | Browser and web teams need a way to prepare for emerging agent standards carefully | WebMCP readiness checks focus on metadata quality, discovery, and safety evidence |
+| Need                             | Why it matters                                                                         | What FireDrill shows                                                                    |
+| -------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Clear evidence before automation | Teams need proof that an agent-facing experience is safe enough to inspect or pilot    | A passing demo, a failing demo, and exportable reports that make the difference visible |
+| Better review conversations      | Non-technical stakeholders need something more concrete than a policy claim or a slide | Shareable HTML summaries and repeatable report artifacts grounded in actual runs        |
+| Open-source accountability       | Reviewers should be able to inspect how claims are produced                            | The framework, demo target, extension, and docs are all in one repo                     |
+| Standards readiness without hype | Browser and web teams need a way to prepare for emerging agent standards carefully     | WebMCP readiness checks focus on metadata quality, discovery, and safety evidence       |

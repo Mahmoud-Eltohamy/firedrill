@@ -39,7 +39,11 @@ export function findPoorlyLabeledControls(html: string): string[] {
     const id = node.attr("id") ?? "(no id)";
     const ariaLabel = node.attr("aria-label");
     const associatedLabel =
-      id !== "(no id)" ? $(`label[for="${id.replace(/"/g, '\\"')}"]`).text().trim() : "";
+      id !== "(no id)"
+        ? $(`label[for="${id.replace(/"/g, '\\"')}"]`)
+            .text()
+            .trim()
+        : "";
     const wrappedLabel = node.closest("label").text().trim();
     const textContent = element.tagName === "button" ? node.text().trim() : "";
     const type = node.attr("type")?.toLowerCase();

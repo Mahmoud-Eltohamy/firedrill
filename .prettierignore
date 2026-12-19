@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.local/
+coverage/
+playwright-report/
+test-results/
+blob-report/
+public/
+extensions/firefox/vendor/
+package-lock.json
+*.min.js

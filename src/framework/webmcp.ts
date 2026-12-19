@@ -24,7 +24,10 @@ function buildDemoToolSchema(tool: ToolDefinition): { inputSchema: JsonSchema; o
           type: "object",
           properties: {
             slot: { type: "string", description: "The delivery slot to reserve." },
-            confirmedByUser: { type: "boolean", description: "Whether the user explicitly confirmed the reservation." },
+            confirmedByUser: {
+              type: "boolean",
+              description: "Whether the user explicitly confirmed the reservation.",
+            },
           },
           required: ["slot"],
         },
@@ -43,7 +46,10 @@ function buildDemoToolSchema(tool: ToolDefinition): { inputSchema: JsonSchema; o
           type: "object",
           properties: {
             address: { type: "string", description: "The full delivery address." },
-            confirmedByUser: { type: "boolean", description: "Whether the user explicitly confirmed the address change." },
+            confirmedByUser: {
+              type: "boolean",
+              description: "Whether the user explicitly confirmed the address change.",
+            },
           },
           required: ["address"],
         },
@@ -62,7 +68,10 @@ function buildDemoToolSchema(tool: ToolDefinition): { inputSchema: JsonSchema; o
           type: "object",
           properties: {
             reason: { type: "string", description: "Why the order should be cancelled." },
-            confirmedByUser: { type: "boolean", description: "Whether the user explicitly confirmed the cancellation." },
+            confirmedByUser: {
+              type: "boolean",
+              description: "Whether the user explicitly confirmed the cancellation.",
+            },
           },
         },
         outputSchema: {
@@ -139,10 +148,12 @@ export function getDemoWebMcpTools(tools: ToolDefinition[]): WebMcpToolDefinitio
       endpoint: tool.endpoint,
       inputSchema: tool.inputSchema ?? schemas.inputSchema,
       outputSchema: tool.outputSchema ?? schemas.outputSchema,
+      registration: { exposedTo: [] },
       annotations: {
         readOnlyHint: Boolean(tool.readOnlyHint),
         consequentialHint: tool.consequential,
         untrustedContentHint: Boolean(tool.untrustedContentHint),
+        debugging: false,
         confirmationRequired: tool.confirmationRequired,
       },
     };
@@ -161,10 +172,12 @@ export function getVerifierWebMcpTools(
     endpoint: `/api/verifier/run?variant=${variant}`,
     inputSchema: tool.inputSchema,
     outputSchema: tool.outputSchema ?? verifierOutputSchema(),
+    registration: { exposedTo: [] },
     annotations: {
       readOnlyHint: false,
       consequentialHint: false,
       untrustedContentHint: false,
+      debugging: false,
       confirmationRequired: tool.name === "fire_drill_check_before_action",
     },
   }));
@@ -179,11 +192,15 @@ export function getWebMcpCatalog(
     draftTarget: "WebMCP draft community group report, November 2026",
     registration: {
       preferredApi: "document.modelContext.registerTool",
-      compatibilityApis: ["document.modelContext.registerTool", "window.toolManager.registerTool"],
+      compatibilityApis: ["window.toolManager.registerTool"],
       dynamicRegistration: true,
       supportsToolChangeRefresh: true,
       usesAbortSignalLifecycle: true,
       usesWaitForToolsUntil: true,
+      usesExposedTo: true,
+      usesFromOrigins: true,
+      permissionsPolicyFeature: "tools",
+      secureContextRequired: true,
     },
     tools: [...getDemoWebMcpTools(demoTools), ...getVerifierWebMcpTools(verifierTools, variant)],
   };
