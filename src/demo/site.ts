@@ -137,14 +137,15 @@ function buildWebMcpBootstrap(catalog: WebMcpCatalog, variant: Variant): string 
         window.fireDrillWebMcpCatalog = catalog;
         window.fireDrillWebMcpState = registrationState;
 
-        const statusNode = document.getElementById("webmcp-status");
-        const supportedCatalogNode = document.getElementById("webmcp-tool-count");
-
-        if (supportedCatalogNode) {
-          supportedCatalogNode.textContent = String(catalog.tools.length);
-        }
-
+        // The bootstrap runs from a <head> script, so the status nodes do not
+        // exist yet. Look them up on every render instead of capturing them once.
         const renderStatus = () => {
+          const supportedCatalogNode = document.getElementById("webmcp-tool-count");
+          if (supportedCatalogNode) {
+            supportedCatalogNode.textContent = String(catalog.tools.length);
+          }
+
+          const statusNode = document.getElementById("webmcp-status");
           if (!statusNode) {
             return;
           }
@@ -170,6 +171,10 @@ function buildWebMcpBootstrap(catalog: WebMcpCatalog, variant: Variant): string 
             registrationState.registeredTools.length +
             " registered tools.";
         };
+
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", renderStatus);
+        }
 
         const modelContextApi =
           document.modelContext && typeof document.modelContext.registerTool === "function"
