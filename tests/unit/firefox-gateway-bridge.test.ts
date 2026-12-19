@@ -23,12 +23,12 @@ type Bridge = {
   running: boolean;
 };
 
-const bridgeModule = require("../extensions/firefox/webmcp-gateway-bridge.js") as {
+const bridgeModule = require("../../extensions/firefox/webmcp-gateway-bridge.js") as {
   createGatewayBridge: (options: Record<string, unknown>) => Bridge;
   normalizeUrl: (url: string) => string;
 };
 
-const utils = require("../extensions/firefox/background-utils.js") as {
+const utils = require("../../extensions/firefox/background-utils.js") as {
   defaultSettings: () => { gateway: { enabled: boolean; url: string } };
   mergeSettings: (partial: unknown) => { gateway: { enabled: boolean; url: string } };
   normalizeGatewayConfig: (gateway: unknown) => { enabled: boolean; url: string };

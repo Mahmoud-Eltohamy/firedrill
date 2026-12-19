@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { startDemoServer } from "../src/demo/site";
+import { startDemoServer } from "../../src/demo/site";
 
 test("demo page includes an inline favicon and serves favicon requests", async () => {
   const server = await startDemoServer();

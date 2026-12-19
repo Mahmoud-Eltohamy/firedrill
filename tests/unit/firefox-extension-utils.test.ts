@@ -9,7 +9,7 @@ const {
   describeInputSchema,
   sampleInputFromSchema,
   coerceInputValues,
-} = require("../extensions/firefox/background-utils.js") as {
+} = require("../../extensions/firefox/background-utils.js") as {
   buildVariantAwareUrl: (tabUrl: string, resourcePath: string) => string;
   getVariantFromTabUrl: (tabUrl: string) => string;
   describeInputSchema: (schema: unknown) => Array<{

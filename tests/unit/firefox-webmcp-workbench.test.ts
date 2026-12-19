@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const lint = require("../extensions/firefox/webmcp-lint.js") as {
+const lint = require("../../extensions/firefox/webmcp-lint.js") as {
   lintTool: (tool: unknown) => Array<{ code: string; severity: string; message: string }>;
   lintTools: (tools: unknown[]) => {
     issues: Array<{ code: string; severity: string; message: string }>;
@@ -12,7 +12,7 @@ const lint = require("../extensions/firefox/webmcp-lint.js") as {
   };
   summarizeLint: (result: { summary: { errors: number; warnings: number; tools: number } }) => string;
 };
-const conformance = require("../extensions/firefox/webmcp-conformance.js") as {
+const conformance = require("../../extensions/firefox/webmcp-conformance.js") as {
   runConformance: (input: unknown) => {
     api: string;
     toolCount: number;

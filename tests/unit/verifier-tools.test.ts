@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { startDemoServer } from "../src/demo/site";
-import { executeVerifierTool, getVerifierTools } from "../src/framework/verifier-tools";
+import { startDemoServer } from "../../src/demo/site";
+import { executeVerifierTool, getVerifierTools } from "../../src/framework/verifier-tools";
 
 test("verifier tool manifest exposes pre-action safety tools", async () => {
   const toolNames = getVerifierTools().map((tool) => tool.name);

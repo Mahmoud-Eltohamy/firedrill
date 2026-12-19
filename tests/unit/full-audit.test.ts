@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runFullAudit } from "../src/full-audit";
+import { runFullAudit } from "../../src/full-audit";
 
 test("safe variant passes all implemented phases", async () => {
   const summary = await runFullAudit("safe", 2);

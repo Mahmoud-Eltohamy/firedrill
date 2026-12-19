@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const shimSource = readFileSync(path.join(here, "..", "extensions", "firefox", "webmcp-shim.js"), "utf8");
+const shimSource = readFileSync(path.join(here, "..", "..", "extensions", "firefox", "webmcp-shim.js"), "utf8");
 
 type BridgeMessage = Record<string, any> & { type?: string; source?: string };
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { startDemoServer } from "../src/demo/site";
+import { startDemoServer } from "../../src/demo/site";
 
 test("demo site publishes a schema-rich WebMCP catalog", async () => {
   const server = await startDemoServer();
