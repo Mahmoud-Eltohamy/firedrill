@@ -94,11 +94,27 @@ Safety controls:
 
 The add-on must keep these permissions to pass its own package check: `activeTab`, `scripting`, `storage`, `tabs`, `webRequest`. The DevTools surfaces additionally request the Firefox-only `devtools` permission. See [docs/webmcp-readiness.md](docs/webmcp-readiness.md) for the spec surface it targets.
 
-### Packaging and signing
+### Packaging, CI artifacts and signing
 
-- `npm run package:extension` builds an unsigned ZIP into `artifacts/` for temporary installs via `about:debugging`.
+Local commands:
+
+- `npm run package:extension` builds an unsigned add-on ZIP into `artifacts/` for temporary installs via `about:debugging`.
+- `npm run package` additionally builds the CLI tarball (`npm pack`) and the compiled app.
 - `npm run package:extension:sign` submits the add-on to addons.mozilla.org and writes a signed, self-distributed `.xpi` into `artifacts/`. It needs AMO credentials in `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET`; every signed upload must bump `extensions/firefox/manifest.json`'s `version`.
-- The release workflow signs automatically when the `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` repository secrets are set, and attaches the signed `.xpi` to the GitHub Release. Without them it publishes the unsigned artifacts only.
+
+Available on CI — `.github/workflows/package.yml`:
+
+- Runs on every pull request and on pushes to `main` that touch `extensions/firefox/**`, `src/**`, `package.json`, `package-lock.json` or the workflow file, plus manual `workflow_dispatch`.
+- Lints the add-on, runs `npm run package`, and uploads the `fire-drill-packages` artifact (the add-on ZIP, the CLI tarball and the compiled app). Open the run's **Artifacts** section to download the add-on and install it without building locally.
+
+Publishing from CI — `.github/workflows/release.yml`:
+
+- Triggered by pushing a `v*` tag or by a manual `workflow_dispatch` that supplies the tag (for example `v0.5.0`).
+- The tag must equal `v` plus the add-on version in `extensions/firefox/manifest.json`, so bump that `version` before tagging.
+- Signing uses the repository secrets `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` (an AMO API key/secret pair from `https://addons.mozilla.org/developers/addon/api/key/`) and runs `npm run package:extension:sign` with `--channel=unlisted` for self-distribution. Without the secrets the workflow still publishes the unsigned ZIP and tarball.
+- The run creates a GitHub Release named after the tag and attaches `artifacts/*.zip`, `artifacts/*.tgz` and, when signing succeeded, the signed `artifacts/*.xpi`.
+
+To ship a new version: bump the `version` in `extensions/firefox/manifest.json`, commit it, then push the matching `vX.Y.Z` tag — the release workflow signs and attaches the signed `.xpi`.
 
 ## Why FireDrill matters
 

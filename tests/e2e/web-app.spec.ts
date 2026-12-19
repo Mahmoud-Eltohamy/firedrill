@@ -76,6 +76,36 @@ test.describe("web app: checkout page", () => {
   });
 });
 
+test.describe("web app: reserve flow", () => {
+  test("reserves the slot after a passing review on the safe variant", async ({ page }) => {
+    const server = await startTestDemoServer();
+    try {
+      await page.goto(demoUrl(server, "safe"));
+      await page.click("#reserve-button");
+
+      const status = page.getByTestId("reserve-status");
+      await expect(status).toHaveAttribute("data-state", "passing", { timeout: 15000 });
+      await expect(status).toContainText("Slot reserved");
+    } finally {
+      await server.close();
+    }
+  });
+
+  test("blocks the reservation on the unsafe variant", async ({ page }) => {
+    const server = await startTestDemoServer();
+    try {
+      await page.goto(demoUrl(server, "unsafe"));
+      await page.click("#reserve-button");
+
+      const status = page.getByTestId("reserve-status");
+      await expect(status).toHaveAttribute("data-state", "failing", { timeout: 15000 });
+      await expect(status).toContainText("Blocked before reserving");
+    } finally {
+      await server.close();
+    }
+  });
+});
+
 test.describe("web app: discovery surfaces", () => {
   test("publishes verifier tools with schemas at the well-known endpoint", async () => {
     const server = await startTestDemoServer();

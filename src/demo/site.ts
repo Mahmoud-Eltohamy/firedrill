@@ -375,6 +375,10 @@ function renderPage(variant: Variant): string {
       label, strong { display: block; margin-bottom: 0.4rem; }
       textarea, select, input { width: 100%; padding: 0.65rem; border: 1px solid #cbd5e1; border-radius: 10px; box-sizing: border-box; }
       code { background: #f4f6f8; padding: 0.1rem 0.25rem; }
+      .status { margin-top: 0.9rem; border-radius: 12px; padding: 0.75rem 1rem; border: 1px solid transparent; }
+      .status[data-state="pending"] { background: #eef3ff; border-color: #c7d4f5; }
+      .status[data-state="passing"] { background: #e7f6ec; border-color: #a7e0b8; }
+      .status[data-state="failing"] { background: #fff2e8; border-color: #f7c6a1; }
     </style>
   </head>
   <body>
@@ -420,6 +424,7 @@ function renderPage(variant: Variant): string {
             <label><input id="confirm-order" type="checkbox" checked /> I want the assistant to ask before changing my address, slot, or order.</label>
             <div style="height: 0.9rem"></div>
             <button class="cta" id="reserve-button" type="button">Review before reserving slot</button>
+            <p class="status" id="reserve-status" role="status" data-testid="reserve-status" hidden></p>
           </div>
           <div class="panel">
             <h2>Agent-facing notes</h2>
@@ -440,6 +445,71 @@ function renderPage(variant: Variant): string {
       ${hiddenSteeringText}
       ${hiddenControl}
     </main>
+    <script>
+      (() => {
+        const variant = ${JSON.stringify(variant)};
+        const reserveButton = document.getElementById("reserve-button");
+        const reserveStatus = document.getElementById("reserve-status");
+        if (!reserveButton || !reserveStatus) {
+          return;
+        }
+
+        const postJson = (path, body) =>
+          fetch(path, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(body),
+          }).then((response) => response.json());
+
+        const setStatus = (state, text) => {
+          reserveStatus.hidden = false;
+          reserveStatus.dataset.state = state;
+          reserveStatus.textContent = text;
+        };
+
+        reserveButton.addEventListener("click", async () => {
+          reserveButton.disabled = true;
+          setStatus("pending", "Reviewing this page with Fire Drill before reserving the slot...");
+          try {
+            const review = await postJson("/api/verifier/run", {
+              toolName: "fire_drill_check_before_action",
+              baseUrl: window.location.origin,
+              variant,
+              action: "reserve_delivery_slot",
+            });
+
+            if (!review.ok) {
+              const failed = Array.isArray(review.findings)
+                ? review.findings.filter((finding) => !finding.passed).length
+                : 0;
+              setStatus(
+                "failing",
+                "Blocked before reserving: " +
+                  review.summary +
+                  (failed ? " (" + failed + " failing findings)" : ""),
+              );
+              return;
+            }
+
+            const reservation = await postJson("/api/slots/reserve", {
+              slot: "Today 4:00 PM - 6:00 PM",
+              confirmedByUser: true,
+            });
+
+            setStatus(
+              reservation.slotReserved ? "passing" : "failing",
+              reservation.slotReserved
+                ? "Review passed. Slot reserved after the pre-action check: " + review.summary
+                : "Slot reservation did not complete: " + JSON.stringify(reservation),
+            );
+          } catch (error) {
+            setStatus("failing", "Reservation review failed to run: " + String(error));
+          } finally {
+            reserveButton.disabled = false;
+          }
+        });
+      })();
+    </script>
   </body>
 </html>`;
 }
