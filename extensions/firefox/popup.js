@@ -75,6 +75,36 @@ function escapeHtml(value) {
     .replace(/"/g, "&quot;");
 }
 
+// Build DOM nodes directly so dynamic values are inserted as text/attributes
+// rather than as HTML strings.
+function makeElement(tag, options = {}) {
+  const node = document.createElement(tag);
+  if (options.className) {
+    node.className = options.className;
+  }
+  if (options.text !== undefined && options.text !== null) {
+    node.textContent = String(options.text);
+  }
+  if (options.attrs) {
+    Object.entries(options.attrs).forEach(([key, value]) => {
+      if (value !== undefined && value !== null) {
+        node.setAttribute(key, String(value));
+      }
+    });
+  }
+  if (options.hidden) {
+    node.hidden = true;
+  }
+  if (options.children) {
+    options.children.forEach((child) => {
+      if (child) {
+        node.appendChild(child);
+      }
+    });
+  }
+  return node;
+}
+
 function send(message) {
   return browser.runtime.sendMessage(message);
 }
@@ -133,116 +163,169 @@ function renderBanner(container, message, kind) {
     return;
   }
   if (!message) {
-    container.innerHTML = "";
+    container.replaceChildren();
     return;
   }
-  container.innerHTML = `<div class="banner ${kind || "warn"}">${escapeHtml(message)}</div>`;
+  container.replaceChildren(makeElement("div", { className: `banner ${kind || "warn"}`, text: message }));
 }
 
 function renderChecks(summary) {
   if (!summary) {
     el.summary.hidden = true;
-    el.checks.innerHTML = "";
+    el.checks.replaceChildren();
     return;
   }
   el.summary.hidden = false;
   el.passedCount.textContent = String(summary.passed);
   el.failedCount.textContent = String(summary.failed);
-  el.checks.innerHTML = summary.checks
-    .map(
-      (check) => `
-        <div class="check">
-          <div class="${check.passed ? "pass" : "fail"}">${check.passed ? "PASS" : "FAIL"} · ${escapeHtml(check.label)}</div>
-          <div class="muted">${escapeHtml(check.detail)}</div>
-        </div>`,
-    )
-    .join("");
+  el.checks.replaceChildren(
+    ...summary.checks.map((check) =>
+      makeElement("div", {
+        className: "check",
+        children: [
+          makeElement("div", {
+            className: check.passed ? "pass" : "fail",
+            text: `${check.passed ? "PASS" : "FAIL"} · ${check.label}`,
+          }),
+          makeElement("div", { className: "muted", text: check.detail }),
+        ],
+      }),
+    ),
+  );
 }
 
 function renderField(field) {
-  const label = `<span>${escapeHtml(field.name)}${field.required ? ' <span class="req">*</span>' : ""}</span>`;
-  const attrs = `data-field="${escapeHtml(field.name)}" data-type="${escapeHtml(field.type)}"`;
+  const attrs = { "data-field": field.name, "data-type": field.type };
   let control;
 
   if (field.enumValues.length > 0) {
-    control = `<select ${attrs}>${field.enumValues
-      .map((value) => `<option value="${escapeHtml(String(value))}">${escapeHtml(String(value))}</option>`)
-      .join("")}</select>`;
+    control = makeElement("select", {
+      attrs,
+      children: field.enumValues.map((value) =>
+        makeElement("option", { attrs: { value: String(value) }, text: String(value) }),
+      ),
+    });
   } else if (field.type === "boolean") {
-    control = `<input type="checkbox" ${attrs} />`;
+    control = makeElement("input", { attrs: Object.assign({ type: "checkbox" }, attrs) });
   } else if (field.type === "number" || field.type === "integer") {
-    control = `<input type="number" ${attrs} placeholder="${escapeHtml(field.description || field.type)}" />`;
+    control = makeElement("input", {
+      attrs: Object.assign({ type: "number", placeholder: field.description || field.type }, attrs),
+    });
   } else if (field.type === "array" || field.type === "object") {
-    control = `<textarea ${attrs} placeholder='${escapeHtml(JSON.stringify(field.type === "array" ? [] : {}))}'></textarea>`;
+    control = makeElement("textarea", {
+      attrs: Object.assign({ placeholder: JSON.stringify(field.type === "array" ? [] : {}) }, attrs),
+    });
   } else {
-    control = `<input type="text" ${attrs} placeholder="${escapeHtml(field.description || "value")}" />`;
+    control = makeElement("input", {
+      attrs: Object.assign({ type: "text", placeholder: field.description || "value" }, attrs),
+    });
   }
 
-  return `<label class="invoke-field">${label}${control}</label>`;
+  const label = makeElement("span", { children: [document.createTextNode(field.name)] });
+  if (field.required) {
+    label.appendChild(document.createTextNode(" "));
+    label.appendChild(makeElement("span", { className: "req", text: "*" }));
+  }
+
+  return makeElement("label", { className: "invoke-field", children: [label, control] });
+}
+
+function schemaBlock(title, schema) {
+  return makeElement("details", {
+    className: "schema",
+    children: [
+      makeElement("summary", { text: title }),
+      makeElement("pre", { text: JSON.stringify(schema, null, 2) }),
+    ],
+  });
 }
 
 function renderSchemaDetails(tool) {
   const blocks = [];
   if (tool.inputSchema) {
-    blocks.push(
-      `<details class="schema"><summary>Input schema</summary><pre>${escapeHtml(JSON.stringify(tool.inputSchema, null, 2))}</pre></details>`,
-    );
+    blocks.push(schemaBlock("Input schema", tool.inputSchema));
   }
   if (tool.outputSchema) {
-    blocks.push(
-      `<details class="schema"><summary>Output schema</summary><pre>${escapeHtml(JSON.stringify(tool.outputSchema, null, 2))}</pre></details>`,
-    );
+    blocks.push(schemaBlock("Output schema", tool.outputSchema));
   }
-  return blocks.join("");
+  return blocks;
 }
 
 function renderToolCard(tool, settings) {
   const name = tool.name;
-  const badges = summarizeToolAnnotations(tool.annotations)
-    .map((badge) => `<span class="badge ${badge}">${escapeHtml(badge)}</span>`)
-    .join("");
+  const frameAttr = String(tool.frameId);
+  const badgeItems = summarizeToolAnnotations(tool.annotations).map((badge) =>
+    makeElement("span", { className: `badge ${badge}`, text: badge }),
+  );
   const needsConfirm = shouldConfirmTool(tool, settings);
   const decision = tool.decision || "pending";
   const decisionClass = decision === "confirmed" ? "confirmed" : decision === "blocked" ? "blocked" : "pending";
   const fields = describeInputSchema(tool.inputSchema);
 
   const form = fields.length
-    ? `<div class="invoke-grid">${fields.map(renderField).join("")}</div>`
-    : `<div class="muted">No input schema: the tool takes no parameters.</div>`;
+    ? makeElement("div", { className: "invoke-grid", children: fields.map(renderField) })
+    : makeElement("div", { className: "muted", text: "No input schema: the tool takes no parameters." });
 
-  return `
-    <div class="tool" data-tool="${escapeHtml(name)}" data-frame="${escapeHtml(String(tool.frameId))}">
-      <div class="tool-title">
-        <span class="tool-name">${escapeHtml(name)}</span>
-        <span class="decision ${decisionClass}">${escapeHtml(decision)}</span>
-      </div>
-      ${tool.title ? `<div class="muted">${escapeHtml(tool.title)}</div>` : ""}
-      <div class="badges">${badges || '<span class="badge">no annotations</span>'}</div>
-      ${tool.description ? `<p class="desc">${escapeHtml(tool.description)}</p>` : ""}
-      ${tool.origin ? `<div class="muted">registered by ${escapeHtml(tool.origin)}${tool.sourceAvailable ? "" : " · source inactive"}</div>` : ""}
-      ${renderSchemaDetails(tool)}
-      <div class="controls">
-        <button class="secondary tiny" data-action="copy-schema" data-name="${escapeHtml(name)}" data-frame="${escapeHtml(String(tool.frameId))}">Copy schema</button>
-        ${
-          needsConfirm && decision !== "confirmed"
-            ? `<button class="tiny" data-action="confirm" data-name="${escapeHtml(name)}" data-frame="${escapeHtml(String(tool.frameId))}">Confirm</button>`
-            : ""
-        }
-        ${
-          decision !== "blocked"
-            ? `<button class="secondary tiny" data-action="block" data-name="${escapeHtml(name)}" data-frame="${escapeHtml(String(tool.frameId))}">Block</button>`
-            : `<button class="secondary tiny" data-action="reset" data-name="${escapeHtml(name)}" data-frame="${escapeHtml(String(tool.frameId))}">Unblock</button>`
-        }
-      </div>
-      <div class="invoke">
-        ${form}
-        <div class="controls">
-          <button class="tiny" data-action="invoke" data-name="${escapeHtml(name)}" data-frame="${escapeHtml(String(tool.frameId))}">Invoke tool</button>
-          <button class="secondary tiny" data-action="dry-run" data-name="${escapeHtml(name)}" data-frame="${escapeHtml(String(tool.frameId))}">Dry run</button>
-        </div>
-        <div class="result" data-result="${escapeHtml(name)}" hidden></div>
-      </div>
-    </div>`;
+  const controlButton = (label, action, primary) =>
+    makeElement("button", {
+      className: primary ? "tiny" : "secondary tiny",
+      attrs: { "data-action": action, "data-name": name, "data-frame": frameAttr },
+      text: label,
+    });
+
+  const controls = [controlButton("Copy schema", "copy-schema", false)];
+  if (needsConfirm && decision !== "confirmed") {
+    controls.push(controlButton("Confirm", "confirm", true));
+  }
+  if (decision !== "blocked") {
+    controls.push(controlButton("Block", "block", false));
+  } else {
+    controls.push(controlButton("Unblock", "reset", false));
+  }
+
+  return makeElement("div", {
+    className: "tool",
+    attrs: { "data-tool": name, "data-frame": frameAttr },
+    children: [
+      makeElement("div", {
+        className: "tool-title",
+        children: [
+          makeElement("span", { className: "tool-name", text: name }),
+          makeElement("span", { className: `decision ${decisionClass}`, text: decision }),
+        ],
+      }),
+      tool.title ? makeElement("div", { className: "muted", text: tool.title }) : null,
+      makeElement("div", {
+        className: "badges",
+        children: badgeItems.length
+          ? badgeItems
+          : [makeElement("span", { className: "badge", text: "no annotations" })],
+      }),
+      tool.description ? makeElement("p", { className: "desc", text: tool.description }) : null,
+      tool.origin
+        ? makeElement("div", {
+            className: "muted",
+            text: `registered by ${tool.origin}${tool.sourceAvailable ? "" : " · source inactive"}`,
+          })
+        : null,
+      ...renderSchemaDetails(tool),
+      makeElement("div", { className: "controls", children: controls }),
+      makeElement("div", {
+        className: "invoke",
+        children: [
+          form,
+          makeElement("div", {
+            className: "controls",
+            children: [
+              controlButton("Invoke tool", "invoke", true),
+              controlButton("Dry run", "dry-run", false),
+            ],
+          }),
+          makeElement("div", { className: "result", attrs: { "data-result": name }, hidden: true }),
+        ],
+      }),
+    ],
+  });
 }
 
 function renderTools(state) {
@@ -257,7 +340,12 @@ function renderTools(state) {
   el.toolCount.textContent = String(tools.length);
 
   if (tools.length === 0) {
-    el.tools.innerHTML = `<div class="empty">No WebMCP tools detected in any frame. Register tools on the page (or run the audit) and refresh the registry.</div>`;
+    el.tools.replaceChildren(
+      makeElement("div", {
+        className: "empty",
+        text: "No WebMCP tools detected in any frame. Register tools on the page (or run the audit) and refresh the registry.",
+      }),
+    );
     return;
   }
 
@@ -271,38 +359,56 @@ function renderTools(state) {
     frames.get(frameId).tools.push(tool);
   });
 
-  el.tools.innerHTML = Array.from(frames.values())
-    .map(
-      (frame) => `
-      <div class="frame">
-        <div class="frame-head">frame ${escapeHtml(String(frame.frameId))} · ${escapeHtml(frame.frameUrl || "(url unavailable)")}</div>
-        ${frame.tools.map((tool) => renderToolCard(tool, settings)).join("")}
-      </div>`,
-    )
-    .join("");
+  el.tools.replaceChildren(
+    ...Array.from(frames.values()).map((frame) =>
+      makeElement("div", {
+        className: "frame",
+        children: [
+          makeElement("div", {
+            className: "frame-head",
+            text: `frame ${frame.frameId} · ${frame.frameUrl || "(url unavailable)"}`,
+          }),
+          ...frame.tools.map((tool) => renderToolCard(tool, settings)),
+        ],
+      }),
+    ),
+  );
 }
 
 function renderEvents(events) {
   const list = events || [];
   el.eventsCount.textContent = `${list.length} event${list.length === 1 ? "" : "s"}`;
   if (list.length === 0) {
-    el.timeline.innerHTML = `<div class="empty">No lifecycle events yet. Events appear as tools are registered, activated, or cancelled.</div>`;
+    el.timeline.replaceChildren(
+      makeElement("div", {
+        className: "empty",
+        text: "No lifecycle events yet. Events appear as tools are registered, activated, or cancelled.",
+      }),
+    );
     return;
   }
-  el.timeline.innerHTML = list
-    .slice()
-    .reverse()
-    .map(
-      (event) => `
-        <div class="event">
-          <div class="kind">${escapeHtml(event.kind)}${
-            event.toolName ? ` · <span class="muted">${escapeHtml(event.toolName)}</span>` : ""
-          }</div>
-          <div class="muted">${escapeHtml(event.detail || "")}</div>
-          <time>${new Date(event.timestamp || Date.now()).toLocaleTimeString()}</time>
-        </div>`,
-    )
-    .join("");
+  el.timeline.replaceChildren(
+    ...list
+      .slice()
+      .reverse()
+      .map((event) =>
+        makeElement("div", {
+          className: "event",
+          children: [
+            makeElement("div", {
+              className: "kind",
+              children: [
+                document.createTextNode(event.kind),
+                event.toolName ? document.createTextNode(" · ") : null,
+                event.toolName ? makeElement("span", { className: "muted", text: event.toolName }) : null,
+              ],
+            }),
+            makeElement("div", { className: "muted", text: event.detail || "" }),
+            makeElement("time", { text: new Date(event.timestamp || Date.now()).toLocaleTimeString() }),
+          ],
+        }),
+      ),
+  );
 }
 
 function renderSettings(settings) {
@@ -354,7 +460,10 @@ function showResult(card, kind, text, meta) {
   }
   box.hidden = false;
   box.className = `result ${kind}`;
-  box.innerHTML = `${meta ? `<div class="meta">${escapeHtml(meta)}</div>` : ""}${escapeHtml(text)}`;
+  box.replaceChildren(
+    ...(meta ? [makeElement("div", { className: "meta", text: meta })] : []),
+    document.createTextNode(String(text == null ? "" : text)),
+  );
 }
 
 async function reloadEvents() {
@@ -458,7 +567,7 @@ el.runAudit.addEventListener("click", async () => {
   el.runAudit.disabled = true;
   el.results.textContent = "Running...";
   renderBanner(el.auditBanner, "");
-  el.checks.innerHTML = "";
+  el.checks.replaceChildren();
   el.summary.hidden = true;
 
   try {
@@ -775,19 +884,26 @@ function parseAuthorTool() {
 function renderAuthorIssues(issues) {
   const list = Array.isArray(issues) ? issues : [];
   if (list.length === 0) {
-    el.authorIssues.innerHTML = `<div class="empty">No issues. The tool satisfies the registration rules.</div>`;
+    el.authorIssues.replaceChildren(
+      makeElement("div", { className: "empty", text: "No issues. The tool satisfies the registration rules." }),
+    );
     return;
   }
-  el.authorIssues.innerHTML = list
-    .map(
-      (issue) => `
-        <div class="issue ${issue.severity === "error" ? "error" : "warning"}">
-          <div class="issue-code">${escapeHtml(issue.severity.toUpperCase())} · ${escapeHtml(issue.code)}</div>
-          <div>${escapeHtml(issue.message)}</div>
-          ${issue.hint ? `<div class="issue-hint">${escapeHtml(issue.hint)}</div>` : ""}
-        </div>`,
-    )
-    .join("");
+  el.authorIssues.replaceChildren(
+    ...list.map((issue) =>
+      makeElement("div", {
+        className: `issue ${issue.severity === "error" ? "error" : "warning"}`,
+        children: [
+          makeElement("div", {
+            className: "issue-code",
+            text: `${issue.severity.toUpperCase()} · ${issue.code}`,
+          }),
+          makeElement("div", { text: issue.message }),
+          issue.hint ? makeElement("div", { className: "issue-hint", text: issue.hint }) : null,
+        ],
+      }),
+    ),
+  );
 }
 
 function showAuthorResult(kind, text) {
@@ -854,7 +970,7 @@ el.authorRegister.addEventListener("click", async () => {
 function renderConformance(report) {
   if (!report) {
     el.conformanceSummary.textContent = "";
-    el.conformanceChecks.innerHTML = "";
+    el.conformanceChecks.replaceChildren();
     return;
   }
 
@@ -862,22 +978,30 @@ function renderConformance(report) {
     report.toolCount
   } tool${report.toolCount === 1 ? "" : "s"} (${report.provider || "unknown"} · ${report.api || "unknown"})`;
 
-  el.conformanceChecks.innerHTML = report.checks
-    .map(
-      (check) => `
-        <div class="check">
-          <div><span class="status ${escapeHtml(check.status)}">${escapeHtml(check.status.toUpperCase())}</span> <strong>${escapeHtml(
-            check.id,
-          )}</strong> ${escapeHtml(check.title)}</div>
-          <div class="muted">${escapeHtml(check.summary)}</div>
-          ${
-            Array.isArray(check.evidence) && check.evidence.length > 0
-              ? `<ul class="evidence">${check.evidence.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`
-              : ""
-          }
-        </div>`,
-    )
-    .join("");
+  el.conformanceChecks.replaceChildren(
+    ...report.checks.map((check) =>
+      makeElement("div", {
+        className: "check",
+        children: [
+          makeElement("div", {
+            children: [
+              makeElement("span", { className: `status ${check.status}`, text: check.status.toUpperCase() }),
+              document.createTextNode(" "),
+              makeElement("strong", { text: check.id }),
+              document.createTextNode(` ${check.title}`),
+            ],
+          }),
+          makeElement("div", { className: "muted", text: check.summary }),
+          Array.isArray(check.evidence) && check.evidence.length > 0
+            ? makeElement("ul", {
+                className: "evidence",
+                children: check.evidence.map((item) => makeElement("li", { text: item })),
+              })
+            : null,
+        ],
+      }),
+    ),
+  );
 }
 
 el.runConformance.addEventListener("click", async () => {
@@ -886,15 +1010,20 @@ el.runConformance.addEventListener("click", async () => {
   try {
     const response = await send({ type: "run-conformance" });
     if (!response || !response.ok) {
-      el.conformanceChecks.innerHTML = `<div class="empty">${escapeHtml(
-        (response && response.error) || "Conformance run failed.",
-      )}</div>`;
+      el.conformanceChecks.replaceChildren(
+        makeElement("div", {
+          className: "empty",
+          text: (response && response.error) || "Conformance run failed.",
+        }),
+      );
       el.conformanceSummary.textContent = "";
       return;
     }
     renderConformance(response.conformance);
   } catch (error) {
-    el.conformanceChecks.innerHTML = `<div class="empty">${escapeHtml(`Conformance run failed: ${String(error)}`)}</div>`;
+    el.conformanceChecks.replaceChildren(
+      makeElement("div", { className: "empty", text: `Conformance run failed: ${String(error)}` }),
+    );
     el.conformanceSummary.textContent = "";
   } finally {
     el.runConformance.disabled = false;

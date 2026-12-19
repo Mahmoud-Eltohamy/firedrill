@@ -66,7 +66,7 @@
     const byCode = (code) => lint.issues.filter((entry) => entry.code === code);
 
     const crossOrigin = tools.filter((tool) => {
-      const exposed = Array.isArray(tool?.exposedTo) ? tool.exposedTo : Array.isArray(tool?.exposedOrigins) ? tool.exposedOrigins : [];
+      const exposed = Array.isArray(tool?.exposedTo) ? tool.exposedTo : [];
       return exposed.length > 0;
     });
 
@@ -179,7 +179,7 @@
         crossOrigin.length === 0 ? "No tool is exposed beyond its registering origin." : "Some tools widen their reach with exposedTo.",
         crossOrigin.length === 0
           ? [`tools: ${tools.length}`]
-          : crossOrigin.map((tool) => `${tool.name} exposes ${(tool.exposedTo || tool.exposedOrigins || []).join(", ")}`),
+          : crossOrigin.map((tool) => `${tool.name} exposes ${(tool.exposedTo || []).join(", ")}`),
         "Keep exposedTo/fromOrigins empty unless a tool is explicitly shared across origins.",
       ),
     );

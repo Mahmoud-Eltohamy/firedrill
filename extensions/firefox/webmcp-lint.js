@@ -113,11 +113,7 @@
       issues.push(issue("over-parameterized", "warning", "The description solicits broad or internal data.", "Limit the tool to the minimum data the action needs."));
     }
 
-    const exposedTo = Array.isArray(tool?.exposedTo)
-      ? tool.exposedTo
-      : Array.isArray(tool?.exposedOrigins)
-        ? tool.exposedOrigins
-        : [];
+    const exposedTo = Array.isArray(tool?.exposedTo) ? tool.exposedTo : [];
     if (exposedTo.length > 0) {
       issues.push(issue("cross-origin", "warning", `The tool is exposed to additional origins: ${exposedTo.join(", ")}.`, "Keep cross-origin exposure empty unless the tool is explicitly shared."));
     }

@@ -207,14 +207,6 @@
     document.querySelectorAll("[data-fire-drill-badge]").forEach((node) => node.remove());
   }
 
-  function escapeHtml(value) {
-    return String(value)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
-
   function renderOverlays(tools) {
     clearOverlays();
     const list = Array.isArray(tools) ? tools : [];
@@ -239,20 +231,34 @@
       "pointer-events:none",
     ].join(";");
 
-    const rows = list.map((tool) => {
+    const heading = document.createElement("div");
+    heading.style.fontWeight = "700";
+    heading.style.marginBottom = "4px";
+    heading.textContent = `Fire Drill · ${list.length} WebMCP tool${list.length === 1 ? "" : "s"}`;
+    banner.appendChild(heading);
+
+    list.forEach((tool) => {
       const annotations = (tool && tool.annotations) || {};
       const flags = [];
       if (annotations.readOnlyHint) flags.push("read-only");
       if (annotations.consequentialHint) flags.push("consequential");
       if (annotations.untrustedContentHint) flags.push("untrusted");
-      return `<div style="margin:2px 0"><strong>${escapeHtml(tool.name)}</strong> ${
-        flags.length ? `<span style="opacity:.75">${flags.join(" · ")}</span>` : ""
-      }</div>`;
+
+      const row = document.createElement("div");
+      row.style.margin = "2px 0";
+      const name = document.createElement("strong");
+      name.textContent = tool.name;
+      row.appendChild(name);
+      if (flags.length) {
+        row.appendChild(document.createTextNode(" "));
+        const flagsNode = document.createElement("span");
+        flagsNode.style.opacity = ".75";
+        flagsNode.textContent = flags.join(" · ");
+        row.appendChild(flagsNode);
+      }
+      banner.appendChild(row);
     });
 
-    banner.innerHTML = `<div style="font-weight:700;margin-bottom:4px">Fire Drill · ${list.length} WebMCP tool${
-      list.length === 1 ? "" : "s"
-    }</div>${rows.join("")}`;
     document.body.appendChild(banner);
   }
 
