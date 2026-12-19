@@ -30,6 +30,13 @@
   box-sizing: border-box;
 }
 
+/* A `hidden` attribute has to win over any class that sets `display`, otherwise
+   `.summary`, `.modal-backdrop`, and the tab panels stay on screen when the
+   panel hides them. */
+[hidden] {
+  display: none !important;
+}
+
 body {
   font-family:
     system-ui,
@@ -151,8 +158,8 @@ textarea:focus-visible {
 
 [role="tablist"] {
   display: flex;
-  gap: 0.2rem;
-  padding: 0.4rem 0.6rem 0;
+  gap: 0.15rem;
+  padding: 0.4rem 0.5rem 0;
   border-bottom: 1px solid var(--border);
   position: sticky;
   top: 46px;
@@ -160,15 +167,22 @@ textarea:focus-visible {
   z-index: 2;
 }
 
+/* Six tabs have to share the 380px popup without the last ones sliding out of
+   reach. `min-width: 0` lets them shrink below their content width and the
+   ellipsis keeps every label readable instead of clipping the row. */
 [role="tab"] {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
   border: 0;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  padding: 0.45rem 0.3rem;
-  font-size: 0.78rem;
+  padding: 0.45rem 0.15rem;
+  font-size: 0.72rem;
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   border-bottom: 2px solid transparent;
 }
 
