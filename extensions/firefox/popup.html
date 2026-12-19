@@ -4,70 +4,495 @@
     <meta charset="utf-8" />
     <title>Fire Drill Audit</title>
     <style>
-      body {
-        font-family: Arial, sans-serif;
-        margin: 0;
-        padding: 1rem;
-        width: 340px;
-        color: #172033;
+      :root {
+        --bg: #ffffff;
+        --fg: #172033;
+        --muted: #5b6579;
+        --panel: #f3f5f8;
+        --border: #dde3ec;
+        --accent: #1f4bd8;
+        --pass: #0f7b36;
+        --fail: #b42318;
+        --warn: #b54708;
+        --chip: #eef1f7;
       }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f1420;
+          --fg: #e6ebf5;
+          --muted: #9aa6bd;
+          --panel: #1a2130;
+          --border: #2a3448;
+          --accent: #5b81f6;
+          --pass: #4ade80;
+          --fail: #f87171;
+          --warn: #fbbf24;
+          --chip: #232c3e;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+        margin: 0;
+        width: 380px;
+        max-height: 600px;
+        overflow: auto;
+        color: var(--fg);
+        background: var(--bg);
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.75rem 0.85rem;
+        border-bottom: 1px solid var(--border);
+        position: sticky;
+        top: 0;
+        background: var(--bg);
+        z-index: 2;
+      }
+
+      header h1 {
+        font-size: 0.95rem;
+        margin: 0;
+        flex: 1;
+      }
+
+      .chip {
+        background: var(--chip);
+        color: var(--muted);
+        border-radius: 999px;
+        padding: 0.15rem 0.5rem;
+        font-size: 0.7rem;
+        font-weight: 600;
+        text-transform: uppercase;
+      }
+
+      .chip.medium {
+        color: var(--warn);
+      }
+      .chip.high,
+      .chip.critical {
+        color: var(--fail);
+      }
+
+      .switch {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: 0.72rem;
+        color: var(--muted);
+      }
+
       button {
-        width: 100%;
         border: 0;
         border-radius: 8px;
-        padding: 0.75rem;
-        background: #1f4bd8;
-        color: white;
+        padding: 0.55rem 0.75rem;
+        background: var(--accent);
+        color: #fff;
         cursor: pointer;
+        font-size: 0.8rem;
+        font-weight: 600;
       }
-      pre {
-        white-space: pre-wrap;
-        background: #f3f5f8;
-        padding: 0.75rem;
-        border-radius: 8px;
-        margin-top: 0.75rem;
-        max-height: 360px;
-        overflow: auto;
+
+      button.secondary {
+        background: var(--panel);
+        color: var(--fg);
+        border: 1px solid var(--border);
       }
+
+      button.tiny {
+        padding: 0.25rem 0.45rem;
+        font-size: 0.7rem;
+        border-radius: 6px;
+        font-weight: 500;
+      }
+
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      button:focus-visible,
+      [role="tab"]:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      [role="tablist"] {
+        display: flex;
+        gap: 0.2rem;
+        padding: 0.4rem 0.6rem 0;
+        border-bottom: 1px solid var(--border);
+        position: sticky;
+        top: 46px;
+        background: var(--bg);
+        z-index: 2;
+      }
+
+      [role="tab"] {
+        flex: 1;
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+        padding: 0.45rem 0.3rem;
+        font-size: 0.78rem;
+        font-weight: 600;
+        border-bottom: 2px solid transparent;
+      }
+
+      [role="tab"][aria-selected="true"] {
+        color: var(--accent);
+        border-bottom-color: var(--accent);
+      }
+
+      [role="tabpanel"] {
+        padding: 0.75rem 0.85rem 1.2rem;
+      }
+
+      [role="tabpanel"][hidden] {
+        display: none;
+      }
+
+      .row {
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+
       .summary {
         margin-top: 0.75rem;
         display: grid;
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(3, 1fr);
         gap: 0.5rem;
       }
+
       .stat {
-        background: #f3f5f8;
+        background: var(--panel);
         border-radius: 8px;
-        padding: 0.6rem;
+        padding: 0.55rem;
+        text-align: center;
       }
-      .checks {
+
+      .stat strong {
+        display: block;
+        font-size: 1.1rem;
+      }
+
+      .stat span {
+        font-size: 0.68rem;
+        color: var(--muted);
+      }
+
+      .checks,
+      .tools,
+      .timeline {
         margin-top: 0.75rem;
         display: grid;
         gap: 0.5rem;
       }
-      .check {
-        border: 1px solid #dde3ec;
+
+      .check,
+      .tool,
+      .event {
+        border: 1px solid var(--border);
         border-radius: 8px;
-        padding: 0.6rem;
+        padding: 0.55rem 0.65rem;
+        background: var(--bg);
       }
+
       .pass {
-        color: #0f7b36;
+        color: var(--pass);
         font-weight: 700;
       }
       .fail {
-        color: #b42318;
+        color: var(--fail);
         font-weight: 700;
+      }
+
+      .badges {
+        display: flex;
+        gap: 0.3rem;
+        flex-wrap: wrap;
+        margin: 0.3rem 0;
+      }
+
+      .badge {
+        font-size: 0.66rem;
+        font-weight: 700;
+        border-radius: 999px;
+        padding: 0.1rem 0.45rem;
+        background: var(--chip);
+        color: var(--muted);
+      }
+      .badge.consequential {
+        background: rgba(180, 35, 24, 0.14);
+        color: var(--fail);
+      }
+      .badge.untrusted-content {
+        background: rgba(181, 71, 8, 0.16);
+        color: var(--warn);
+      }
+      .badge.read-only {
+        background: rgba(15, 123, 54, 0.16);
+        color: var(--pass);
+      }
+      .badge.debugging {
+        background: rgba(31, 75, 216, 0.14);
+        color: var(--accent);
+      }
+
+      .tool-title {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 0.4rem;
+      }
+
+      .tool-name {
+        font-weight: 700;
+        font-size: 0.82rem;
+        word-break: break-all;
+      }
+
+      .muted {
+        color: var(--muted);
+        font-size: 0.72rem;
+      }
+
+      .desc {
+        font-size: 0.74rem;
+        margin: 0.25rem 0 0;
+      }
+
+      details.schema {
+        margin-top: 0.35rem;
+        font-size: 0.72rem;
+      }
+
+      details.schema summary {
+        cursor: pointer;
+        color: var(--muted);
+      }
+
+      .controls {
+        display: flex;
+        gap: 0.3rem;
+        flex-wrap: wrap;
+        margin-top: 0.4rem;
+      }
+
+      .decision {
+        font-size: 0.66rem;
+        font-weight: 700;
+        text-transform: uppercase;
+      }
+      .decision.confirmed {
+        color: var(--pass);
+      }
+      .decision.blocked {
+        color: var(--fail);
+      }
+      .decision.pending {
+        color: var(--muted);
+      }
+
+      .event time {
+        color: var(--muted);
+        font-size: 0.68rem;
+      }
+
+      .event .kind {
+        font-weight: 700;
+        font-size: 0.76rem;
+      }
+
+      pre {
+        white-space: pre-wrap;
+        background: var(--panel);
+        padding: 0.6rem;
+        border-radius: 8px;
+        margin-top: 0.6rem;
+        max-height: 220px;
+        overflow: auto;
+        font-size: 0.7rem;
+      }
+
+      label.field {
+        display: block;
+        margin-top: 0.75rem;
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+
+      textarea,
+      input[type="number"] {
+        width: 100%;
+        margin-top: 0.25rem;
+        padding: 0.45rem;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--fg);
+        font-size: 0.75rem;
+        font-family: inherit;
+      }
+
+      .empty {
+        color: var(--muted);
+        font-size: 0.76rem;
+        text-align: center;
+        padding: 1.2rem 0.5rem;
+      }
+
+      .banner {
+        border-radius: 8px;
+        padding: 0.5rem 0.6rem;
+        font-size: 0.72rem;
+        margin-top: 0.6rem;
+      }
+      .banner.warn {
+        background: rgba(181, 71, 8, 0.14);
+        color: var(--warn);
+      }
+      .banner.error {
+        background: rgba(180, 35, 24, 0.14);
+        color: var(--fail);
+      }
+
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(8, 12, 20, 0.55);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        z-index: 10;
+      }
+      .modal-backdrop[hidden] {
+        display: none;
+      }
+      .modal {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 0.9rem;
+        width: 100%;
+        max-width: 320px;
+      }
+      .modal h2 {
+        margin: 0 0 0.4rem;
+        font-size: 0.9rem;
+      }
+      .modal p {
+        font-size: 0.76rem;
+        color: var(--muted);
+        margin: 0 0 0.75rem;
+      }
+      .modal .controls {
+        justify-content: flex-end;
       }
     </style>
   </head>
   <body>
-    <button id="run-audit">Run Fire Drill Audit</button>
-    <div class="summary" id="summary" hidden>
-      <div class="stat"><strong id="passed-count">0</strong><div>Passed checks</div></div>
-      <div class="stat"><strong id="failed-count">0</strong><div>Failed checks</div></div>
+    <header>
+      <h1>Fire Drill</h1>
+      <span class="chip" id="risk-chip" title="Aggregate tool risk">risk: —</span>
+      <label class="switch">
+        <input type="checkbox" id="master-toggle" checked />
+        Enabled
+      </label>
+    </header>
+
+    <div role="tablist" aria-label="Fire Drill sections">
+      <button role="tab" id="tab-audit" aria-controls="panel-audit" aria-selected="true" tabindex="0">Audit</button>
+      <button role="tab" id="tab-tools" aria-controls="panel-tools" aria-selected="false" tabindex="-1">Tools</button>
+      <button role="tab" id="tab-events" aria-controls="panel-events" aria-selected="false" tabindex="-1">Events</button>
+      <button role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1">Settings</button>
     </div>
-    <div class="checks" id="checks"></div>
-    <pre id="results">Ready.</pre>
+
+    <section role="tabpanel" id="panel-audit" aria-labelledby="tab-audit" tabindex="0">
+      <div class="row">
+        <button id="run-audit">Run Fire Drill Audit</button>
+        <button class="secondary" id="refresh-state">Refresh</button>
+      </div>
+      <div id="audit-banner"></div>
+      <div class="summary" id="summary" hidden>
+        <div class="stat"><strong id="passed-count">0</strong><span>Passed</span></div>
+        <div class="stat"><strong id="failed-count">0</strong><span>Failed</span></div>
+        <div class="stat"><strong id="tool-count">0</strong><span>Tools</span></div>
+      </div>
+      <div class="checks" id="checks"></div>
+      <div class="row" style="margin-top: 0.75rem">
+        <button class="secondary tiny" id="toggle-raw" aria-expanded="false">Show raw JSON</button>
+        <button class="secondary tiny" id="copy-report">Copy report</button>
+        <button class="secondary tiny" id="download-report">Download JSON</button>
+        <button class="secondary tiny" id="download-html">Download HTML</button>
+      </div>
+      <pre id="results" hidden>Ready.</pre>
+    </section>
+
+    <section role="tabpanel" id="panel-tools" aria-labelledby="tab-tools" tabindex="0" hidden>
+      <div class="row">
+        <span class="muted" id="tools-api">API: —</span>
+        <span class="muted" id="tools-secure"></span>
+      </div>
+      <div class="tools" id="tools"></div>
+    </section>
+
+    <section role="tabpanel" id="panel-events" aria-labelledby="tab-events" tabindex="0" hidden>
+      <div class="row">
+        <span class="muted" id="events-count">0 events</span>
+        <button class="secondary tiny" id="clear-events">Clear view</button>
+      </div>
+      <div class="timeline" id="timeline"></div>
+    </section>
+
+    <section role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" tabindex="0" hidden>
+      <label class="switch" style="margin-top: 0.4rem">
+        <input type="checkbox" id="confirm-all" />
+        Require confirmation before consequential tools run
+      </label>
+      <label class="switch" style="margin-top: 0.5rem">
+        <input type="checkbox" id="overlay-toggle" />
+        Show in-page annotation badges
+      </label>
+
+      <label class="field" for="allowlist">
+        Per-origin allowlist (one origin or suffix per line; empty = all allowed, "*" = all)
+      </label>
+      <textarea id="allowlist" rows="4" placeholder="https://example.com&#10;.mycompany.com"></textarea>
+
+      <div class="row" style="margin-top: 0.75rem">
+        <button id="save-settings">Save settings</button>
+        <button class="secondary" id="reset-settings">Reset</button>
+      </div>
+      <div id="settings-banner"></div>
+    </section>
+
+    <div class="modal-backdrop" id="confirm-modal" hidden>
+      <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-body">
+        <h2 id="confirm-title">Confirm consequential tool</h2>
+        <p id="confirm-body"></p>
+        <div class="controls">
+          <button class="secondary tiny" id="confirm-cancel">Cancel</button>
+          <button class="tiny" id="confirm-ok">Confirm</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="background-utils.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Fire Drill Audit",
-  "version": "0.1.0",
-  "description": "Run Fire Drill page audits from Firefox.",
+  "version": "0.2.0",
+  "description": "Audit pages and inspect live WebMCP tools from Firefox.",
   "permissions": [
     "activeTab",
     "scripting",
