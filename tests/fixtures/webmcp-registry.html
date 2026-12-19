@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fire Drill WebMCP fixture</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <h1 data-testid="fixture-title">WebMCP fixture</h1>
+    <p id="fixture-status">booting</p>
+    <p>Tools registered: <strong id="fixture-count">0</strong></p>
+
+    <!-- Same scripts and order as the extension content_scripts: the shim runs
+         before the vendored polyfill so it can report the provider. -->
+    <script src="/extensions/firefox/webmcp-shim.js"></script>
+    <script src="/extensions/firefox/vendor/webmcp-polyfill.js"></script>
+    <script>
+      window.__fixture = { registered: [], tools: [] };
+
+      function getApi() {
+        if (document.modelContext && typeof document.modelContext.registerTool === "function") {
+          return document.modelContext;
+        }
+        if (window.toolManager && typeof window.toolManager.registerTool === "function") {
+          return window.toolManager;
+        }
+        return null;
+      }
+
+      function updateCount() {
+        document.getElementById("fixture-count").textContent = String(window.__fixture.registered.length);
+      }
+
+      window.registerFixtureTool = async function registerFixtureTool(definition) {
+        const api = getApi();
+        if (!api) {
+          throw new Error("No WebMCP API is available in this fixture.");
+        }
+        await api.registerTool(definition);
+        window.__fixture.registered.push(definition.name);
+        updateCount();
+        return definition.name;
+      };
+
+      (async function boot() {
+        const api = getApi();
+        if (!api) {
+          document.getElementById("fixture-status").textContent = "no-api";
+          return;
+        }
+
+        await api.registerTool({
+          name: "fixture_search",
+          title: "Fixture search",
+          description: "Search the fixture catalog for matching items.",
+          inputSchema: {
+            type: "object",
+            properties: { q: { type: "string", description: "Search query" } },
+            required: ["q"],
+          },
+          outputSchema: {
+            type: "object",
+            properties: { matches: { type: "number" } },
+          },
+          annotations: {
+            readOnlyHint: true,
+            untrustedContentHint: false,
+            consequentialHint: false,
+            debugging: false,
+          },
+          execute: (input) => ({ matches: String((input && input.q) || "").length }),
+        });
+
+        window.__fixture.registered.push("fixture_search");
+        updateCount();
+        document.getElementById("fixture-status").textContent = "ready";
+      })();
+    </script>
+  </body>
+</html>
