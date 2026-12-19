@@ -1,0 +1,16 @@
+.git
+.github
+.husky
+.local
+coverage
+playwright-report
+test-results
+blob-report
+artifacts
+node_modules
+extensions
+tests
+docs
+public
+*.log
+*.md

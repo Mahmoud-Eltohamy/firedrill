@@ -2,6 +2,7 @@ node_modules/
 dist/
 .local/
 coverage/
+artifacts/
 test-results/
 playwright-report/
 blob-report/
