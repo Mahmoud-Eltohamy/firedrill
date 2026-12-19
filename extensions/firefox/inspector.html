@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" data-surface="inspector">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fire Drill Inspector</title>
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Fire Drill</h1>
+      <span class="chip" id="risk-chip" title="Aggregate tool risk">risk: —</span>
+    </header>
+
+    <div class="pane">
+      <div class="row">
+        <button id="run-audit">Run audit</button>
+        <button class="secondary" id="refresh-state">Refresh</button>
+      </div>
+      <div id="pane-banner"></div>
+      <div class="summary" id="summary" hidden>
+        <div class="stat"><strong id="tool-count">0</strong><span>Tools</span></div>
+        <div class="stat"><strong id="consequential-count">0</strong><span>Consequential</span></div>
+        <div class="stat"><strong id="frame-count">0</strong><span>Frames</span></div>
+      </div>
+      <div class="tools" id="tools"></div>
+    </div>
+
+    <script src="background-utils.js"></script>
+    <script src="inspector.js"></script>
+  </body>
+</html>

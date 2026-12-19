@@ -50,7 +50,7 @@ The root `src/*.ts` files are kept as thin compatibility entry points where usef
 - `scenarios/site-drill/`  
   The current demo scenario pack.
 - `extensions/firefox/`  
-  Firefox add-on (Manifest V3) with a tabbed popup, a background worker, a page bridge, and content-script audits.
+  Firefox add-on (Manifest V3) with a tabbed panel, a background worker, a page bridge, and content-script audits. The panel ships as the toolbar popup, a DevTools panel, an Inspector sidebar pane, and a browser sidebar.
 - `tests/`  
   End-to-end and package verification tests.
 
@@ -72,6 +72,15 @@ The root `src/*.ts` files are kept as thin compatibility entry points where usef
 
 The add-on is a Manifest V3 package under `extensions/firefox/`. It audits the active page and inspects the live WebMCP tool registry from the browser.
 
+The same panel is reachable from four places, so you can keep it open wherever you work:
+
+- the **toolbar popup**
+- a **DevTools panel** that follows the active DevTools theme
+- a compact **Inspector sidebar pane** that refreshes as you walk the DOM
+- the **browser sidebar** (`sidebar_action`) for a persistent split view
+
+The tabs:
+
 - **Audit tab** — runs the page audit, shows pass/fail checks, and exports the result.
 - **Tools tab** — lists the registered WebMCP tools discovered through a MAIN-world page bridge, with annotation badges, a schema viewer, and a per-tool status.
 - **Events tab** — shows a live timeline of `toolchange`, `toolactivated`, and `toolcancel` lifecycle events.
@@ -80,10 +89,10 @@ The add-on is a Manifest V3 package under `extensions/firefox/`. It audits the a
 Safety controls:
 
 - consequential tools are gated behind an explicit confirmation gate before any action; decisions are stored per origin
-- a dry-run preview shows the expected input for a tool and never executes page tools from the popup
+- a dry-run preview shows the expected input for a tool and never executes page tools from the panel
 - the action badge reflects aggregate tool risk, and reports export to JSON or HTML
 
-The add-on must keep these permissions to pass its own package check: `activeTab`, `scripting`, `storage`, `tabs`, `webRequest`. See [docs/webmcp-readiness.md](docs/webmcp-readiness.md) for the spec surface it targets.
+The add-on must keep these permissions to pass its own package check: `activeTab`, `scripting`, `storage`, `tabs`, `webRequest`. The DevTools surfaces additionally request the Firefox-only `devtools` permission. See [docs/webmcp-readiness.md](docs/webmcp-readiness.md) for the spec surface it targets.
 
 ### Packaging and signing
 
