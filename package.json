@@ -5,10 +5,13 @@
   "description": "A local-first demo harness for testing agent-facing website risks.",
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
     "docs:build": "node scripts/build-docs-site.mjs",
     "vendor:webmcp": "node scripts/vendor-webmcp.mjs",
     "mcp:gateway": "node scripts/mcp-gateway.mjs",
     "test": "tsx --test tests/**/*.test.ts",
+    "test:playwright": "playwright test",
+    "test:component": "playwright test --grep @component",
     "test:e2e": "tsx --test tests/**/*.test.ts",
     "dev": "tsx src/cli.ts",
     "demo": "tsx src/cli.ts demo --variant unsafe",
@@ -25,11 +28,19 @@
     "js-yaml": "^4.1.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.66.1",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^24.10.0",
     "@w3c/webmcp-polyfill": "0.2.2",
+    "c8": "^12.0.0",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^9.1.2",
+    "globals": "^15.15.0",
+    "prettier": "^3.10.3",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3",
+    "typescript-eslint": "^8.76.0",
     "web-ext": "^8.8.0"
   }
 }

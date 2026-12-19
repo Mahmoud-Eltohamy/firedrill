@@ -1,6 +1,9 @@
 node_modules/
 dist/
 .local/
+test-results/
+playwright-report/
+blob-report/
 .DS_Store
 .trae-html-share-packages/
 public/
