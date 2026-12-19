@@ -85,6 +85,12 @@ Safety controls:
 
 The add-on must keep these permissions to pass its own package check: `activeTab`, `scripting`, `storage`, `tabs`, `webRequest`. See [docs/webmcp-readiness.md](docs/webmcp-readiness.md) for the spec surface it targets.
 
+### Packaging and signing
+
+- `npm run package:extension` builds an unsigned ZIP into `artifacts/` for temporary installs via `about:debugging`.
+- `npm run package:extension:sign` submits the add-on to addons.mozilla.org and writes a signed, self-distributed `.xpi` into `artifacts/`. It needs AMO credentials in `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET`; every signed upload must bump `extensions/firefox/manifest.json`'s `version`.
+- The release workflow signs automatically when the `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` repository secrets are set, and attaches the signed `.xpi` to the GitHub Release. Without them it publishes the unsigned artifacts only.
+
 ## Why FireDrill matters
 
 FireDrill is designed as open-source infrastructure for evaluating whether AI agents can interact with websites safely and transparently.
