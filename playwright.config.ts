@@ -1,7 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// Playwright drives the component tests (mocked extension APIs, DOM-level) and
-// the end-to-end tests (demo web app, HTTP surfaces, real browser flows).
+// Fire Drill ships a Firefox add-on, so every browser test runs in Firefox.
+// Two projects keep the boundary honest:
+//   - `firefox` drives the shared panel/content scripts and the demo web app in
+//     Playwright's Firefox.
+//   - `firefox-addon` loads the *genuine* MV3 add-on in a real Firefox over
+//     WebDriver BiDi (Playwright cannot sideload a Firefox extension).
 // `*.test.ts` files stay on node:test; `*.spec.ts` files run here.
 export default defineConfig({
   testDir: "./tests",
@@ -12,15 +16,11 @@ export default defineConfig({
   workers: process.env.CI ? 2 : undefined,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : [["list"]],
   use: {
+    ...devices["Desktop Firefox"],
     trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
   projects: [
-    {
-      name: "chromium",
-      use: { ...devices["Desktop Chrome"] },
-      testIgnore: ["**/extension-firefox.spec.ts"],
-    },
     {
       name: "firefox",
       use: { ...devices["Desktop Firefox"] },

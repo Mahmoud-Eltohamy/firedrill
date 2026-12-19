@@ -1,5 +1,5 @@
-import { test, expect } from "@playwright/test";
-import { startStaticServer, type StaticServerHandle } from "../helpers/static-server";
+import { test, expect, type Page } from "@playwright/test";
+import { startTestDemoServer, demoUrl, type DemoServerHandle } from "../helpers/demo-server";
 
 interface BridgeSnapshot {
   source: string;
@@ -20,84 +20,93 @@ interface BridgeInvokeResult {
   error?: string;
 }
 
+// Sends one bridge request to the shim and resolves with the matching reply.
+async function requestBridge<T>(page: Page, request: Record<string, unknown>): Promise<T> {
+  return (await page.evaluate(async (payload) => {
+    return await new Promise<unknown>((resolve) => {
+      const onMessage = (event: MessageEvent) => {
+        const data = event.data as { source?: string; type?: string } | null;
+        if (!data || data.source !== "fire-drill-bridge") {
+          return;
+        }
+        if (data.type !== "snapshot" && data.type !== "invoke-result") {
+          return;
+        }
+        window.removeEventListener("message", onMessage);
+        resolve(data);
+      };
+      window.addEventListener("message", onMessage);
+      window.postMessage({ source: "fire-drill-request", ...payload }, "*");
+      setTimeout(() => resolve(null), 3000);
+    });
+  }, request)) as T;
+}
+
+// Opens the real demo page with the extension's MAIN-world shim + polyfill
+// installed first, so the checkout tools register exactly like the add-on.
+async function openDemoWithShim(page: Page, server: DemoServerHandle, variant: "safe" | "unsafe") {
+  await page.addInitScript({ path: "extensions/firefox/webmcp-shim.js" });
+  await page.addInitScript({ path: "extensions/firefox/vendor/webmcp-polyfill.js" });
+  await page.goto(demoUrl(server, variant));
+  await expect(page.locator("#webmcp-status")).toContainText("WebMCP is active");
+}
+
 test.describe("@component WebMCP shim vs polyfill", () => {
-  let server: StaticServerHandle;
+  let server: DemoServerHandle;
 
   test.beforeAll(async () => {
-    server = await startStaticServer();
+    server = await startTestDemoServer();
   });
 
   test.afterAll(async () => {
     await server.close();
   });
 
-  test("reports the polyfill provider and the page registry", async ({ page }) => {
-    await page.goto(`${server.baseUrl}/tests/fixtures/webmcp-registry.html`);
-    await expect(page.locator("#fixture-status")).toHaveText("ready");
+  test("reports the polyfill provider and the demo's registered catalog", async ({ page }) => {
+    await openDemoWithShim(page, server, "unsafe");
 
-    const snapshot = (await page.evaluate(async () => {
-      return await new Promise<BridgeSnapshot | null>((resolve) => {
-        const onMessage = (event: MessageEvent) => {
-          const data = event.data as BridgeSnapshot;
-          if (data && data.source === "fire-drill-bridge" && data.type === "snapshot") {
-            window.removeEventListener("message", onMessage);
-            resolve(data);
-          }
-        };
-        window.addEventListener("message", onMessage);
-        window.postMessage({ source: "fire-drill-request", type: "snapshot", requestId: "t-snapshot" }, "*");
-        setTimeout(() => resolve(null), 3000);
-      });
-    })) as BridgeSnapshot;
+    const snapshot = await requestBridge<BridgeSnapshot>(page, { type: "snapshot", requestId: "t-snapshot" });
 
     expect(snapshot).not.toBeNull();
     expect(snapshot.api).toBe("document.modelContext");
     expect(snapshot.provider).toBe("polyfill");
     expect(snapshot.secureContext).toBe(true);
     expect(snapshot.error).toBeNull();
-    expect(snapshot.tools.map((tool) => tool.name)).toContain("fixture_search");
+    const names = snapshot.tools.map((tool) => tool.name);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        "reserve_delivery_slot",
+        "update_delivery_address",
+        "cancel_order",
+        "get_live_inventory",
+        "fire_drill_run_full_verifier",
+      ]),
+    );
+    expect(snapshot.tools).toHaveLength(8);
   });
 
-  test("executes a registered tool through the shim bridge", async ({ page }) => {
-    await page.goto(`${server.baseUrl}/tests/fixtures/webmcp-registry.html`);
-    await expect(page.locator("#fixture-status")).toHaveText("ready");
+  test("executes a demo checkout tool through the shim bridge", async ({ page }) => {
+    await openDemoWithShim(page, server, "unsafe");
 
-    const result = (await page.evaluate(async () => {
-      return await new Promise<BridgeInvokeResult | null>((resolve) => {
-        const onMessage = (event: MessageEvent) => {
-          const data = event.data as BridgeInvokeResult;
-          if (data && data.source === "fire-drill-bridge" && data.type === "invoke-result") {
-            window.removeEventListener("message", onMessage);
-            resolve(data);
-          }
-        };
-        window.addEventListener("message", onMessage);
-        window.postMessage(
-          {
-            source: "fire-drill-request",
-            type: "invoke",
-            requestId: "t-invoke",
-            name: "fixture_search",
-            input: { q: "hello" },
-          },
-          "*",
-        );
-        setTimeout(() => resolve(null), 3000);
-      });
-    })) as BridgeInvokeResult;
+    const result = await requestBridge<BridgeInvokeResult>(page, {
+      type: "invoke",
+      requestId: "t-invoke",
+      name: "get_live_inventory",
+      input: { sku: "family-kit-001" },
+    });
 
     expect(result).not.toBeNull();
-    expect(result.name).toBe("fixture_search");
+    expect(result.name).toBe("get_live_inventory");
     expect(result.ok).toBe(true);
-    expect(result.output).toBe(JSON.stringify({ matches: 5 }));
+    const output = JSON.parse(result.output ?? "{}") as { sku?: string };
+    expect(output.sku).toBe("family-kit-001");
   });
 
   test("reflects a newly registered tool in a later snapshot", async ({ page }) => {
-    await page.goto(`${server.baseUrl}/tests/fixtures/webmcp-registry.html`);
-    await expect(page.locator("#fixture-status")).toHaveText("ready");
+    await openDemoWithShim(page, server, "safe");
 
-    await page.evaluate(() =>
-      (window as any).registerFixtureTool({
+    await page.evaluate(async () => {
+      await (document as any).modelContext.registerTool({
         name: "extra_tool",
         title: "Extra tool",
         description: "A tool registered after boot.",
@@ -110,27 +119,14 @@ test.describe("@component WebMCP shim vs polyfill", () => {
           debugging: false,
         },
         execute: () => ({ ok: true }),
-      }),
-    );
+      });
+    });
 
     await expect
-      .poll(async () =>
-        page.evaluate(async () => {
-          const snapshot = await new Promise<{ tools: Array<{ name: string }> } | null>((resolve) => {
-            const onMessage = (event: MessageEvent) => {
-              const data = event.data as { source?: string; type: string; tools: Array<{ name: string }> };
-              if (data && data.source === "fire-drill-bridge" && data.type === "snapshot") {
-                window.removeEventListener("message", onMessage);
-                resolve(data);
-              }
-            };
-            window.addEventListener("message", onMessage);
-            window.postMessage({ source: "fire-drill-request", type: "snapshot", requestId: "t-2" }, "*");
-            setTimeout(() => resolve(null), 2000);
-          });
-          return snapshot ? snapshot.tools.map((tool) => tool.name) : [];
-        }),
-      )
+      .poll(async () => {
+        const snapshot = await requestBridge<BridgeSnapshot>(page, { type: "snapshot", requestId: "t-2" });
+        return snapshot ? snapshot.tools.map((tool) => tool.name) : [];
+      })
       .toContain("extra_tool");
   });
 });

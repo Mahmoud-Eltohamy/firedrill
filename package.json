@@ -14,6 +14,7 @@
     "lint:extension": "web-ext lint --source-dir extensions/firefox --warnings-as-errors",
     "package": "npm run build && npm run package:extension && npm run package:app",
     "package:extension": "web-ext build --source-dir extensions/firefox --artifacts-dir artifacts --overwrite-dest",
+    "package:extension:sign": "web-ext sign --source-dir extensions/firefox --artifacts-dir artifacts --channel=unlisted",
     "package:app": "npm pack --pack-destination artifacts",
     "docs:build": "node scripts/build-docs-site.mjs",
     "vendor:webmcp": "node scripts/vendor-webmcp.mjs",

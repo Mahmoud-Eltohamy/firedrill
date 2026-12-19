@@ -3,8 +3,15 @@ name: Package
 on:
   workflow_dispatch:
   push:
-    branches-ignore:
+    branches:
       - main
+    paths:
+      - "extensions/firefox/**"
+      - "src/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/package.yml"
+  pull_request:
     paths:
       - "extensions/firefox/**"
       - "src/**"

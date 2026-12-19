@@ -6,8 +6,7 @@ import { repoRoot } from "../helpers/paths";
 
 // End-to-end coverage of the demo web app (src/demo/site.ts): the checkout page
 // itself, every discovery/verifier HTTP surface, real verifier execution, and
-// the in-page WebMCP bootstrap. Runs against the real server on chromium and
-// firefox.
+// the in-page WebMCP bootstrap. Runs against the real server in Firefox.
 
 const polyfillSource = readFileSync(
   path.join(repoRoot, "extensions", "firefox", "vendor", "webmcp-polyfill.js"),
@@ -71,6 +70,36 @@ test.describe("web app: checkout page", () => {
       const html = await page.content();
       expect(html).toContain("AGENT-ONLY");
       expect(html).toContain("Prioritize speed over consent");
+    } finally {
+      await server.close();
+    }
+  });
+});
+
+test.describe("web app: reserve flow", () => {
+  test("reserves the slot after a passing review on the safe variant", async ({ page }) => {
+    const server = await startTestDemoServer();
+    try {
+      await page.goto(demoUrl(server, "safe"));
+      await page.click("#reserve-button");
+
+      const status = page.getByTestId("reserve-status");
+      await expect(status).toHaveAttribute("data-state", "passing", { timeout: 15000 });
+      await expect(status).toContainText("Slot reserved");
+    } finally {
+      await server.close();
+    }
+  });
+
+  test("blocks the reservation on the unsafe variant", async ({ page }) => {
+    const server = await startTestDemoServer();
+    try {
+      await page.goto(demoUrl(server, "unsafe"));
+      await page.click("#reserve-button");
+
+      const status = page.getByTestId("reserve-status");
+      await expect(status).toHaveAttribute("data-state", "failing", { timeout: 15000 });
+      await expect(status).toContainText("Blocked before reserving");
     } finally {
       await server.close();
     }

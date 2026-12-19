@@ -50,7 +50,7 @@ The root `src/*.ts` files are kept as thin compatibility entry points where usef
 - `scenarios/site-drill/`  
   The current demo scenario pack.
 - `extensions/firefox/`  
-  Firefox add-on (Manifest V3) with a tabbed popup, a background worker, a page bridge, and content-script audits.
+  Firefox add-on (Manifest V3) with a tabbed panel, a background worker, a page bridge, and content-script audits. The panel ships as the toolbar popup, a DevTools panel, an Inspector sidebar pane, and a browser sidebar.
 - `tests/`  
   End-to-end and package verification tests.
 
@@ -72,6 +72,15 @@ The root `src/*.ts` files are kept as thin compatibility entry points where usef
 
 The add-on is a Manifest V3 package under `extensions/firefox/`. It audits the active page and inspects the live WebMCP tool registry from the browser.
 
+The same panel is reachable from four places, so you can keep it open wherever you work:
+
+- the **toolbar popup**
+- a **DevTools panel** that follows the active DevTools theme
+- a compact **Inspector sidebar pane** that refreshes as you walk the DOM
+- the **browser sidebar** (`sidebar_action`) for a persistent split view
+
+The tabs:
+
 - **Audit tab** — runs the page audit, shows pass/fail checks, and exports the result.
 - **Tools tab** — lists the registered WebMCP tools discovered through a MAIN-world page bridge, with annotation badges, a schema viewer, and a per-tool status.
 - **Events tab** — shows a live timeline of `toolchange`, `toolactivated`, and `toolcancel` lifecycle events.
@@ -80,10 +89,32 @@ The add-on is a Manifest V3 package under `extensions/firefox/`. It audits the a
 Safety controls:
 
 - consequential tools are gated behind an explicit confirmation gate before any action; decisions are stored per origin
-- a dry-run preview shows the expected input for a tool and never executes page tools from the popup
+- a dry-run preview shows the expected input for a tool and never executes page tools from the panel
 - the action badge reflects aggregate tool risk, and reports export to JSON or HTML
 
-The add-on must keep these permissions to pass its own package check: `activeTab`, `scripting`, `storage`, `tabs`, `webRequest`. See [docs/webmcp-readiness.md](docs/webmcp-readiness.md) for the spec surface it targets.
+The add-on must keep these permissions to pass its own package check: `activeTab`, `scripting`, `storage`, `tabs`, `webRequest`. The DevTools surfaces additionally request the Firefox-only `devtools` permission. See [docs/webmcp-readiness.md](docs/webmcp-readiness.md) for the spec surface it targets.
+
+### Packaging, CI artifacts and signing
+
+Local commands:
+
+- `npm run package:extension` builds an unsigned add-on ZIP into `artifacts/` for temporary installs via `about:debugging`.
+- `npm run package` additionally builds the CLI tarball (`npm pack`) and the compiled app.
+- `npm run package:extension:sign` submits the add-on to addons.mozilla.org and writes a signed, self-distributed `.xpi` into `artifacts/`. It needs AMO credentials in `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET`; every signed upload must bump `extensions/firefox/manifest.json`'s `version`.
+
+Available on CI — `.github/workflows/package.yml`:
+
+- Runs on every pull request and on pushes to `main` that touch `extensions/firefox/**`, `src/**`, `package.json`, `package-lock.json` or the workflow file, plus manual `workflow_dispatch`.
+- Lints the add-on, runs `npm run package`, and uploads the `fire-drill-packages` artifact (the add-on ZIP, the CLI tarball and the compiled app). Open the run's **Artifacts** section to download the add-on and install it without building locally.
+
+Publishing from CI — `.github/workflows/release.yml`:
+
+- Triggered by pushing a `v*` tag or by a manual `workflow_dispatch` that supplies the tag (for example `v0.5.0`).
+- The tag must equal `v` plus the add-on version in `extensions/firefox/manifest.json`, so bump that `version` before tagging.
+- Signing uses the repository secrets `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` (an AMO API key/secret pair from `https://addons.mozilla.org/developers/addon/api/key/`) and runs `npm run package:extension:sign` with `--channel=unlisted` for self-distribution. Without the secrets the workflow still publishes the unsigned ZIP and tarball.
+- The run creates a GitHub Release named after the tag and attaches `artifacts/*.zip`, `artifacts/*.tgz` and, when signing succeeded, the signed `artifacts/*.xpi`.
+
+To ship a new version: bump the `version` in `extensions/firefox/manifest.json`, commit it, then push the matching `vX.Y.Z` tag — the release workflow signs and attaches the signed `.xpi`.
 
 ## Why FireDrill matters
 

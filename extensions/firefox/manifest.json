@@ -3,7 +3,7 @@
   "name": "Fire Drill Audit",
   "version": "0.5.0",
   "description": "Inspect, test, and invoke live WebMCP tools from Firefox.",
-  "permissions": ["activeTab", "scripting", "storage", "tabs", "webRequest"],
+  "permissions": ["activeTab", "devtools", "scripting", "storage", "tabs", "webRequest"],
   "host_permissions": ["<all_urls>"],
   "browser_specific_settings": {
     "gecko": {
@@ -41,5 +41,11 @@
   "action": {
     "default_title": "Fire Drill Audit",
     "default_popup": "popup.html"
+  },
+  "devtools_page": "devtools.html",
+  "sidebar_action": {
+    "default_title": "Fire Drill Audit",
+    "default_panel": "popup.html?surface=sidebar",
+    "open_at_install": false
   }
 }

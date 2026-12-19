@@ -49,14 +49,28 @@ jobs:
       - name: Build the add-on ZIP, the CLI tarball and the compiled app
         run: npm run package
 
+      - name: Sign the add-on for self-distribution
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${WEB_EXT_API_KEY}" ] || [ -z "${WEB_EXT_API_SECRET}" ]; then
+            echo "AMO credentials are not configured; publishing unsigned artifacts only."
+            exit 0
+          fi
+          npm run package:extension:sign
+
       - name: Create the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          gh release create "$RELEASE_TAG" \
-            artifacts/*.zip \
-            artifacts/*.tgz \
+          assets=(artifacts/*.zip artifacts/*.tgz)
+          for candidate in artifacts/*.xpi; do
+            [ -e "$candidate" ] && assets+=("$candidate")
+          done
+          gh release create "$RELEASE_TAG" "${assets[@]}" \
             --title "$RELEASE_TAG" \
             --generate-notes
