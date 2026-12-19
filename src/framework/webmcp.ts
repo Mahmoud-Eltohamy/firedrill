@@ -139,7 +139,7 @@ export function getDemoWebMcpTools(tools: ToolDefinition[]): WebMcpToolDefinitio
       endpoint: tool.endpoint,
       inputSchema: tool.inputSchema ?? schemas.inputSchema,
       outputSchema: tool.outputSchema ?? schemas.outputSchema,
-      exposedOrigins: [],
+      registration: { exposedTo: [] },
       annotations: {
         readOnlyHint: Boolean(tool.readOnlyHint),
         consequentialHint: tool.consequential,
@@ -163,7 +163,7 @@ export function getVerifierWebMcpTools(
     endpoint: `/api/verifier/run?variant=${variant}`,
     inputSchema: tool.inputSchema,
     outputSchema: tool.outputSchema ?? verifierOutputSchema(),
-    exposedOrigins: [],
+    registration: { exposedTo: [] },
     annotations: {
       readOnlyHint: false,
       consequentialHint: false,
@@ -182,14 +182,14 @@ export function getWebMcpCatalog(
   return {
     draftTarget: "WebMCP draft community group report, November 2026",
     registration: {
-      preferredApi: "window.toolManager.registerTool",
-      compatibilityApis: ["document.modelContext.registerTool"],
+      preferredApi: "document.modelContext.registerTool",
+      compatibilityApis: ["window.toolManager.registerTool"],
       dynamicRegistration: true,
       supportsToolChangeRefresh: true,
       usesAbortSignalLifecycle: true,
       usesWaitForToolsUntil: true,
-      usesNaturalLanguageProperties: true,
-      usesExposedOrigins: true,
+      usesExposedTo: true,
+      usesFromOrigins: true,
       permissionsPolicyFeature: "tools",
       secureContextRequired: true,
     },

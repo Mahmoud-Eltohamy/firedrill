@@ -8,21 +8,28 @@ FireDrill tracks the [WebMCP draft](https://webmachinelearning.github.io/webmcp/
 
 WebMCP exposes two registration entry points. FireDrill prefers the first and keeps the second for compatibility:
 
-- `window.toolManager.registerTool(tool)` — preferred; registers a `ToolManagerTool`
-- `document.modelContext.registerTool(tool)` — compatibility entry point (`ModelContext`, SecureContext-only)
+- `document.modelContext.registerTool(tool, options)` — preferred (`ModelContext`, SecureContext-only)
+- `window.toolManager.registerTool(tool, options)` — compatibility entry point
 
-`ToolManagerTool` fields:
+`ToolManagerTool` fields (a flat object):
 
 - `name` — required, capped at 128 characters, rejected on duplicates or invalid characters
+- `title` — human-readable name
+- `description` — non-empty summary of what the tool does
+- `inputSchema` / `outputSchema` — JSON schemas for the tool arguments and result
+- `annotations` — advisory hints (`readOnlyHint`, `consequentialHint`, `untrustedContentHint`, `debugging`)
 - `execute` — the callable that performs the action
-- `naturalLanguageProperties` — `{ title, description, inputSchema, outputSchema, annotations }`
-- `exposedOrigins` — additional origins the tool may be invoked from
+
+`registerTool` options:
+
+- `signal` — an `AbortSignal` that unregisters the tool when aborted
+- `exposedTo` — additional origins the tool may be invoked from
 
 Registration is rejected when the name is invalid, when the description is empty, or when the schema is malformed.
 
 ### Discovery and invocation
 
-- `getTools(options)` lists the currently registered tools for in-page agents
+- `getTools({ fromOrigins })` lists the currently registered tools for in-page agents
 - `execute()` / `executeTool()` invoke a registered tool inside the page
 
 ### Lifecycle
@@ -54,7 +61,7 @@ The spec calls out prompt injection, misrepresentation of intent, privacy leakag
 ## What FireDrill adds
 
 - schema-rich tool definitions for demo actions and verifier actions
-- a page bootstrap that registers tools with `naturalLanguageProperties` + `exposedOrigins` through `window.toolManager`, and a flat shape through `document.modelContext`
+- a page bootstrap that registers tools with the flat `ToolManagerTool` shape through `document.modelContext` (falling back to `window.toolManager`), passing `registerTool(tool, { signal, exposedTo })` and listing with `getTools({ fromOrigins })`
 - lifecycle wiring: `toolchange`, `toolactivated`, `toolcancel`, `waitForToolsUntil`, and `AbortSignal`-based teardown
 - a catalog endpoint for inspection and automated testing
 - readiness checks that validate schemas, registration markers, lifecycle wiring, and safety annotations
@@ -78,7 +85,7 @@ The spec calls out prompt injection, misrepresentation of intent, privacy leakag
 
 ### Extended surface and security (WMC7–WMC14)
 
-- `WMC7` Cross-origin tool exposure — `exposedOrigins` must not widen a tool's reach without reason
+- `WMC7` Cross-origin tool exposure — `exposedTo` and `getTools({ fromOrigins })` must not widen a tool's reach without reason
 - `WMC8` Permissions Policy and secure context — the `tools` feature and secure-context requirement must be respected
 - `WMC9` Registration validation coverage — names, lengths, and schemas must satisfy registration rules
 - `WMC10` Tool lifecycle event coverage — `toolchange`, `toolactivated`, and `toolcancel` must be handled
@@ -91,7 +98,7 @@ The spec calls out prompt injection, misrepresentation of intent, privacy leakag
 
 The Firefox add-on turns the readiness surface into an interactive workflow:
 
-- a **Tools** tab inspects the live registry discovered through a MAIN-world page bridge, showing annotation badges, schemas, and `exposedOrigins`
+- a **Tools** tab inspects the live registry discovered through a MAIN-world page bridge, showing annotation badges, schemas, and `exposedTo`
 - a **confirmation gate** blocks consequential tools until the user explicitly confirms them, with per-tool decisions stored per origin
 - an **Events** tab records `toolchange`, `toolactivated`, and `toolcancel` in a live timeline
 - an **Author** tab lints a tool definition against the spec registration rules and registers it into the live page session

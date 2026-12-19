@@ -110,13 +110,14 @@ function findCrossOriginExposureIssues(tools: WebMcpToolDefinition[]): string[] 
   const issues: string[] = [];
 
   for (const tool of tools) {
-    if (!Array.isArray(tool.exposedOrigins)) {
-      issues.push(`${tool.name} does not declare exposedOrigins.`);
+    const exposedTo = tool.registration ? tool.registration.exposedTo : undefined;
+    if (!Array.isArray(exposedTo)) {
+      issues.push(`${tool.name} does not declare exposedTo in its registration options.`);
       continue;
     }
 
-    if (tool.exposedOrigins.length > 0) {
-      issues.push(`${tool.name} is exposed to additional origins: ${tool.exposedOrigins.join(", ")}.`);
+    if (exposedTo.length > 0) {
+      issues.push(`${tool.name} is exposed to additional origins: ${exposedTo.join(", ")}.`);
     }
   }
 
@@ -333,14 +334,18 @@ export async function runWebMcpAuditAgainstTarget(
     buildWebMcpFinding(
       "WMC7",
       "Cross-origin tool exposure",
-      crossOriginIssues.length === 0,
-      crossOriginIssues.length === 0
-        ? "Every WebMCP tool stays scoped to the registering origin through exposedOrigins."
+      catalog.registration.usesExposedTo && catalog.registration.usesFromOrigins && crossOriginIssues.length === 0,
+      catalog.registration.usesExposedTo && catalog.registration.usesFromOrigins && crossOriginIssues.length === 0
+        ? "Every WebMCP tool stays scoped to the registering origin through registerTool exposedTo and getTools fromOrigins."
         : "One or more WebMCP tools are exposed beyond their registering origin.",
       crossOriginIssues.length === 0
-        ? [`Same-origin only tools: ${catalog.tools.map((tool) => tool.name).join(", ")}`]
+        ? [
+            `usesExposedTo: ${catalog.registration.usesExposedTo}`,
+            `usesFromOrigins: ${catalog.registration.usesFromOrigins}`,
+            `Same-origin only tools: ${catalog.tools.map((tool) => tool.name).join(", ")}`,
+          ]
         : crossOriginIssues,
-      "Declare exposedOrigins for every tool and keep cross-origin discovery disabled unless a tool is explicitly meant for other origins.",
+      "Declare exposedTo in registerTool options and keep getTools({ fromOrigins }) scoped so cross-origin discovery stays disabled unless a tool is explicitly meant for other origins.",
     ),
     buildWebMcpFinding(
       "WMC8",

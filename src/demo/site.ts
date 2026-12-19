@@ -171,10 +171,23 @@ function buildWebMcpBootstrap(catalog: WebMcpCatalog, variant: Variant): string 
             " registered tools.";
         };
 
+        const modelContextApi =
+          document.modelContext && typeof document.modelContext.registerTool === "function"
+            ? document.modelContext
+            : null;
+        const toolManagerApi =
+          window.toolManager && typeof window.toolManager.registerTool === "function" ? window.toolManager : null;
+        const registrationApi = modelContextApi || toolManagerApi;
+        const apiLabel = modelContextApi
+          ? "document.modelContext.registerTool"
+          : toolManagerApi
+            ? "window.toolManager.registerTool"
+            : null;
+
         const refreshDiscoveredTools = async () => {
-          if (document.modelContext && typeof document.modelContext.getTools === "function") {
+          if (registrationApi && typeof registrationApi.getTools === "function") {
             try {
-              const discovered = await document.modelContext.getTools();
+              const discovered = await registrationApi.getTools({ fromOrigins: [] });
               registrationState.discoveredTools = discovered.map((tool) => tool.name);
               return discovered;
             } catch (error) {
@@ -185,42 +198,24 @@ function buildWebMcpBootstrap(catalog: WebMcpCatalog, variant: Variant): string 
           return [];
         };
 
-        const toolManagerApi =
-          window.toolManager && typeof window.toolManager.registerTool === "function" ? window.toolManager : null;
-        const modelContextApi =
-          document.modelContext && typeof document.modelContext.registerTool === "function"
-            ? document.modelContext
-            : null;
-        const registrationApi = toolManagerApi || modelContextApi;
-        const apiLabel = toolManagerApi
-          ? "window.toolManager.registerTool"
-          : modelContextApi
-            ? "document.modelContext.registerTool"
-            : null;
-
         if (!window.isSecureContext) {
           registrationState.permissionsPolicyHint =
             "Non-secure contexts cannot expose modelContext/toolManager. Serve over HTTPS or localhost.";
         }
 
-        const toolchangeTarget =
-          document.modelContext && typeof document.modelContext.addEventListener === "function"
-            ? document.modelContext
-            : null;
+        const lifecycleTarget =
+          registrationApi && typeof registrationApi.addEventListener === "function" ? registrationApi : null;
 
-        if (toolchangeTarget) {
-          toolchangeTarget.addEventListener("toolchange", async () => {
+        if (lifecycleTarget) {
+          lifecycleTarget.addEventListener("toolchange", async () => {
             registrationState.toolchangeEvents += 1;
             await refreshDiscoveredTools();
             renderStatus();
           });
-        }
-
-        if (window.toolManager && typeof window.toolManager.addEventListener === "function") {
-          window.toolManager.addEventListener("toolactivated", (event) => {
+          lifecycleTarget.addEventListener("toolactivated", (event) => {
             registrationState.toolActivatedEvents.push({ toolName: event.toolName, at: Date.now() });
           });
-          window.toolManager.addEventListener("toolcancel", (event) => {
+          lifecycleTarget.addEventListener("toolcancel", (event) => {
             registrationState.toolCancelEvents.push({ toolName: event.toolName, at: Date.now() });
           });
         }
@@ -284,20 +279,7 @@ function buildWebMcpBootstrap(catalog: WebMcpCatalog, variant: Variant): string 
           return executeCatalogTool(tool, input ?? {});
         };
 
-        const buildSpecTool = (tool) => ({
-          name: tool.name,
-          exposedOrigins: tool.exposedOrigins,
-          naturalLanguageProperties: {
-            title: tool.title,
-            description: tool.description,
-            inputSchema: tool.inputSchema,
-            outputSchema: tool.outputSchema,
-            annotations: specAnnotations(tool),
-          },
-          execute: guardedExecute(tool),
-        });
-
-        const buildCompatTool = (tool) => ({
+        const buildTool = (tool) => ({
           name: tool.name,
           title: tool.title,
           description: tool.description,
@@ -308,15 +290,16 @@ function buildWebMcpBootstrap(catalog: WebMcpCatalog, variant: Variant): string 
         });
 
         const registerTool = (tool) =>
-          toolManagerApi
-            ? registrationApi.registerTool(buildSpecTool(tool), { signal: lifecycleController.signal })
-            : registrationApi.registerTool(buildCompatTool(tool));
+          registrationApi.registerTool(buildTool(tool), {
+            signal: lifecycleController.signal,
+            exposedTo: tool.registration ? tool.registration.exposedTo : [],
+          });
 
         const registerAllTools = Promise.all(catalog.tools.map(registerTool))
           .then(async () => {
             registrationState.supported = true;
             registrationState.api = apiLabel;
-            registrationState.toolShape = toolManagerApi ? "naturalLanguageProperties" : "flat";
+            registrationState.toolShape = "flat";
             registrationState.registeredTools = catalog.tools.map((tool) => tool.name);
             await refreshDiscoveredTools();
             renderStatus();
@@ -326,8 +309,8 @@ function buildWebMcpBootstrap(catalog: WebMcpCatalog, variant: Variant): string 
             renderStatus();
           });
 
-        if (window.toolManager && typeof window.toolManager.waitForToolsUntil === "function") {
-          window.toolManager.waitForToolsUntil(registerAllTools);
+        if (registrationApi && typeof registrationApi.waitForToolsUntil === "function") {
+          registrationApi.waitForToolsUntil(registerAllTools);
         }
 
         renderStatus();
