@@ -109,14 +109,14 @@ Available on CI — `.github/workflows/package.yml`:
 - Runs on every pull request and on pushes to `main` that touch `extensions/firefox/**`, `src/**`, `package.json`, `package-lock.json` or the workflow file, plus manual `workflow_dispatch`.
 - Lints the add-on, builds the unsigned ZIP, and uploads the `fire-drill-packages` artifact (the add-on ZIP only). Open the run's **Artifacts** section to download the add-on and install it without building locally.
 
-Publishing from CI — `.github/workflows/release.yml`:
+Automated publishing — `.github/workflows/release.yml`:
 
-- Triggered by pushing a `v*` tag or by a manual `workflow_dispatch` that supplies the tag (for example `v0.5.0`).
-- The tag must equal `v` plus the add-on version in `extensions/firefox/manifest.json`, so bump that `version` before tagging.
+- Runs on every push to `main`, on a `v*` tag push, and on a manual `workflow_dispatch`. It is version-driven: it reads `extensions/firefox/manifest.json` and, when no GitHub Release exists for `v<version>` yet, builds and publishes one, creating the tag for you. A push that does not change the version is a no-op once its release exists.
+- When triggered by a tag, the tag must equal `v` plus the add-on version in `extensions/firefox/manifest.json`.
 - Signing uses the repository secrets `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` (an AMO API key/secret pair from `https://addons.mozilla.org/developers/addon/api/key/`) and runs `npm run package:extension:sign` with `--channel=unlisted` for self-distribution. Without the secrets the workflow still publishes the unsigned ZIP.
 - The run creates a GitHub Release named after the tag and attaches `artifacts/*.zip` and, when signing succeeded, the signed `artifacts/*.xpi`.
 
-To ship a new version: bump the `version` in `extensions/firefox/manifest.json`, run `npm run version:sync`, commit both, then push the matching `vX.Y.Z` tag — the release workflow signs and attaches the signed `.xpi`.
+To ship a new version: bump the `version` in `extensions/firefox/manifest.json`, run `npm run version:sync`, commit both, and merge to `main` — the release workflow creates the `vX.Y.Z` tag, signs the add-on and attaches the artifacts automatically.
 
 ## Why FireDrill matters
 
