@@ -16,7 +16,20 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+      testIgnore: ["**/extension-firefox.spec.ts"],
+    },
+    {
+      name: "firefox",
+      use: { ...devices["Desktop Firefox"] },
+      testIgnore: ["**/extension-firefox.spec.ts"],
+    },
+    // Real Firefox add-on tests over WebDriver BiDi (no Playwright browser).
+    {
+      name: "firefox-addon",
+      testMatch: ["**/extension-firefox.spec.ts"],
+    },
   ],
 });

@@ -14,6 +14,7 @@
     "test:playwright": "playwright test",
     "test:component": "playwright test --grep @component",
     "test:e2e": "playwright test tests/e2e",
+    "test:extension": "playwright test --project=firefox-addon",
     "dev": "tsx src/cli.ts",
     "demo": "tsx src/cli.ts demo --variant unsafe",
     "demo:safe": "tsx src/cli.ts demo --variant safe",
