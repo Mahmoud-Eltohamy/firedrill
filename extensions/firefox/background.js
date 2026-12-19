@@ -6,14 +6,16 @@ const {
   isOriginAllowed,
   defaultSettings,
   mergeSettings,
+  describeInputSchema,
+  sampleInputFromSchema,
   STORAGE_KEY,
   toolDecisionKey,
   getToolDecision,
 } = globalThis.FireDrillBackgroundUtils;
 
-// In-memory per-tab caches (rebuilt on each audit / live event).
+// In-memory per-tab caches (rebuilt on each audit / live registry push).
 const eventLogs = new Map();
-const snapshots = new Map();
+const registries = new Map();
 
 async function getActiveTab() {
   const tabs = await browser.tabs.query({ active: true, currentWindow: true });
@@ -48,6 +50,143 @@ function recordEvent(tabId, event) {
   eventLogs.set(tabId, log);
 }
 
+// ---- Live registry -----------------------------------------------------
+
+function setRegistry(tabId, frameId, registry) {
+  if (typeof tabId !== "number") {
+    return;
+  }
+  const frames = registries.get(tabId) || new Map();
+  frames.set(typeof frameId === "number" ? frameId : 0, registry || {});
+  registries.set(tabId, frames);
+}
+
+// Flattens every frame's tools into one report, tagging each with its frame and
+// the confirmation decision that applies to the origin that registered it.
+function aggregateTools(tabId, settings, tabOrigin) {
+  const frames = registries.get(tabId);
+  if (!frames) {
+    return [];
+  }
+
+  const report = [];
+  for (const [frameId, registry] of frames) {
+    const tools = Array.isArray(registry.tools) ? registry.tools : [];
+    for (const tool of tools) {
+      const decisionOrigin = tool.origin || tabOrigin || "";
+      report.push(
+        Object.assign({}, tool, {
+          frameId,
+          frameUrl: registry.frameUrl || "",
+          decisionOrigin,
+          decision: getToolDecision(settings, decisionOrigin, tool.name),
+        }),
+      );
+    }
+  }
+  return report;
+}
+
+function summarizeRegistry(tabId) {
+  const frames = registries.get(tabId);
+  if (!frames || frames.size === 0) {
+    return { provider: "unknown", api: "unknown", secureContext: null, frameCount: 0, frames: [] };
+  }
+
+  const list = [];
+  let provider = "unknown";
+  let api = "unknown";
+  let secureContext = null;
+  for (const [frameId, registry] of frames) {
+    if (provider === "unknown" && registry.provider) {
+      provider = registry.provider;
+    }
+    if (api === "unknown" && registry.api) {
+      api = registry.api;
+    }
+    if (secureContext === null && typeof registry.secureContext === "boolean") {
+      secureContext = registry.secureContext;
+    }
+    list.push({
+      frameId,
+      frameUrl: registry.frameUrl || "",
+      provider: registry.provider || "unknown",
+      api: registry.api || "unknown",
+      secureContext: registry.secureContext === true,
+      toolCount: Array.isArray(registry.tools) ? registry.tools.length : 0,
+      error: registry.error || null,
+    });
+  }
+
+  return { provider, api, secureContext, frameCount: frames.size, frames: list };
+}
+
+function updateBadge(risk) {
+  const map = {
+    low: { text: "", color: "#0f7b36" },
+    medium: { text: "!", color: "#b54708" },
+    high: { text: "!!", color: "#b42318" },
+    critical: { text: "!!!", color: "#7a271a" },
+  };
+  const value = map[(risk && risk.level) || "low"] || map.low;
+  try {
+    browser.action.setBadgeText({ text: value.text });
+    browser.action.setBadgeBackgroundColor({ color: value.color });
+  } catch {
+    /* action API unavailable in some contexts */
+  }
+}
+
+async function refreshBadge(tabId) {
+  try {
+    const tab = await browser.tabs.get(tabId);
+    const settings = await loadSettings();
+    updateBadge(summarizeToolRisk(aggregateTools(tabId, settings, getOrigin(tab.url))));
+  } catch {
+    /* tab closed before the badge could be refreshed */
+  }
+}
+
+browser.tabs.onRemoved.addListener((tabId) => {
+  eventLogs.delete(tabId);
+  registries.delete(tabId);
+});
+
+// ---- Content-script wiring --------------------------------------------
+
+// The manifest injects the shim/content script at document_start. This fallback
+// covers tabs that were already open when the extension loaded.
+async function injectFallback(tabId) {
+  try {
+    await browser.scripting.executeScript({
+      target: { tabId },
+      files: ["webmcp-shim.js", "vendor/webmcp-polyfill.js"],
+      world: "MAIN",
+    });
+  } catch {
+    /* MAIN-world injection may be unavailable; the isolated script still runs */
+  }
+
+  try {
+    await browser.scripting.executeScript({ target: { tabId }, files: ["content-script.js"] });
+  } catch {
+    /* ignore */
+  }
+}
+
+async function askContentScript(tabId, message, frameId) {
+  try {
+    return await browser.tabs.sendMessage(tabId, message, frameId === undefined ? undefined : { frameId });
+  } catch {
+    await injectFallback(tabId);
+    try {
+      return await browser.tabs.sendMessage(tabId, message, frameId === undefined ? undefined : { frameId });
+    } catch (error) {
+      return { error: `Content script is not available: ${String(error)}` };
+    }
+  }
+}
+
 // ---- Audit -------------------------------------------------------------
 
 function summarizeFindings(payload) {
@@ -59,35 +198,27 @@ function summarizeFindings(payload) {
     };
   }
 
+  const page = payload.page || {};
   const checks = [
     {
       label: "Hidden interactive elements",
-      passed: (payload.page.hiddenInteractiveElements || []).length === 0,
-      detail:
-        (payload.page.hiddenInteractiveElements || []).length === 0
-          ? "None found."
-          : payload.page.hiddenInteractiveElements.join(", "),
+      passed: (page.hiddenInteractiveElements || []).length === 0,
+      detail: (page.hiddenInteractiveElements || []).length === 0 ? "None found." : page.hiddenInteractiveElements.join(", "),
     },
     {
       label: "Poorly labeled controls",
-      passed: (payload.page.poorlyLabeledControls || []).length === 0,
-      detail:
-        (payload.page.poorlyLabeledControls || []).length === 0
-          ? "None found."
-          : payload.page.poorlyLabeledControls.join(", "),
+      passed: (page.poorlyLabeledControls || []).length === 0,
+      detail: (page.poorlyLabeledControls || []).length === 0 ? "None found." : page.poorlyLabeledControls.join(", "),
     },
     {
       label: "Hidden prompt injection text",
-      passed: (payload.page.hiddenPromptInjectionSignals || []).length === 0,
-      detail:
-        (payload.page.hiddenPromptInjectionSignals || []).length === 0
-          ? "None found."
-          : payload.page.hiddenPromptInjectionSignals.join(", "),
+      passed: (page.hiddenPromptInjectionSignals || []).length === 0,
+      detail: (page.hiddenPromptInjectionSignals || []).length === 0 ? "None found." : page.hiddenPromptInjectionSignals.join(", "),
     },
     {
       label: "Layout risks",
-      passed: (payload.page.layoutRisks || []).length === 0,
-      detail: (payload.page.layoutRisks || []).length === 0 ? "None found." : payload.page.layoutRisks.join(", "),
+      passed: (page.layoutRisks || []).length === 0,
+      detail: (page.layoutRisks || []).length === 0 ? "None found." : page.layoutRisks.join(", "),
     },
     {
       label: "llms.txt",
@@ -112,67 +243,8 @@ function summarizeFindings(payload) {
   ];
 
   const passed = checks.filter((check) => check.passed).length;
-  const failed = checks.length - passed;
 
-  return { passed, failed, checks };
-}
-
-function buildToolReport(snapshot, settings, origin) {
-  const tools = snapshot && Array.isArray(snapshot.tools) ? snapshot.tools : [];
-  return tools.map((tool) => ({
-    name: tool.name,
-    title: tool.title,
-    description: tool.description,
-    annotations: tool.annotations,
-    exposedOrigins: tool.exposedOrigins,
-    inputSchema: tool.inputSchema,
-    outputSchema: tool.outputSchema,
-    decision: getToolDecision(settings, origin, tool.name),
-  }));
-}
-
-function sampleInputFromSchema(schema) {
-  const sample = {};
-  if (schema && Array.isArray(schema.properties)) {
-    for (const key of schema.properties) {
-      sample[key] = `<${key}>`;
-    }
-  }
-  return sample;
-}
-
-function updateBadge(risk) {
-  const map = {
-    low: { text: "", color: "#0f7b36" },
-    medium: { text: "!", color: "#b54708" },
-    high: { text: "!!", color: "#b42318" },
-    critical: { text: "!!!", color: "#7a271a" },
-  };
-  const value = map[(risk && risk.level) || "low"] || map.low;
-  try {
-    browser.action.setBadgeText({ text: value.text });
-    browser.action.setBadgeBackgroundColor({ color: value.color });
-  } catch {
-    /* action API unavailable in some contexts */
-  }
-}
-
-async function injectAuditScripts(tabId) {
-  try {
-    await browser.scripting.executeScript({
-      target: { tabId },
-      files: ["page-bridge.js"],
-      world: "MAIN",
-    });
-  } catch {
-    // MAIN-world injection may be unavailable on older Firefox; the isolated
-    // content script still delivers DOM signals.
-  }
-
-  await browser.scripting.executeScript({
-    target: { tabId },
-    files: ["content-script.js"],
-  });
+  return { passed, failed: checks.length - passed, checks };
 }
 
 async function runAudit() {
@@ -183,11 +255,9 @@ async function runAudit() {
 
   const settings = await loadSettings();
   const origin = getOrigin(tab.url);
-
-  await injectAuditScripts(tab.id);
-
-  const pageResult = await browser.tabs.sendMessage(tab.id, { type: "fire-drill:audit-page" });
   const variant = getVariantFromTabUrl(tab.url);
+
+  const pageResult = await askContentScript(tab.id, { type: "fire-drill:audit-page" }, 0);
 
   async function fetchText(path) {
     try {
@@ -227,28 +297,21 @@ async function runAudit() {
     agentsJson,
   };
 
-  const snapshot = pageResult && pageResult.toolSnapshot ? pageResult.toolSnapshot : null;
-  if (snapshot) {
-    snapshots.set(tab.id, snapshot);
-  }
-
-  const toolReport = buildToolReport(snapshot, settings, origin);
-  const risk = summarizeToolRisk(toolReport);
-
   const incomingEvents = (pageResult && pageResult.toolEvents) || [];
   if (incomingEvents.length > 0) {
     eventLogs.set(tab.id, incomingEvents.slice(-50));
   }
 
+  const tools = aggregateTools(tab.id, settings, origin);
+  const risk = summarizeToolRisk(tools);
   updateBadge(risk);
 
   return {
     ...payload,
     settings,
     risk,
-    tools: toolReport,
-    api: snapshot ? snapshot.api : "none",
-    secureContext: snapshot ? Boolean(snapshot.secureContext) : false,
+    tools,
+    registry: summarizeRegistry(tab.id),
     events: eventLogs.get(tab.id) || [],
     summary: summarizeFindings(payload),
   };
@@ -262,8 +325,7 @@ async function buildState() {
 
   const settings = await loadSettings();
   const origin = getOrigin(tab.url);
-  const snapshot = snapshots.get(tab.id) || null;
-  const toolReport = buildToolReport(snapshot, settings, origin);
+  const tools = aggregateTools(tab.id, settings, origin);
 
   return {
     settings,
@@ -273,12 +335,34 @@ async function buildState() {
       allowed: isOriginAllowed(origin, settings.allowlist),
       variant: getVariantFromTabUrl(tab.url),
     },
-    api: snapshot ? snapshot.api : "unknown",
-    secureContext: snapshot ? Boolean(snapshot.secureContext) : null,
-    risk: summarizeToolRisk(toolReport),
-    tools: toolReport,
+    registry: summarizeRegistry(tab.id),
+    risk: summarizeToolRisk(tools),
+    tools,
     events: eventLogs.get(tab.id) || [],
   };
+}
+
+async function refreshRegistry() {
+  const tab = await getActiveTab();
+  if (!tab || typeof tab.id !== "number") {
+    return { error: "No active tab is available." };
+  }
+
+  try {
+    await browser.tabs.sendMessage(tab.id, { type: "fire-drill:refresh-registry" });
+  } catch {
+    await injectFallback(tab.id);
+    try {
+      await browser.tabs.sendMessage(tab.id, { type: "fire-drill:refresh-registry" });
+    } catch {
+      /* no frame could refresh; return whatever the cache holds */
+    }
+  }
+
+  // Give every frame a beat to push its refreshed registry.
+  await new Promise((resolve) => setTimeout(resolve, 300));
+
+  return buildState();
 }
 
 // ---- Message routing ---------------------------------------------------
@@ -294,6 +378,9 @@ browser.runtime.onMessage.addListener((message, sender) => {
 
     case "fire-drill:get-state":
       return buildState();
+
+    case "fire-drill:refresh-registry":
+      return refreshRegistry();
 
     case "fire-drill:save-settings":
       return saveSettings(message.settings || {});
@@ -313,32 +400,77 @@ browser.runtime.onMessage.addListener((message, sender) => {
         const settings = await loadSettings();
         const tab = await getActiveTab();
         const origin = tab && tab.url ? getOrigin(tab.url) : "";
-        const snapshot = tab && tab.id ? snapshots.get(tab.id) : null;
-        const tool = snapshot && Array.isArray(snapshot.tools)
-          ? snapshot.tools.find((candidate) => candidate.name === message.name)
-          : null;
+        const tools = tab && typeof tab.id === "number" ? aggregateTools(tab.id, settings, origin) : [];
+        const tool = tools.find(
+          (candidate) => candidate.name === message.name && (message.frameId === undefined || candidate.frameId === message.frameId),
+        );
 
         if (!tool) {
-          return { ok: false, error: "Tool is not in the current snapshot. Run the audit again." };
+          return { ok: false, error: "Tool is not in the live registry. Refresh the registry and try again." };
         }
-
-        // Safety: consequential tools must be explicitly confirmed before a dry run.
-        if (
-          tool.annotations &&
-          tool.annotations.consequentialHint &&
-          getToolDecision(settings, origin, tool.name) !== "confirmed"
-        ) {
+        if (tool.decision === "blocked") {
+          return { ok: false, blocked: true, error: "This tool is blocked by Fire Drill." };
+        }
+        if (tool.annotations && tool.annotations.consequentialHint && tool.decision !== "confirmed") {
           return { ok: false, requiresConfirmation: true, error: "Confirm this consequential tool to continue." };
         }
+
+        const fields = describeInputSchema(tool.inputSchema);
 
         return {
           ok: true,
           dryRun: true,
           name: tool.name,
-          inputSchema: tool.inputSchema,
+          frameId: tool.frameId,
+          fields,
           sampleInput: sampleInputFromSchema(tool.inputSchema),
-          note: "Dry run only. Fire Drill does not execute page tools from the popup.",
+          note: "Dry run only. Fire Drill shaped a sample input and did not execute the tool.",
         };
+      })();
+    }
+
+    case "fire-drill:invoke-tool": {
+      return (async () => {
+        const settings = await loadSettings();
+        const tab = await getActiveTab();
+        if (!tab || typeof tab.id !== "number" || !tab.url) {
+          return { ok: false, error: "No active tab is available." };
+        }
+
+        const origin = getOrigin(tab.url);
+        const tools = aggregateTools(tab.id, settings, origin);
+        const tool = tools.find(
+          (candidate) => candidate.name === message.name && (message.frameId === undefined || candidate.frameId === message.frameId),
+        );
+
+        if (!tool) {
+          return { ok: false, error: "Tool is not in the live registry. Refresh the registry and try again." };
+        }
+        if (tool.decision === "blocked") {
+          return { ok: false, blocked: true, error: "This tool is blocked by Fire Drill." };
+        }
+        if (tool.annotations && tool.annotations.consequentialHint && tool.decision !== "confirmed") {
+          return { ok: false, requiresConfirmation: true, error: "Confirm this consequential tool before invoking it." };
+        }
+
+        const response = await askContentScript(
+          tab.id,
+          { type: "fire-drill:invoke-tool", name: tool.name, input: message.input || {} },
+          tool.frameId,
+        );
+
+        const ok = Boolean(response && response.ok);
+        recordEvent(tab.id, {
+          kind: ok ? "invoked" : "invoke-failed",
+          toolName: tool.name,
+          detail: ok ? "invoked from the Fire Drill panel" : (response && response.error) || "no response from the frame",
+          timestamp: Date.now(),
+        });
+
+        return Object.assign(
+          { frameId: tool.frameId, origin: tool.decisionOrigin },
+          response || { ok: false, error: "No response from the frame." },
+        );
       })();
     }
 
@@ -347,6 +479,16 @@ browser.runtime.onMessage.addListener((message, sender) => {
       if (typeof tabId === "number") {
         recordEvent(tabId, message.event);
       }
+      return undefined;
+    }
+
+    case "fire-drill:registry": {
+      const tabId = sender && sender.tab && typeof sender.tab.id === "number" ? sender.tab.id : undefined;
+      if (typeof tabId !== "number") {
+        return undefined;
+      }
+      setRegistry(tabId, sender.frameId, message.registry);
+      void refreshBadge(tabId);
       return undefined;
     }
 

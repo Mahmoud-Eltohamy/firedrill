@@ -292,6 +292,89 @@
         margin-top: 0.4rem;
       }
 
+      .frame {
+        border-left: 2px solid var(--border);
+        padding-left: 0.55rem;
+        margin-top: 0.75rem;
+      }
+
+      .frame-head {
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: var(--muted);
+        word-break: break-all;
+      }
+
+      .invoke {
+        margin-top: 0.5rem;
+        border-top: 1px dashed var(--border);
+        padding-top: 0.5rem;
+      }
+
+      .invoke-grid {
+        display: grid;
+        gap: 0.35rem;
+      }
+
+      .invoke-field {
+        display: grid;
+        grid-template-columns: 8.5rem 1fr;
+        gap: 0.35rem;
+        align-items: center;
+      }
+
+      .invoke-field > span {
+        font-size: 0.7rem;
+        color: var(--muted);
+        word-break: break-all;
+      }
+
+      .invoke-field .req {
+        color: var(--fail);
+        font-weight: 700;
+      }
+
+      .invoke-field input,
+      .invoke-field select,
+      .invoke-field textarea {
+        width: 100%;
+        padding: 0.35rem;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--fg);
+        font-size: 0.73rem;
+        font-family: inherit;
+      }
+
+      .invoke-field textarea {
+        min-height: 3.2rem;
+        resize: vertical;
+      }
+
+      .result {
+        margin-top: 0.45rem;
+        border-radius: 8px;
+        padding: 0.45rem 0.55rem;
+        font-size: 0.72rem;
+        border: 1px solid var(--border);
+        background: var(--panel);
+        white-space: pre-wrap;
+        word-break: break-word;
+        max-height: 200px;
+        overflow: auto;
+      }
+      .result.ok {
+        border-color: var(--pass);
+      }
+      .result.err {
+        border-color: var(--fail);
+      }
+      .result .meta {
+        color: var(--muted);
+        font-size: 0.66rem;
+      }
+
       .decision {
         font-size: 0.66rem;
         font-weight: 700;
@@ -445,9 +528,11 @@
 
     <section role="tabpanel" id="panel-tools" aria-labelledby="tab-tools" tabindex="0" hidden>
       <div class="row">
-        <span class="muted" id="tools-api">API: —</span>
+        <span class="muted" id="tools-api">Provider: —</span>
         <span class="muted" id="tools-secure"></span>
+        <button class="secondary tiny" id="refresh-registry">Refresh registry</button>
       </div>
+      <div id="tools-banner"></div>
       <div class="tools" id="tools"></div>
     </section>
 
@@ -455,6 +540,9 @@
       <div class="row">
         <span class="muted" id="events-count">0 events</span>
         <button class="secondary tiny" id="clear-events">Clear view</button>
+      </div>
+      <div class="row">
+        <span class="muted">Lifecycle console: toolchange, toolactivated, toolcancel, plus captured execute errors.</span>
       </div>
       <div class="timeline" id="timeline"></div>
     </section>

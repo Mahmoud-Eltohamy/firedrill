@@ -97,6 +97,93 @@
     });
   }
 
+  function pickSchemaType(definition) {
+    const type = definition && definition.type;
+    if (Array.isArray(type)) {
+      return type.find((candidate) => candidate !== "null") || "string";
+    }
+    return typeof type === "string" ? type : "string";
+  }
+
+  function describeInputSchema(schema) {
+    const properties =
+      schema && typeof schema === "object" && schema.properties && typeof schema.properties === "object"
+        ? schema.properties
+        : {};
+    const required = Array.isArray(schema && schema.required) ? schema.required : [];
+
+    return Object.keys(properties).map((name) => {
+      const definition = properties[name] && typeof properties[name] === "object" ? properties[name] : {};
+      return {
+        name,
+        type: pickSchemaType(definition),
+        required: required.indexOf(name) !== -1,
+        enumValues: Array.isArray(definition.enum) ? definition.enum.slice() : [],
+        description: typeof definition.description === "string" ? definition.description : "",
+      };
+    });
+  }
+
+  function sampleInputFromSchema(schema) {
+    const sample = {};
+    describeInputSchema(schema).forEach((field) => {
+      if (field.type === "number" || field.type === "integer") sample[field.name] = 0;
+      else if (field.type === "boolean") sample[field.name] = false;
+      else if (field.type === "array") sample[field.name] = [];
+      else if (field.type === "object") sample[field.name] = {};
+      else if (field.enumValues.length > 0) sample[field.name] = field.enumValues[0];
+      else sample[field.name] = `<${field.name}>`;
+    });
+    return sample;
+  }
+
+  // Turns raw form values (strings/booleans from the popup) into a JSON-schema
+  // shaped input object. Returns the parsed input plus human-readable errors.
+  function coerceInputValues(fields, rawValues) {
+    const input = {};
+    const errors = [];
+
+    (Array.isArray(fields) ? fields : []).forEach((field) => {
+      const raw = rawValues ? rawValues[field.name] : undefined;
+      const empty = raw === undefined || raw === null || raw === "";
+
+      if (empty) {
+        if (field.required && field.type !== "boolean") {
+          errors.push(`${field.name} is required.`);
+        }
+        return;
+      }
+
+      if (field.type === "boolean") {
+        input[field.name] = raw === true || raw === "true";
+        return;
+      }
+
+      if (field.type === "number" || field.type === "integer") {
+        const value = Number(raw);
+        if (!Number.isFinite(value)) {
+          errors.push(`${field.name} must be a number.`);
+          return;
+        }
+        input[field.name] = field.type === "integer" ? Math.trunc(value) : value;
+        return;
+      }
+
+      if (field.type === "array" || field.type === "object") {
+        try {
+          input[field.name] = JSON.parse(raw);
+        } catch {
+          errors.push(`${field.name} must be valid JSON.`);
+        }
+        return;
+      }
+
+      input[field.name] = String(raw);
+    });
+
+    return { input, errors };
+  }
+
   const STORAGE_KEY = "fire-drill:settings";
 
   function toolDecisionKey(origin, name) {
@@ -119,6 +206,9 @@
     shouldConfirmTool,
     defaultSettings,
     mergeSettings,
+    describeInputSchema,
+    sampleInputFromSchema,
+    coerceInputValues,
     STORAGE_KEY,
     toolDecisionKey,
     getToolDecision,

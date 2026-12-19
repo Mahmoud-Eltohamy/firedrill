@@ -6,6 +6,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "docs:build": "node scripts/build-docs-site.mjs",
+    "vendor:webmcp": "node scripts/vendor-webmcp.mjs",
     "test": "tsx --test tests/**/*.test.ts",
     "test:e2e": "tsx --test tests/**/*.test.ts",
     "dev": "tsx src/cli.ts",
@@ -25,6 +26,7 @@
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^24.10.0",
+    "@w3c/webmcp-polyfill": "0.2.2",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3",
     "web-ext": "^8.8.0"

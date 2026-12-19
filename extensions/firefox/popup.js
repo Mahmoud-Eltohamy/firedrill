@@ -2,6 +2,8 @@ const {
   summarizeToolAnnotations,
   shouldConfirmTool,
   defaultSettings,
+  describeInputSchema,
+  coerceInputValues,
 } = globalThis.FireDrillBackgroundUtils;
 
 // ---- Element handles ---------------------------------------------------
@@ -26,6 +28,8 @@ const el = {
   results: document.getElementById("results"),
   toolsApi: document.getElementById("tools-api"),
   toolsSecure: document.getElementById("tools-secure"),
+  toolsBanner: document.getElementById("tools-banner"),
+  refreshRegistry: document.getElementById("refresh-registry"),
   tools: document.getElementById("tools"),
   eventsCount: document.getElementById("events-count"),
   clearEvents: document.getElementById("clear-events"),
@@ -57,6 +61,17 @@ function escapeHtml(value) {
 
 function send(message) {
   return browser.runtime.sendMessage(message);
+}
+
+function prettyJson(value) {
+  if (typeof value !== "string") {
+    return JSON.stringify(value, null, 2);
+  }
+  try {
+    return JSON.stringify(JSON.parse(value), null, 2);
+  } catch {
+    return value;
+  }
 }
 
 // ---- Tabs --------------------------------------------------------------
@@ -98,6 +113,9 @@ function renderRisk(risk) {
 }
 
 function renderBanner(container, message, kind) {
+  if (!container) {
+    return;
+  }
   if (!message) {
     container.innerHTML = "";
     return;
@@ -125,66 +143,126 @@ function renderChecks(summary) {
     .join("");
 }
 
+function renderField(field) {
+  const label = `<span>${escapeHtml(field.name)}${field.required ? ' <span class="req">*</span>' : ""}</span>`;
+  const attrs = `data-field="${escapeHtml(field.name)}" data-type="${escapeHtml(field.type)}"`;
+  let control;
+
+  if (field.enumValues.length > 0) {
+    control = `<select ${attrs}>${field.enumValues
+      .map((value) => `<option value="${escapeHtml(String(value))}">${escapeHtml(String(value))}</option>`)
+      .join("")}</select>`;
+  } else if (field.type === "boolean") {
+    control = `<input type="checkbox" ${attrs} />`;
+  } else if (field.type === "number" || field.type === "integer") {
+    control = `<input type="number" ${attrs} placeholder="${escapeHtml(field.description || field.type)}" />`;
+  } else if (field.type === "array" || field.type === "object") {
+    control = `<textarea ${attrs} placeholder='${escapeHtml(JSON.stringify(field.type === "array" ? [] : {}))}'></textarea>`;
+  } else {
+    control = `<input type="text" ${attrs} placeholder="${escapeHtml(field.description || "value")}" />`;
+  }
+
+  return `<label class="invoke-field">${label}${control}</label>`;
+}
+
+function renderSchemaDetails(tool) {
+  const blocks = [];
+  if (tool.inputSchema) {
+    blocks.push(
+      `<details class="schema"><summary>Input schema</summary><pre>${escapeHtml(JSON.stringify(tool.inputSchema, null, 2))}</pre></details>`,
+    );
+  }
+  if (tool.outputSchema) {
+    blocks.push(
+      `<details class="schema"><summary>Output schema</summary><pre>${escapeHtml(JSON.stringify(tool.outputSchema, null, 2))}</pre></details>`,
+    );
+  }
+  return blocks.join("");
+}
+
+function renderToolCard(tool, settings) {
+  const name = tool.name;
+  const badges = summarizeToolAnnotations(tool.annotations)
+    .map((badge) => `<span class="badge ${badge}">${escapeHtml(badge)}</span>`)
+    .join("");
+  const needsConfirm = shouldConfirmTool(tool, settings);
+  const decision = tool.decision || "pending";
+  const decisionClass = decision === "confirmed" ? "confirmed" : decision === "blocked" ? "blocked" : "pending";
+  const fields = describeInputSchema(tool.inputSchema);
+
+  const form = fields.length
+    ? `<div class="invoke-grid">${fields.map(renderField).join("")}</div>`
+    : `<div class="muted">No input schema: the tool takes no parameters.</div>`;
+
+  return `
+    <div class="tool" data-tool="${escapeHtml(name)}" data-frame="${escapeHtml(String(tool.frameId))}">
+      <div class="tool-title">
+        <span class="tool-name">${escapeHtml(name)}</span>
+        <span class="decision ${decisionClass}">${escapeHtml(decision)}</span>
+      </div>
+      ${tool.title ? `<div class="muted">${escapeHtml(tool.title)}</div>` : ""}
+      <div class="badges">${badges || '<span class="badge">no annotations</span>'}</div>
+      ${tool.description ? `<p class="desc">${escapeHtml(tool.description)}</p>` : ""}
+      ${tool.origin ? `<div class="muted">registered by ${escapeHtml(tool.origin)}${tool.sourceAvailable ? "" : " · source inactive"}</div>` : ""}
+      ${renderSchemaDetails(tool)}
+      <div class="controls">
+        <button class="secondary tiny" data-action="copy-schema" data-name="${escapeHtml(name)}" data-frame="${escapeHtml(String(tool.frameId))}">Copy schema</button>
+        ${
+          needsConfirm && decision !== "confirmed"
+            ? `<button class="tiny" data-action="confirm" data-name="${escapeHtml(name)}" data-frame="${escapeHtml(String(tool.frameId))}">Confirm</button>`
+            : ""
+        }
+        ${
+          decision !== "blocked"
+            ? `<button class="secondary tiny" data-action="block" data-name="${escapeHtml(name)}" data-frame="${escapeHtml(String(tool.frameId))}">Block</button>`
+            : `<button class="secondary tiny" data-action="reset" data-name="${escapeHtml(name)}" data-frame="${escapeHtml(String(tool.frameId))}">Unblock</button>`
+        }
+      </div>
+      <div class="invoke">
+        ${form}
+        <div class="controls">
+          <button class="tiny" data-action="invoke" data-name="${escapeHtml(name)}" data-frame="${escapeHtml(String(tool.frameId))}">Invoke tool</button>
+          <button class="secondary tiny" data-action="dry-run" data-name="${escapeHtml(name)}" data-frame="${escapeHtml(String(tool.frameId))}">Dry run</button>
+        </div>
+        <div class="result" data-result="${escapeHtml(name)}" hidden></div>
+      </div>
+    </div>`;
+}
+
 function renderTools(state) {
   const tools = (state && state.tools) || [];
-  el.toolsApi.textContent = `API: ${(state && state.api) || "—"}`;
-  el.toolsSecure.textContent =
-    state && state.secureContext === null ? "" : state && state.secureContext ? "secure context" : "not secure context";
+  const registry = (state && state.registry) || {};
+  el.toolsApi.textContent = `Provider: ${registry.provider || "unknown"} · ${registry.api || "unknown"}`;
+  el.toolsSecure.textContent = registry.frameCount
+    ? `${registry.frameCount} frame${registry.frameCount === 1 ? "" : "s"}${
+        registry.secureContext === true ? " · secure context" : registry.secureContext === false ? " · not a secure context" : ""
+      }`
+    : "";
   el.toolCount.textContent = String(tools.length);
 
   if (tools.length === 0) {
-    el.tools.innerHTML = `<div class="empty">No WebMCP tools detected. Run the audit on a page that registers tools.</div>`;
+    el.tools.innerHTML = `<div class="empty">No WebMCP tools detected in any frame. Register tools on the page (or run the audit) and refresh the registry.</div>`;
     return;
   }
 
   const settings = (state && state.settings) || defaultSettings();
-  const origin = (state && state.tab && state.tab.origin) || "";
+  const frames = new Map();
+  tools.forEach((tool) => {
+    const frameId = typeof tool.frameId === "number" ? tool.frameId : 0;
+    if (!frames.has(frameId)) {
+      frames.set(frameId, { frameId, frameUrl: tool.frameUrl || "", tools: [] });
+    }
+    frames.get(frameId).tools.push(tool);
+  });
 
-  el.tools.innerHTML = tools
-    .map((tool) => {
-      const badges = summarizeToolAnnotations(tool.annotations)
-        .map((name) => `<span class="badge ${name}">${escapeHtml(name)}</span>`)
-        .join("");
-      const needsConfirm = shouldConfirmTool(tool, settings);
-      const decision = tool.decision || "pending";
-      const decisionClass = decision === "confirmed" ? "confirmed" : decision === "blocked" ? "blocked" : "pending";
-      const exposed = (tool.exposedOrigins || []).length
-        ? `<div class="muted">exposedOrigins: ${escapeHtml(tool.exposedOrigins.join(", "))}</div>`
-        : "";
-      const schemaProps = tool.inputSchema && Array.isArray(tool.inputSchema.properties) ? tool.inputSchema.properties : [];
-      const schemaBlock = schemaProps.length
-        ? `<details class="schema"><summary>Input schema (${schemaProps.length} field${schemaProps.length === 1 ? "" : "s"})</summary><div class="muted">${schemaProps
-            .map((prop) => escapeHtml(prop))
-            .join(", ")}</div></details>`
-        : "";
-
-      return `
-        <div class="tool" data-tool="${escapeHtml(tool.name)}">
-          <div class="tool-title">
-            <span class="tool-name">${escapeHtml(tool.name)}</span>
-            <span class="decision ${decisionClass}">${escapeHtml(decision)}</span>
-          </div>
-          ${tool.title ? `<div class="muted">${escapeHtml(tool.title)}</div>` : ""}
-          <div class="badges">${badges || '<span class="badge">no annotations</span>'}</div>
-          ${tool.description ? `<p class="desc">${escapeHtml(tool.description)}</p>` : ""}
-          ${exposed}
-          ${schemaBlock}
-          <div class="controls">
-            <button class="secondary tiny" data-action="copy-schema" data-name="${escapeHtml(tool.name)}">Copy schema</button>
-            <button class="secondary tiny" data-action="dry-run" data-name="${escapeHtml(tool.name)}">Dry run</button>
-            ${
-              needsConfirm && decision !== "confirmed"
-                ? `<button class="tiny" data-action="confirm" data-name="${escapeHtml(tool.name)}">Confirm</button>`
-                : ""
-            }
-            ${
-              decision !== "blocked"
-                ? `<button class="secondary tiny" data-action="block" data-name="${escapeHtml(tool.name)}">Block</button>`
-                : `<button class="secondary tiny" data-action="reset" data-name="${escapeHtml(tool.name)}">Unblock</button>`
-            }
-          </div>
-        </div>`;
-    })
+  el.tools.innerHTML = Array.from(frames.values())
+    .map(
+      (frame) => `
+      <div class="frame">
+        <div class="frame-head">frame ${escapeHtml(String(frame.frameId))} · ${escapeHtml(frame.frameUrl || "(url unavailable)")}</div>
+        ${frame.tools.map((tool) => renderToolCard(tool, settings)).join("")}
+      </div>`,
+    )
     .join("");
 }
 
@@ -192,7 +270,7 @@ function renderEvents(events) {
   const list = events || [];
   el.eventsCount.textContent = `${list.length} event${list.length === 1 ? "" : "s"}`;
   if (list.length === 0) {
-    el.timeline.innerHTML = `<div class="empty">No lifecycle events yet. Events appear after the audit injects the bridge.</div>`;
+    el.timeline.innerHTML = `<div class="empty">No lifecycle events yet. Events appear as tools are registered, activated, or cancelled.</div>`;
     return;
   }
   el.timeline.innerHTML = list
@@ -201,7 +279,9 @@ function renderEvents(events) {
     .map(
       (event) => `
         <div class="event">
-          <div class="kind">${escapeHtml(event.kind)}</div>
+          <div class="kind">${escapeHtml(event.kind)}${
+            event.toolName ? ` · <span class="muted">${escapeHtml(event.toolName)}</span>` : ""
+          }</div>
           <div class="muted">${escapeHtml(event.detail || "")}</div>
           <time>${new Date(event.timestamp || Date.now()).toLocaleTimeString()}</time>
         </div>`,
@@ -229,6 +309,128 @@ function applyState(state) {
   renderSettings(state.settings);
   renderTools(state);
   renderEvents(state.events);
+}
+
+// ---- Tool reporting ----------------------------------------------------
+
+function findTool(name, frameId) {
+  return ((currentState && currentState.tools) || []).find(
+    (candidate) => candidate.name === name && (frameId === undefined || candidate.frameId === frameId),
+  );
+}
+
+function readFormValues(card) {
+  const values = {};
+  Array.from(card.querySelectorAll("[data-field]")).forEach((node) => {
+    const name = node.getAttribute("data-field");
+    values[name] = node.getAttribute("data-type") === "boolean" ? node.checked : node.value;
+  });
+  return values;
+}
+
+function showResult(card, kind, text, meta) {
+  const box = card.querySelector("[data-result]");
+  if (!box) {
+    return;
+  }
+  box.hidden = false;
+  box.className = `result ${kind}`;
+  box.innerHTML = `${meta ? `<div class="meta">${escapeHtml(meta)}</div>` : ""}${escapeHtml(text)}`;
+}
+
+async function reloadEvents() {
+  const state = await send({ type: "fire-drill:get-state" });
+  if (state && !state.error) {
+    renderEvents(state.events);
+  }
+}
+
+async function setDecision(name, origin, decision) {
+  const response = await send({ type: "fire-drill:set-tool-decision", origin, name, decision });
+  if (currentState && response && response.settings) {
+    currentState.settings = response.settings;
+    currentState.tools = (currentState.tools || []).map((candidate) =>
+      candidate.name === name ? Object.assign({}, candidate, { decision }) : candidate,
+    );
+  }
+  renderTools(currentState || {});
+}
+
+async function invokeTool(tool, card) {
+  const fields = describeInputSchema(tool.inputSchema);
+  const { input, errors } = coerceInputValues(fields, readFormValues(card));
+  if (errors.length > 0) {
+    showResult(card, "err", errors.join("\n"), "input is not valid");
+    return;
+  }
+
+  showResult(card, "ok", "Running…", `invoking ${tool.name} in frame ${tool.frameId}`);
+  let response = await send({ type: "fire-drill:invoke-tool", name: tool.name, frameId: tool.frameId, input });
+
+  if (response && response.requiresConfirmation) {
+    showResult(card, "err", response.error || "Confirmation required.", "blocked by the confirmation gate");
+    if (!(await askConfirm(tool.name))) {
+      showResult(card, "err", "Cancelled.", "not confirmed");
+      return;
+    }
+    await setDecision(tool.name, tool.decisionOrigin, "confirmed");
+    const refreshed = findTool(tool.name, tool.frameId);
+    const target = el.tools.querySelector(`.tool[data-tool="${CSS.escape(tool.name)}"][data-frame="${CSS.escape(String(tool.frameId))}"]`);
+    showResult(target || card, "ok", "Running…", `invoking ${tool.name} in frame ${tool.frameId}`);
+    response = await send({
+      type: "fire-drill:invoke-tool",
+      name: tool.name,
+      frameId: tool.frameId,
+      input: refreshed ? coerceInputValues(describeInputSchema(refreshed.inputSchema), readFormValues(target || card)).input : input,
+    });
+    card = target || card;
+  }
+
+  if (response && response.ok) {
+    showResult(card, "ok", prettyJson(response.output), `ok · ${response.latencyMs}ms · frame ${response.frameId}`);
+  } else {
+    showResult(
+      card,
+      "err",
+      (response && response.error) || "Invoke failed.",
+      response && typeof response.latencyMs === "number" ? `failed · ${response.latencyMs}ms` : "failed",
+    );
+  }
+
+  await reloadEvents();
+}
+
+async function dryRunTool(tool, card) {
+  const fields = describeInputSchema(tool.inputSchema);
+  const raw = readFormValues(card);
+  const { input, errors } = coerceInputValues(fields, raw);
+
+  if (errors.length > 0) {
+    showResult(card, "err", errors.join("\n"), "input is not valid");
+    return;
+  }
+
+  let response = await send({ type: "fire-drill:dry-run-tool", name: tool.name, frameId: tool.frameId, input: raw });
+
+  if (response && response.requiresConfirmation) {
+    if (!(await askConfirm(tool.name))) {
+      showResult(card, "err", "Cancelled.", "not confirmed");
+      return;
+    }
+    await setDecision(tool.name, tool.decisionOrigin, "confirmed");
+    response = await send({ type: "fire-drill:dry-run-tool", name: tool.name, frameId: tool.frameId, input: raw });
+  }
+
+  if (response && response.ok) {
+    showResult(
+      card,
+      "ok",
+      JSON.stringify({ parsedInput: input, sampleInput: response.sampleInput }, null, 2),
+      response.note || "dry run",
+    );
+  } else {
+    showResult(card, "err", (response && response.error) || "Dry run unavailable.", response && response.blocked ? "blocked" : "dry run");
+  }
 }
 
 // ---- Audit actions -----------------------------------------------------
@@ -271,6 +473,24 @@ el.refreshState.addEventListener("click", async () => {
   }
 });
 
+el.refreshRegistry.addEventListener("click", async () => {
+  el.refreshRegistry.disabled = true;
+  renderBanner(el.toolsBanner, "Refreshing the live registry from every frame…", "warn");
+  try {
+    const state = await send({ type: "fire-drill:refresh-registry" });
+    if (state && state.error) {
+      renderBanner(el.toolsBanner, state.error, "error");
+      return;
+    }
+    renderBanner(el.toolsBanner, "");
+    applyState(state);
+  } catch (error) {
+    renderBanner(el.toolsBanner, `Registry refresh failed: ${String(error)}`, "error");
+  } finally {
+    el.refreshRegistry.disabled = false;
+  }
+});
+
 el.toggleRaw.addEventListener("click", () => {
   const expanded = el.toggleRaw.getAttribute("aria-expanded") === "true";
   el.toggleRaw.setAttribute("aria-expanded", String(!expanded));
@@ -308,7 +528,7 @@ function buildHtmlReport(state) {
   const toolsHtml = tools
     .map(
       (tool) =>
-        `<li><strong>${escapeHtml(tool.name)}</strong><br /><span class="muted">${escapeHtml(
+        `<li><strong>${escapeHtml(tool.name)}</strong> <span class="muted">(frame ${escapeHtml(String(tool.frameId))})</span><br /><span class="muted">${escapeHtml(
           (summarizeToolAnnotations(tool.annotations) || []).join(", ") || "no annotations",
         )}</span></li>`,
     )
@@ -358,86 +578,68 @@ el.tools.addEventListener("click", async (event) => {
   if (!button) {
     return;
   }
+
   const name = button.getAttribute("data-name");
   const action = button.getAttribute("data-action");
-  const origin = (currentState && currentState.tab && currentState.tab.origin) || "";
-  const tool = ((currentState && currentState.tools) || []).find((candidate) => candidate.name === name);
+  const frameAttr = button.getAttribute("data-frame");
+  const frameId = frameAttr === null || frameAttr === "" ? undefined : Number(frameAttr);
+  const card = button.closest(".tool");
+  const tool = findTool(name, frameId);
+
+  if (!tool && action !== "copy-schema") {
+    renderBanner(el.toolsBanner, "Tool is no longer in the registry. Refresh the registry.", "error");
+    return;
+  }
 
   if (action === "copy-schema") {
     try {
       await navigator.clipboard.writeText(JSON.stringify(tool ? tool.inputSchema : {}, null, 2));
-      renderBanner(el.auditBanner, `Schema for ${name} copied.`, "warn");
+      renderBanner(el.toolsBanner, `Input schema for ${name} copied.`, "warn");
     } catch {
-      renderBanner(el.auditBanner, "Clipboard unavailable.", "error");
+      renderBanner(el.toolsBanner, "Clipboard unavailable.", "error");
     }
     return;
   }
 
   if (action === "dry-run") {
-    await requestDryRun(name);
+    await dryRunTool(tool, card);
+    return;
+  }
+
+  if (action === "invoke") {
+    await invokeTool(tool, card);
     return;
   }
 
   const decision = action === "block" ? "blocked" : action === "reset" ? "pending" : "confirmed";
-  const response = await send({ type: "fire-drill:set-tool-decision", origin, name, decision });
-  if (currentState) {
-    currentState.settings = response.settings;
-    currentState.tools = (currentState.tools || []).map((candidate) =>
-      candidate.name === name ? Object.assign({}, candidate, { decision }) : candidate,
-    );
-  }
-  renderTools(currentState || {});
+  await setDecision(name, tool.decisionOrigin, decision);
 });
-
-async function requestDryRun(name) {
-  const response = await send({ type: "fire-drill:dry-run-tool", name });
-  if (response.ok) {
-    renderBanner(el.auditBanner, `Dry run for ${name}: ${JSON.stringify(response.sampleInput)}`, "warn");
-    return;
-  }
-  if (response.requiresConfirmation) {
-    openConfirmModal(name, async () => {
-      const origin = (currentState && currentState.tab && currentState.tab.origin) || "";
-      const saved = await send({ type: "fire-drill:set-tool-decision", origin, name, decision: "confirmed" });
-      if (currentState) {
-        currentState.settings = saved.settings;
-        currentState.tools = (currentState.tools || []).map((candidate) =>
-          candidate.name === name ? Object.assign({}, candidate, { decision: "confirmed" }) : candidate,
-        );
-      }
-      renderTools(currentState || {});
-      await requestDryRun(name);
-    });
-    return;
-  }
-  renderBanner(el.auditBanner, response.error || "Dry run unavailable.", "error");
-}
 
 // ---- Confirmation modal ------------------------------------------------
 
-function openConfirmModal(name, onConfirm) {
-  pendingConfirm = { name, onConfirm };
-  el.confirmBody.textContent = `"${name}" is marked consequential. Confirm that you trust this page tool before allowing it.`;
-  el.confirmModal.hidden = false;
-  el.confirmOk.focus();
+function askConfirm(name) {
+  return new Promise((resolve) => {
+    pendingConfirm = { resolve };
+    el.confirmBody.textContent = `"${name}" is marked consequential. Confirm that you trust this page tool before Fire Drill invokes it.`;
+    el.confirmModal.hidden = false;
+    el.confirmOk.focus();
+  });
 }
 
-function closeConfirmModal() {
+function closeConfirmModal(confirmed) {
+  const pending = pendingConfirm;
   pendingConfirm = null;
   el.confirmModal.hidden = true;
+  if (pending) {
+    pending.resolve(Boolean(confirmed));
+  }
 }
 
-el.confirmCancel.addEventListener("click", closeConfirmModal);
-el.confirmOk.addEventListener("click", async () => {
-  const action = pendingConfirm;
-  closeConfirmModal();
-  if (action && typeof action.onConfirm === "function") {
-    await action.onConfirm();
-  }
-});
+el.confirmCancel.addEventListener("click", () => closeConfirmModal(false));
+el.confirmOk.addEventListener("click", () => closeConfirmModal(true));
 el.confirmModal.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
-    closeConfirmModal();
+    closeConfirmModal(false);
   }
 });
 

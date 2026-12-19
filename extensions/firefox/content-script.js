@@ -1,4 +1,13 @@
 (function () {
+  if (window.__fireDrillContentInstalled) {
+    return;
+  }
+  window.__fireDrillContentInstalled = true;
+
+  const BRIDGE_SOURCE = "fire-drill-bridge";
+  const REQUEST_SOURCE = "fire-drill-request";
+  const MAX_EVENTS = 100;
+
   // ---- DOM introspection (steady-state audit signals) -------------------
 
   function isHiddenByAttributes(element) {
@@ -50,41 +59,131 @@
       .map((image) => `img#${image.id || image.getAttribute("src") || "(no id)"}`);
   }
 
-  // ---- Bridge relay (MAIN-world WebMCP registry) ------------------------
+  // ---- MAIN-world bridge relay ------------------------------------------
 
-  const bridge = { snapshot: null, events: [] };
+  const latest = {
+    provider: "unknown",
+    api: "unknown",
+    secureContext: null,
+    frameUrl: location.href,
+    tools: [],
+    error: null,
+    timestamp: 0,
+  };
+  const events = [];
+  const pending = new Map();
+  let requestCounter = 0;
 
-  window.addEventListener("message", (event) => {
-    const data = event.data;
-    if (!data || data.source !== "fire-drill-bridge") {
-      return;
-    }
-    if (data.type === "snapshot") {
-      bridge.snapshot = data;
-      if (Array.isArray(data.events)) {
-        bridge.events = data.events.slice();
-      }
-    } else if (data.type === "event" && data.event) {
-      bridge.events.push(data.event);
-      if (bridge.events.length > 50) {
-        bridge.events.shift();
-      }
-      // Forward live lifecycle events so the popup timeline stays current.
-      try {
-        browser.runtime.sendMessage({ type: "fire-drill:tool-event", event: data.event });
-      } catch {
-        /* background may be asleep; the next snapshot will resync */
-      }
-    }
-  });
+  function nextRequestId() {
+    requestCounter += 1;
+    return `fd-${requestCounter}`;
+  }
 
-  function requestSnapshot() {
+  function postRequest(payload) {
     try {
-      window.postMessage({ source: "fire-drill-request", type: "snapshot" }, "*");
+      window.postMessage(Object.assign({ source: REQUEST_SOURCE }, payload), "*");
     } catch {
       /* ignore */
     }
   }
+
+  function sendToShim(type, extra, timeoutMs) {
+    const requestId = nextRequestId();
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        pending.delete(requestId);
+        resolve(null);
+      }, timeoutMs || 1500);
+      pending.set(requestId, (message) => {
+        clearTimeout(timer);
+        resolve(message);
+      });
+      postRequest(Object.assign({ type, requestId }, extra || {}));
+    });
+  }
+
+  function applySnapshot(message) {
+    latest.provider = message.provider || "unknown";
+    latest.api = message.api || "unknown";
+    latest.secureContext = message.secureContext === true;
+    latest.frameUrl = message.frameUrl || location.href;
+    latest.tools = Array.isArray(message.tools) ? message.tools : [];
+    latest.error = message.error || null;
+    latest.timestamp = message.timestamp || Date.now();
+    if (Array.isArray(message.events) && message.events.length > events.length) {
+      events.length = 0;
+      message.events.slice(-MAX_EVENTS).forEach((entry) => events.push(entry));
+    }
+  }
+
+  function pushRegistry() {
+    try {
+      const result = browser.runtime.sendMessage({
+        type: "fire-drill:registry",
+        registry: {
+          provider: latest.provider,
+          api: latest.api,
+          secureContext: latest.secureContext,
+          frameUrl: latest.frameUrl,
+          tools: latest.tools,
+          error: latest.error,
+          timestamp: latest.timestamp,
+        },
+      });
+      if (result && typeof result.catch === "function") {
+        result.catch(() => {});
+      }
+    } catch {
+      /* background may be asleep; the next snapshot resyncs */
+    }
+  }
+
+  function refreshRegistry() {
+    return sendToShim("snapshot", {}, 1500).then((message) => {
+      if (message && message.type === "snapshot") {
+        applySnapshot(message);
+      }
+      pushRegistry();
+      return latest;
+    });
+  }
+
+  window.addEventListener("message", (event) => {
+    const data = event.data;
+    if (!data || data.source !== BRIDGE_SOURCE) {
+      return;
+    }
+
+    if (data.requestId && pending.has(data.requestId)) {
+      const resolve = pending.get(data.requestId);
+      pending.delete(data.requestId);
+      resolve(data);
+    }
+
+    if (data.type === "snapshot") {
+      applySnapshot(data);
+      pushRegistry();
+      return;
+    }
+
+    if (data.type === "event" && data.event) {
+      events.push(data.event);
+      if (events.length > MAX_EVENTS) {
+        events.shift();
+      }
+      try {
+        const sent = browser.runtime.sendMessage({ type: "fire-drill:tool-event", event: data.event });
+        if (sent && typeof sent.catch === "function") {
+          sent.catch(() => {});
+        }
+      } catch {
+        /* ignore */
+      }
+      if (data.event.kind === "toolchange") {
+        refreshRegistry();
+      }
+    }
+  });
 
   // ---- Optional in-page annotation badges -------------------------------
 
@@ -92,10 +191,18 @@
     document.querySelectorAll("[data-fire-drill-badge]").forEach((node) => node.remove());
   }
 
+  function escapeHtml(value) {
+    return String(value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
   function renderOverlays(tools) {
     clearOverlays();
     const list = Array.isArray(tools) ? tools : [];
-    if (list.length === 0) {
+    if (list.length === 0 || !document.body) {
       return;
     }
 
@@ -133,14 +240,6 @@
     document.body.appendChild(banner);
   }
 
-  function escapeHtml(value) {
-    return String(value)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
-
   // ---- Message handling --------------------------------------------------
 
   browser.runtime.onMessage.addListener((message) => {
@@ -149,28 +248,34 @@
     }
 
     if (message.type === "fire-drill:audit-page") {
-      requestSnapshot();
-      return new Promise((resolve) => {
-        // Give the MAIN-world bridge a moment to answer the snapshot request.
-        setTimeout(() => {
-          resolve({
-            origin: window.location.origin,
-            url: window.location.href,
-            hiddenInteractiveElements: getHiddenInteractiveElements(),
-            poorlyLabeledControls: getPoorlyLabeledControls(),
-            hiddenPromptInjectionSignals: getHiddenPromptInjectionSignals(),
-            layoutRisks: getLayoutRisks(),
-            toolManifest: Array.isArray(window.fireDrillTools) ? window.fireDrillTools : [],
-            toolSnapshot: bridge.snapshot,
-            toolEvents: bridge.events.slice(),
-          });
-        }, 80);
-      });
+      return refreshRegistry().then((registry) => ({
+        origin: window.location.origin,
+        url: window.location.href,
+        hiddenInteractiveElements: getHiddenInteractiveElements(),
+        poorlyLabeledControls: getPoorlyLabeledControls(),
+        hiddenPromptInjectionSignals: getHiddenPromptInjectionSignals(),
+        layoutRisks: getLayoutRisks(),
+        toolManifest: Array.isArray(window.fireDrillTools) ? window.fireDrillTools : [],
+        toolRegistry: registry,
+        toolEvents: events.slice(),
+      }));
+    }
+
+    if (message.type === "fire-drill:refresh-registry") {
+      return refreshRegistry();
+    }
+
+    if (message.type === "fire-drill:invoke-tool") {
+      return sendToShim(
+        "invoke",
+        { name: message.name, input: message.input },
+        message.timeoutMs || 30000,
+      );
     }
 
     if (message.type === "fire-drill:set-overlay") {
-      if (message.enabled && bridge.snapshot && Array.isArray(bridge.snapshot.tools)) {
-        renderOverlays(bridge.snapshot.tools);
+      if (message.enabled) {
+        renderOverlays(latest.tools);
       } else {
         clearOverlays();
       }
@@ -180,19 +285,24 @@
     return undefined;
   });
 
-  // If an overlay is already requested when the content script is injected,
-  // render it once the bridge snapshot arrives.
-  browser.storage.local
-    .get("fire-drill:settings")
-    .then((stored) => {
-      if (stored && stored["fire-drill:settings"] && stored["fire-drill:settings"].overlay) {
-        requestSnapshot();
-        setTimeout(() => {
-          if (bridge.snapshot && Array.isArray(bridge.snapshot.tools)) {
-            renderOverlays(bridge.snapshot.tools);
-          }
-        }, 120);
-      }
-    })
-    .catch(() => {});
+  // ---- Boot --------------------------------------------------------------
+
+  function boot() {
+    refreshRegistry();
+    window.addEventListener("DOMContentLoaded", () => refreshRegistry());
+    window.addEventListener("load", () => refreshRegistry());
+    // Sites that register tools asynchronously get one more settling pass.
+    setTimeout(refreshRegistry, 1200);
+
+    browser.storage.local
+      .get("fire-drill:settings")
+      .then((stored) => {
+        if (stored && stored["fire-drill:settings"] && stored["fire-drill:settings"].overlay) {
+          renderOverlays(latest.tools);
+        }
+      })
+      .catch(() => {});
+  }
+
+  boot();
 })();
