@@ -84,6 +84,8 @@ export async function runFirefoxExtensionChecks(): Promise<Finding[]> {
     background?: { scripts?: string[]; service_worker?: string };
     browser_specific_settings?: { gecko?: { id?: string } };
     content_scripts?: Array<{ js?: string[]; world?: string; run_at?: string }>;
+    devtools_page?: string;
+    sidebar_action?: { default_panel?: string };
   };
 
   const requiredPermissions = ["activeTab", "scripting", "storage", "tabs", "webRequest"];
@@ -181,6 +183,59 @@ export async function runFirefoxExtensionChecks(): Promise<Finding[]> {
         `bridge file present: ${String(gatewayBridgePresent)}`,
       ],
       "Load webmcp-gateway-bridge.js in the background scripts so the add-on can serve the live registry to a local MCP gateway.",
+    ),
+  );
+
+  // FFX5: the DevTools surfaces. The add-on registers a full DevTools panel and
+  // a compact Inspector sidebar pane, and reuses the shared panel markup for the
+  // browser sidebar, so the audit is reachable from the IDE-like tools rather
+  // than only the toolbar popup.
+  const devtoolsPage = manifest.devtools_page || "";
+  const devtoolsHtmlPresent = devtoolsPage ? await fileExists(path.join(root, devtoolsPage)) : false;
+  const devtoolsScriptPath = path.join(root, "devtools.js");
+  const devtoolsScriptPresent = await fileExists(devtoolsScriptPath);
+  const inspectorPresent =
+    (await fileExists(path.join(root, "inspector.html"))) &&
+    (await fileExists(path.join(root, "inspector.js")));
+  const sharedPanelPresent =
+    (await fileExists(path.join(root, "panel.css"))) &&
+    (await fileExists(path.join(root, "panel-surface.js")));
+  const sidebarPanel = manifest.sidebar_action?.default_panel || "";
+  const sidebarPanelFile = sidebarPanel.split("?")[0];
+  const sidebarPanelPresent = sidebarPanelFile ? await fileExists(path.join(root, sidebarPanelFile)) : false;
+  const hasDevtoolsPermission = manifest.permissions?.includes("devtools") === true;
+  const devtoolsScript = devtoolsScriptPresent ? await readFile(devtoolsScriptPath, "utf8") : "";
+  const registersPanel = devtoolsScript.includes("panels.create");
+  const registersSidebarPane = devtoolsScript.includes("createSidebarPane");
+  const passedDevtoolsSurfaces =
+    Boolean(devtoolsPage) &&
+    devtoolsHtmlPresent &&
+    devtoolsScriptPresent &&
+    inspectorPresent &&
+    sharedPanelPresent &&
+    sidebarPanelPresent &&
+    hasDevtoolsPermission &&
+    registersPanel &&
+    registersSidebarPane;
+
+  findings.push(
+    buildFinding(
+      "FFX5",
+      "DevTools and sidebar surfaces",
+      passedDevtoolsSurfaces,
+      passedDevtoolsSurfaces
+        ? "The add-on registers a DevTools panel, an Inspector sidebar pane, and a browser sidebar that share one panel."
+        : "The DevTools panel, Inspector sidebar pane, or browser sidebar wiring is incomplete.",
+      [
+        `devtools page: ${devtoolsPage || "missing"} (present: ${String(devtoolsHtmlPresent)})`,
+        `devtools permission: ${String(hasDevtoolsPermission)}`,
+        `devtools.js registers a panel: ${String(registersPanel)}`,
+        `devtools.js registers an Inspector pane: ${String(registersSidebarPane)}`,
+        `inspector files present: ${String(inspectorPresent)}`,
+        `shared panel files present: ${String(sharedPanelPresent)}`,
+        `sidebar panel: ${sidebarPanel || "missing"} (present: ${String(sidebarPanelPresent)})`,
+      ],
+      "Declare a devtools_page, request the devtools permission, register a DevTools panel and an Inspector sidebar pane, and point the browser sidebar at the shared panel.",
     ),
   );
 

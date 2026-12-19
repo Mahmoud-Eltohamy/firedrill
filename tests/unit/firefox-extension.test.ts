@@ -10,4 +10,8 @@ test("Firefox extension package checks pass", async () => {
     findings.every((finding) => finding.passed),
     true,
   );
+  assert.equal(
+    findings.some((finding) => finding.scenarioId === "FFX5"),
+    true,
+  );
 });
