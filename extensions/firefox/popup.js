@@ -44,6 +44,17 @@ const el = {
   confirmBody: document.getElementById("confirm-body"),
   confirmOk: document.getElementById("confirm-ok"),
   confirmCancel: document.getElementById("confirm-cancel"),
+  authorTool: document.getElementById("author-tool"),
+  authorLint: document.getElementById("author-lint"),
+  authorRegister: document.getElementById("author-register"),
+  authorResult: document.getElementById("author-result"),
+  authorIssues: document.getElementById("author-issues"),
+  runConformance: document.getElementById("run-conformance"),
+  conformanceSummary: document.getElementById("conformance-summary"),
+  conformanceChecks: document.getElementById("conformance-checks"),
+  exportJson: document.getElementById("export-json"),
+  exportHtml: document.getElementById("export-html"),
+  exportTs: document.getElementById("export-ts"),
 };
 
 let currentState = null;
@@ -688,6 +699,178 @@ async function applyOverlay(enabled) {
     /* content script not present yet; it will honor the stored setting on next injection */
   }
 }
+
+// ---- Author panel ------------------------------------------------------
+
+function parseAuthorTool() {
+  let tool;
+  try {
+    tool = JSON.parse(el.authorTool.value);
+  } catch (error) {
+    return { tool: null, error: `Invalid JSON: ${String((error && error.message) || error)}` };
+  }
+  if (!tool || typeof tool !== "object" || Array.isArray(tool)) {
+    return { tool: null, error: "The tool definition must be a JSON object." };
+  }
+  return { tool, error: null };
+}
+
+function renderAuthorIssues(issues) {
+  const list = Array.isArray(issues) ? issues : [];
+  if (list.length === 0) {
+    el.authorIssues.innerHTML = `<div class="empty">No issues. The tool satisfies the registration rules.</div>`;
+    return;
+  }
+  el.authorIssues.innerHTML = list
+    .map(
+      (issue) => `
+        <div class="issue ${issue.severity === "error" ? "error" : "warning"}">
+          <div class="issue-code">${escapeHtml(issue.severity.toUpperCase())} · ${escapeHtml(issue.code)}</div>
+          <div>${escapeHtml(issue.message)}</div>
+          ${issue.hint ? `<div class="issue-hint">${escapeHtml(issue.hint)}</div>` : ""}
+        </div>`,
+    )
+    .join("");
+}
+
+function showAuthorResult(kind, text) {
+  el.authorResult.hidden = false;
+  el.authorResult.className = `result ${kind || ""}`.trim();
+  el.authorResult.textContent = text;
+}
+
+el.authorLint.addEventListener("click", () => {
+  const { tool, error } = parseAuthorTool();
+  if (error) {
+    renderAuthorIssues([]);
+    showAuthorResult("err", error);
+    return;
+  }
+  const issues = FireDrillWebMcpLint.lintTool(tool);
+  renderAuthorIssues(issues);
+  const errors = issues.filter((issue) => issue.severity === "error").length;
+  const warnings = issues.filter((issue) => issue.severity === "warning").length;
+  showAuthorResult(
+    errors > 0 ? "err" : "ok",
+    FireDrillWebMcpLint.summarizeLint({ summary: { tools: 1, errors, warnings } }),
+  );
+});
+
+el.authorRegister.addEventListener("click", async () => {
+  const { tool, error } = parseAuthorTool();
+  if (error) {
+    renderAuthorIssues([]);
+    showAuthorResult("err", error);
+    return;
+  }
+
+  const issues = FireDrillWebMcpLint.lintTool(tool);
+  renderAuthorIssues(issues);
+  const errors = issues.filter((issue) => issue.severity === "error");
+  if (errors.length > 0) {
+    showAuthorResult("err", `Fix ${errors.length} error(s) before registering this tool.`);
+    return;
+  }
+
+  el.authorRegister.disabled = true;
+  showAuthorResult("", "Registering…");
+  try {
+    const tabs = await browser.tabs.query({ active: true, currentWindow: true });
+    const tabId = tabs[0] && typeof tabs[0].id === "number" ? tabs[0].id : undefined;
+    const response = await send({ type: "register-tool", tabId, tool });
+    if (response && response.ok) {
+      showAuthorResult("ok", `Registered "${tool.name}" in the page session.`);
+    } else if (response && Array.isArray(response.errors)) {
+      showAuthorResult("err", response.errors.map((issue) => issue.message).join("\n"));
+    } else {
+      showAuthorResult("err", (response && response.error) || "Registration failed.");
+    }
+  } catch (sendError) {
+    showAuthorResult("err", `Registration failed: ${String(sendError)}`);
+  } finally {
+    el.authorRegister.disabled = false;
+  }
+});
+
+// ---- Conformance panel -------------------------------------------------
+
+function renderConformance(report) {
+  if (!report) {
+    el.conformanceSummary.textContent = "";
+    el.conformanceChecks.innerHTML = "";
+    return;
+  }
+
+  el.conformanceSummary.textContent = `${report.passed} passed · ${report.failed} failed · ${report.skipped} skipped · ${
+    report.toolCount
+  } tool${report.toolCount === 1 ? "" : "s"} (${report.provider || "unknown"} · ${report.api || "unknown"})`;
+
+  el.conformanceChecks.innerHTML = report.checks
+    .map(
+      (check) => `
+        <div class="check">
+          <div><span class="status ${escapeHtml(check.status)}">${escapeHtml(check.status.toUpperCase())}</span> <strong>${escapeHtml(
+            check.id,
+          )}</strong> ${escapeHtml(check.title)}</div>
+          <div class="muted">${escapeHtml(check.summary)}</div>
+          ${
+            Array.isArray(check.evidence) && check.evidence.length > 0
+              ? `<ul class="evidence">${check.evidence.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`
+              : ""
+          }
+        </div>`,
+    )
+    .join("");
+}
+
+el.runConformance.addEventListener("click", async () => {
+  el.runConformance.disabled = true;
+  el.conformanceSummary.textContent = "Running WMC1–WMC14 against the live registry…";
+  try {
+    const response = await send({ type: "run-conformance" });
+    if (!response || !response.ok) {
+      el.conformanceChecks.innerHTML = `<div class="empty">${escapeHtml(
+        (response && response.error) || "Conformance run failed.",
+      )}</div>`;
+      el.conformanceSummary.textContent = "";
+      return;
+    }
+    renderConformance(response.conformance);
+  } catch (error) {
+    el.conformanceChecks.innerHTML = `<div class="empty">${escapeHtml(`Conformance run failed: ${String(error)}`)}</div>`;
+    el.conformanceSummary.textContent = "";
+  } finally {
+    el.runConformance.disabled = false;
+  }
+});
+
+async function exportConformance(kind) {
+  const config = {
+    json: { field: "json", extension: "json", type: "application/json" },
+    html: { field: "html", extension: "html", type: "text/html" },
+    ts: { field: "ts", extension: "ts", type: "text/typescript" },
+  }[kind];
+  if (!config) {
+    return;
+  }
+
+  const origin = (currentState && currentState.tab && currentState.tab.origin) || "unknown";
+  try {
+    const response = await send({ type: "export-conformance" });
+    if (!response || !response.ok) {
+      el.conformanceSummary.textContent = (response && response.error) || "Export failed.";
+      return;
+    }
+    downloadFile(reportFilename(origin, config.extension), response[config.field], config.type);
+    el.conformanceSummary.textContent = `Exported the conformance report as ${config.extension.toUpperCase()}.`;
+  } catch (error) {
+    el.conformanceSummary.textContent = `Export failed: ${String(error)}`;
+  }
+}
+
+el.exportJson.addEventListener("click", () => exportConformance("json"));
+el.exportHtml.addEventListener("click", () => exportConformance("html"));
+el.exportTs.addEventListener("click", () => exportConformance("ts"));
 
 // ---- Boot --------------------------------------------------------------
 

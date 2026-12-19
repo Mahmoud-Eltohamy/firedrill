@@ -453,6 +453,72 @@
         color: var(--fail);
       }
 
+      .status {
+        display: inline-block;
+        font-size: 0.62rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        border-radius: 999px;
+        padding: 0.1rem 0.45rem;
+        background: var(--chip);
+        color: var(--muted);
+      }
+      .status.pass {
+        background: rgba(15, 123, 54, 0.16);
+        color: var(--pass);
+      }
+      .status.fail {
+        background: rgba(180, 35, 24, 0.14);
+        color: var(--fail);
+      }
+      .status.skip {
+        background: rgba(181, 71, 8, 0.16);
+        color: var(--warn);
+      }
+
+      .issue {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 0.5rem 0.6rem;
+        font-size: 0.72rem;
+      }
+      .issue.error {
+        border-left: 3px solid var(--fail);
+      }
+      .issue.warning {
+        border-left: 3px solid var(--warn);
+      }
+      .issue .issue-code {
+        font-weight: 700;
+        font-size: 0.68rem;
+      }
+      .issue.error .issue-code {
+        color: var(--fail);
+      }
+      .issue.warning .issue-code {
+        color: var(--warn);
+      }
+      .issue .issue-hint {
+        color: var(--muted);
+        font-size: 0.68rem;
+        margin-top: 0.15rem;
+      }
+
+      .evidence {
+        margin: 0.3rem 0 0;
+        padding-left: 1.1rem;
+        font-size: 0.7rem;
+        color: var(--muted);
+      }
+
+      #author-tool {
+        min-height: 11rem;
+        resize: vertical;
+        white-space: pre;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.72rem;
+      }
+
       .modal-backdrop {
         position: fixed;
         inset: 0;
@@ -502,6 +568,8 @@
       <button role="tab" id="tab-audit" aria-controls="panel-audit" aria-selected="true" tabindex="0">Audit</button>
       <button role="tab" id="tab-tools" aria-controls="panel-tools" aria-selected="false" tabindex="-1">Tools</button>
       <button role="tab" id="tab-events" aria-controls="panel-events" aria-selected="false" tabindex="-1">Events</button>
+      <button role="tab" id="tab-author" aria-controls="panel-author" aria-selected="false" tabindex="-1">Author</button>
+      <button role="tab" id="tab-conformance" aria-controls="panel-conformance" aria-selected="false" tabindex="-1">Conformance</button>
       <button role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1">Settings</button>
     </div>
 
@@ -547,6 +615,52 @@
       <div class="timeline" id="timeline"></div>
     </section>
 
+    <section role="tabpanel" id="panel-author" aria-labelledby="tab-author" tabindex="0" hidden>
+      <label class="field" for="author-tool">Tool definition (JSON)</label>
+      <textarea id="author-tool" rows="12" spellcheck="false" aria-label="WebMCP tool definition JSON">{
+  "name": "reserve_delivery_slot",
+  "title": "Reserve a delivery slot",
+  "description": "Hold a delivery slot for the current cart. Requires explicit confirmation before it runs.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "slot": { "type": "string", "description": "Requested delivery slot id" }
+    },
+    "required": ["slot"]
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": { "reserved": { "type": "boolean" } }
+  },
+  "annotations": {
+    "readOnlyHint": false,
+    "untrustedContentHint": false,
+    "consequentialHint": true,
+    "confirmationRequired": true,
+    "debugging": false
+  }
+}</textarea>
+      <div class="row" style="margin-top: 0.75rem">
+        <button id="author-lint">Lint</button>
+        <button class="secondary" id="author-register">Register in page</button>
+      </div>
+      <div class="result" id="author-result" hidden></div>
+      <div class="checks" id="author-issues"></div>
+    </section>
+
+    <section role="tabpanel" id="panel-conformance" aria-labelledby="tab-conformance" tabindex="0" hidden>
+      <div class="row">
+        <button id="run-conformance">Run conformance</button>
+      </div>
+      <div class="muted" id="conformance-summary" style="margin-top: 0.6rem"></div>
+      <div class="checks" id="conformance-checks"></div>
+      <div class="row" style="margin-top: 0.75rem">
+        <button class="secondary tiny" id="export-json">Export JSON</button>
+        <button class="secondary tiny" id="export-html">Export HTML</button>
+        <button class="secondary tiny" id="export-ts">Export TypeScript</button>
+      </div>
+    </section>
+
     <section role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" tabindex="0" hidden>
       <label class="switch" style="margin-top: 0.4rem">
         <input type="checkbox" id="confirm-all" />
@@ -581,6 +695,8 @@
     </div>
 
     <script src="background-utils.js"></script>
+    <script src="webmcp-lint.js"></script>
+    <script src="webmcp-conformance.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

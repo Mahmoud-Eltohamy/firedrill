@@ -67,6 +67,7 @@
     secureContext: null,
     frameUrl: location.href,
     tools: [],
+    capabilities: normalizeCapabilities(null),
     error: null,
     timestamp: 0,
   };
@@ -77,6 +78,19 @@
   function nextRequestId() {
     requestCounter += 1;
     return `fd-${requestCounter}`;
+  }
+
+  function normalizeCapabilities(value) {
+    const source = value && typeof value === "object" ? value : {};
+    const lifecycle = source.lifecycle && typeof source.lifecycle === "object" ? source.lifecycle : {};
+    return {
+      waitForToolsUntil: source.waitForToolsUntil === true,
+      lifecycle: {
+        toolchange: lifecycle.toolchange === true,
+        toolactivated: lifecycle.toolactivated === true,
+        toolcancel: lifecycle.toolcancel === true,
+      },
+    };
   }
 
   function postRequest(payload) {
@@ -108,6 +122,7 @@
     latest.secureContext = message.secureContext === true;
     latest.frameUrl = message.frameUrl || location.href;
     latest.tools = Array.isArray(message.tools) ? message.tools : [];
+    latest.capabilities = normalizeCapabilities(message.capabilities);
     latest.error = message.error || null;
     latest.timestamp = message.timestamp || Date.now();
     if (Array.isArray(message.events) && message.events.length > events.length) {
@@ -126,6 +141,7 @@
           secureContext: latest.secureContext,
           frameUrl: latest.frameUrl,
           tools: latest.tools,
+          capabilities: latest.capabilities,
           error: latest.error,
           timestamp: latest.timestamp,
         },
@@ -271,6 +287,15 @@
         { name: message.name, input: message.input },
         message.timeoutMs || 30000,
       );
+    }
+
+    if (message.type === "fire-drill:register-tool") {
+      return sendToShim("register", { tool: message.tool }, message.timeoutMs || 5000).then((response) => {
+        if (response && response.type === "register-result") {
+          return response;
+        }
+        return { ok: false, error: "No response from the page for tool registration." };
+      });
     }
 
     if (message.type === "fire-drill:set-overlay") {

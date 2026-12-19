@@ -59,6 +59,24 @@
   const events = [];
   let listenersAttached = false;
 
+  // Last-known capability surface of the page's context. Kept on the shim's own
+  // state so snapshots keep reporting it even after the context disappears.
+  const capabilities = {
+    waitForToolsUntil: false,
+    lifecycle: { toolchange: false, toolactivated: false, toolcancel: false },
+  };
+
+  function snapshotCapabilities() {
+    return {
+      waitForToolsUntil: capabilities.waitForToolsUntil === true,
+      lifecycle: {
+        toolchange: capabilities.lifecycle.toolchange === true,
+        toolactivated: capabilities.lifecycle.toolactivated === true,
+        toolcancel: capabilities.lifecycle.toolcancel === true,
+      },
+    };
+  }
+
   function record(kind, toolName, detail) {
     const entry = {
       kind,
@@ -75,20 +93,32 @@
   }
 
   function attachListeners() {
+    const context = getContext();
+    if (context && typeof context.waitForToolsUntil === "function") {
+      capabilities.waitForToolsUntil = true;
+    }
     if (listenersAttached) {
       return true;
     }
-    const context = getContext();
     if (!context || typeof context.addEventListener !== "function") {
       return false;
     }
-    context.addEventListener("toolchange", () => record("toolchange", "", "tool registry changed"));
-    context.addEventListener("toolactivated", (event) =>
-      record("toolactivated", (event && event.toolName) || "", "execution started"),
-    );
-    context.addEventListener("toolcancel", (event) =>
-      record("toolcancel", (event && event.toolName) || "", "execution cancelled"),
-    );
+    if (!capabilities.lifecycle.toolchange) {
+      context.addEventListener("toolchange", () => record("toolchange", "", "tool registry changed"));
+      capabilities.lifecycle.toolchange = true;
+    }
+    if (!capabilities.lifecycle.toolactivated) {
+      context.addEventListener("toolactivated", (event) =>
+        record("toolactivated", (event && event.toolName) || "", "execution started"),
+      );
+      capabilities.lifecycle.toolactivated = true;
+    }
+    if (!capabilities.lifecycle.toolcancel) {
+      context.addEventListener("toolcancel", (event) =>
+        record("toolcancel", (event && event.toolName) || "", "execution cancelled"),
+      );
+      capabilities.lifecycle.toolcancel = true;
+    }
     listenersAttached = true;
     return true;
   }
@@ -149,6 +179,7 @@
         secureContext: window.isSecureContext === true,
         frameUrl: location.href,
         tools: [],
+        capabilities: snapshotCapabilities(),
         events: events.slice(),
         timestamp: Date.now(),
       });
@@ -169,6 +200,7 @@
           secureContext: window.isSecureContext === true,
           frameUrl: location.href,
           tools: list.map(normalizeTool).filter(Boolean),
+          capabilities: snapshotCapabilities(),
           events: events.slice(),
           timestamp: Date.now(),
         };
@@ -183,6 +215,7 @@
         secureContext: window.isSecureContext === true,
         frameUrl: location.href,
         tools: [],
+        capabilities: snapshotCapabilities(),
         events: events.slice(),
         timestamp: Date.now(),
       }));
@@ -233,6 +266,30 @@
       });
   }
 
+  function registerTool(requestId, tool) {
+    const build = (ok, error) => {
+      const message = { source: BRIDGE_SOURCE, type: "register-result", requestId, ok };
+      if (!ok) {
+        message.error = error || "WebMCP registration failed in this frame.";
+      }
+      return message;
+    };
+
+    const context = getContext();
+    if (!context || typeof context.registerTool !== "function") {
+      return Promise.resolve(build(false, "WebMCP registration is not available in this frame."));
+    }
+
+    try {
+      return Promise.resolve(context.registerTool(tool)).then(
+        () => build(true),
+        (error) => build(false, toMessage(error)),
+      );
+    } catch (error) {
+      return Promise.resolve(build(false, toMessage(error)));
+    }
+  }
+
   window.addEventListener("message", (event) => {
     const data = event.data;
     if (!data || data.source !== REQUEST_SOURCE) {
@@ -240,6 +297,8 @@
     }
     if (data.type === "snapshot") {
       buildSnapshot(data.requestId, data.fromOrigins).then(post);
+    } else if (data.type === "register") {
+      registerTool(data.requestId, data.tool).then(post);
     } else if (data.type === "invoke") {
       invokeTool(data.requestId, data.name, data.input).then(post);
     }
@@ -248,6 +307,7 @@
   window.__fireDrillShim = {
     provider,
     snapshot: buildSnapshot,
+    capabilities,
     listTools: () => {
       const context = getContext();
       return context ? listTools(context) : Promise.resolve([]);

@@ -16,6 +16,7 @@ const {
 // In-memory per-tab caches (rebuilt on each audit / live registry push).
 const eventLogs = new Map();
 const registries = new Map();
+const conformanceReports = new Map();
 
 async function getActiveTab() {
   const tabs = await browser.tabs.query({ active: true, currentWindow: true });
@@ -121,6 +122,82 @@ function summarizeRegistry(tabId) {
   return { provider, api, secureContext, frameCount: frames.size, frames: list };
 }
 
+// ORs together the capability surface reported by every frame of a tab.
+function aggregateCapabilities(tabId) {
+  const result = {
+    waitForToolsUntil: false,
+    lifecycle: { toolchange: false, toolactivated: false, toolcancel: false },
+  };
+  const frames = registries.get(tabId);
+  if (!frames) {
+    return result;
+  }
+
+  for (const registry of frames.values()) {
+    const capabilities = registry && registry.capabilities;
+    if (!capabilities || typeof capabilities !== "object") {
+      continue;
+    }
+    if (capabilities.waitForToolsUntil === true) {
+      result.waitForToolsUntil = true;
+    }
+    const lifecycle = capabilities.lifecycle;
+    if (lifecycle && typeof lifecycle === "object") {
+      if (lifecycle.toolchange === true) result.lifecycle.toolchange = true;
+      if (lifecycle.toolactivated === true) result.lifecycle.toolactivated = true;
+      if (lifecycle.toolcancel === true) result.lifecycle.toolcancel = true;
+    }
+  }
+
+  return result;
+}
+
+// The frame URL that best represents the tab: the top frame if it pushed a
+// registry, otherwise the first frame that did, otherwise the tab URL.
+function primaryFrameUrl(tabId, fallback) {
+  const frames = registries.get(tabId);
+  if (frames) {
+    const main = frames.get(0);
+    if (main && main.frameUrl) {
+      return main.frameUrl;
+    }
+    for (const registry of frames.values()) {
+      if (registry && registry.frameUrl) {
+        return registry.frameUrl;
+      }
+    }
+  }
+  return fallback || "";
+}
+
+// Runs the WMC1-WMC14 conformance against the live registry and caches the
+// report for the tab so exports reuse the same snapshot.
+function runConformanceForTab(tab, settings) {
+  const origin = getOrigin(tab.url);
+  const tools = aggregateTools(tab.id, settings, origin);
+  const summary = summarizeRegistry(tab.id);
+  const capabilities = aggregateCapabilities(tab.id);
+  const lint = FireDrillWebMcpLint.lintTools(tools);
+
+  const report = FireDrillWebMcpConformance.runConformance({
+    tools,
+    page: {
+      provider: summary.provider,
+      api: summary.api,
+      secureContext: summary.secureContext === true,
+      frameUrl: primaryFrameUrl(tab.id, tab.url),
+    },
+    registration: {
+      waitForToolsUntil: capabilities.waitForToolsUntil,
+      lifecycle: capabilities.lifecycle,
+    },
+    lint,
+  });
+
+  conformanceReports.set(tab.id, report);
+  return report;
+}
+
 function updateBadge(risk) {
   const map = {
     low: { text: "", color: "#0f7b36" },
@@ -150,6 +227,7 @@ async function refreshBadge(tabId) {
 browser.tabs.onRemoved.addListener((tabId) => {
   eventLogs.delete(tabId);
   registries.delete(tabId);
+  conformanceReports.delete(tabId);
 });
 
 // ---- Content-script wiring --------------------------------------------
@@ -338,6 +416,7 @@ async function buildState() {
     registry: summarizeRegistry(tab.id),
     risk: summarizeToolRisk(tools),
     tools,
+    capabilities: aggregateCapabilities(tab.id),
     events: eventLogs.get(tab.id) || [],
   };
 }
@@ -490,6 +569,73 @@ browser.runtime.onMessage.addListener((message, sender) => {
       setRegistry(tabId, sender.frameId, message.registry);
       void refreshBadge(tabId);
       return undefined;
+    }
+
+    case "lint-registry": {
+      return (async () => {
+        const settings = await loadSettings();
+        const tab = await getActiveTab();
+        if (!tab || typeof tab.id !== "number" || !tab.url) {
+          return { ok: false, error: "No active tab is available." };
+        }
+        const tools = aggregateTools(tab.id, settings, getOrigin(tab.url));
+        return { ok: true, lint: FireDrillWebMcpLint.lintTools(tools) };
+      })();
+    }
+
+    case "run-conformance": {
+      return (async () => {
+        const settings = await loadSettings();
+        const tab = await getActiveTab();
+        if (!tab || typeof tab.id !== "number" || !tab.url) {
+          return { ok: false, error: "No active tab is available." };
+        }
+        return { ok: true, conformance: runConformanceForTab(tab, settings) };
+      })();
+    }
+
+    case "export-conformance": {
+      return (async () => {
+        const settings = await loadSettings();
+        const tab = await getActiveTab();
+        if (!tab || typeof tab.id !== "number" || !tab.url) {
+          return { ok: false, error: "No active tab is available." };
+        }
+        const report = conformanceReports.get(tab.id) || runConformanceForTab(tab, settings);
+        const tools = aggregateTools(tab.id, settings, getOrigin(tab.url));
+        const frameUrl = primaryFrameUrl(tab.id, tab.url);
+        return {
+          ok: true,
+          json: JSON.stringify(report, null, 2),
+          html: FireDrillWebMcpConformance.renderConformanceHtml(report),
+          ts: FireDrillWebMcpConformance.toTypeScriptModule(tools, { frameUrl }),
+        };
+      })();
+    }
+
+    case "register-tool": {
+      return (async () => {
+        const errors = FireDrillWebMcpLint.lintTool(message.tool).filter((issue) => issue.severity === "error");
+        if (errors.length > 0) {
+          return { ok: false, errors };
+        }
+
+        let tabId = typeof message.tabId === "number" ? message.tabId : undefined;
+        if (tabId === undefined) {
+          const tab = await getActiveTab();
+          tabId = tab && typeof tab.id === "number" ? tab.id : undefined;
+        }
+        if (tabId === undefined) {
+          return { ok: false, error: "No active tab is available." };
+        }
+
+        const frameId = typeof message.frameId === "number" ? message.frameId : 0;
+        const response = await askContentScript(tabId, { type: "fire-drill:register-tool", tool: message.tool }, frameId);
+        if (response && response.ok) {
+          await refreshRegistry();
+        }
+        return response || { ok: false, error: "No response from the page for tool registration." };
+      })();
     }
 
     default:
