@@ -50,7 +50,7 @@ The root `src/*.ts` files are kept as thin compatibility entry points where usef
 - `scenarios/site-drill/`  
   The current demo scenario pack.
 - `extensions/firefox/`  
-  Firefox add-on MVP with popup, background worker, and content-script audits.
+  Firefox add-on (Manifest V3) with a tabbed popup, a background worker, a page bridge, and content-script audits.
 - `tests/`  
   End-to-end and package verification tests.
 
@@ -67,6 +67,23 @@ The root `src/*.ts` files are kept as thin compatibility entry points where usef
 - supports repeat runs for the site-drill phase
 - prints a phased console summary
 - writes report artifacts under `.local/artifacts/runs/`
+
+## Firefox add-on
+
+The add-on is a Manifest V3 package under `extensions/firefox/`. It audits the active page and inspects the live WebMCP tool registry from the browser.
+
+- **Audit tab** — runs the page audit, shows pass/fail checks, and exports the result.
+- **Tools tab** — lists the registered WebMCP tools discovered through a MAIN-world page bridge, with annotation badges, a schema viewer, and a per-tool status.
+- **Events tab** — shows a live timeline of `toolchange`, `toolactivated`, and `toolcancel` lifecycle events.
+- **Settings tab** — master enable/disable toggle, per-origin allowlist, confirmation requirement for consequential tools, and an optional in-page annotation overlay.
+
+Safety controls:
+
+- consequential tools are gated behind an explicit confirmation gate before any action; decisions are stored per origin
+- a dry-run preview shows the expected input for a tool and never executes page tools from the popup
+- the action badge reflects aggregate tool risk, and reports export to JSON or HTML
+
+The add-on must keep these permissions to pass its own package check: `activeTab`, `scripting`, `storage`, `tabs`, `webRequest`. See [docs/webmcp-readiness.md](docs/webmcp-readiness.md) for the spec surface it targets.
 
 ## Why FireDrill matters
 

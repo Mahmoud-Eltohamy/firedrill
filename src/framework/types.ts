@@ -79,10 +79,12 @@ export interface VerifierToolDefinition {
 }
 
 export interface WebMcpToolAnnotations {
+  // The WebMCP draft defines readOnlyHint, consequentialHint, untrustedContentHint, and debugging.
   readOnlyHint: boolean;
   consequentialHint: boolean;
   untrustedContentHint: boolean;
   debugging: boolean;
+  // FireDrill extension beyond the spec: request an explicit confirmation gate.
   confirmationRequired: boolean;
 }
 
