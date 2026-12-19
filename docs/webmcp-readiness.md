@@ -94,5 +94,49 @@ The Firefox add-on turns the readiness surface into an interactive workflow:
 - a **Tools** tab inspects the live registry discovered through a MAIN-world page bridge, showing annotation badges, schemas, and `exposedOrigins`
 - a **confirmation gate** blocks consequential tools until the user explicitly confirms them, with per-tool decisions stored per origin
 - an **Events** tab records `toolchange`, `toolactivated`, and `toolcancel` in a live timeline
-- a **Settings** tab exposes a master toggle, a per-origin allowlist, and an optional in-page annotation overlay
+- an **Author** tab lints a tool definition against the spec registration rules and registers it into the live page session
+- a **Conformance** tab runs WMC1–WMC14 against the live registry and exports JSON, HTML, or a typed TypeScript module
+- a **Settings** tab exposes a master toggle, a per-origin allowlist, an optional in-page annotation overlay, and the local MCP gateway connection
 - an action **badge** reflects aggregate tool risk, and reports export to JSON or HTML
+
+### Authoring workbench
+
+A dependency-free spec linter (`extensions/firefox/webmcp-lint.js`) and a live conformance engine
+(`extensions/firefox/webmcp-conformance.js`) run unchanged in the background, the popup, and the Node
+tests. The linter reports registration errors (`name-required`, `name-format`, `description-required`,
+schema validation) and safety warnings (annotation conflicts, urgency phrasing, sensitive inputs,
+over-parameterization, cross-origin exposure). The Author tab lints a JSON tool definition, blocks
+registration while errors remain, and pushes the tool into the page through the shim's `register`
+request.
+
+### Conformance scoring
+
+The Conformance tab evaluates WMC1–WMC14 against the **live** registry rather than the HTTP catalog.
+Checks that cannot be observed from the page surface (for example the `AbortSignal` teardown in WMC11)
+report as `skip` instead of failing. Each run can be exported as JSON, a standalone HTML report, or a
+typed TypeScript module describing the discovered tools.
+
+## Local MCP gateway (P2)
+
+`scripts/mcp-gateway.mjs` is a dependency-free localhost gateway that lets a local MCP agent drive the
+tools a page exposes. It speaks JSON-RPC 2.0 over stdio (`initialize`, `tools/list`, `tools/call`) and
+exposes an HTTP bridge the add-on talks to.
+
+```bash
+npm run mcp:gateway -- --port 8765
+```
+
+- the add-on **Settings** tab connects to the gateway URL and mirrors the active tab's live registry
+- the background **bridge** (`extensions/firefox/webmcp-gateway-bridge.js`) pushes that registry and
+  executes relayed tool calls through the same confirmation gate the popup uses
+- `GET /health`, `POST /registry`, `GET /requests?wait=<ms>`, and `POST /result` make up the bridge
+
+## Extension readiness checks
+
+The add-on package is validated alongside the WebMCP surface:
+
+- `FFX1` extension package structure
+- `FFX2` manifest permissions and MV3 runtime wiring
+- `FFX3` WebMCP IDE wiring — MAIN-world shim + vendored polyfill at `document_start`, isolated relay, gecko id
+- `FFX4` MCP gateway bridge wiring — the background loads the gateway bridge module
+
