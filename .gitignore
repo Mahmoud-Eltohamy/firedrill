@@ -13,3 +13,4 @@ public/
 !README.md
 !docs/*.md
 !docs/**/*.md
+!.github/*.md

@@ -6,18 +6,21 @@ import { extensionDir } from "../helpers/paths";
 // The only tests that exercise the genuine Firefox MV3 add-on. Playwright cannot
 // sideload a Firefox add-on, so these launch a real Firefox over WebDriver BiDi,
 // install the unpacked extension, and inspect a live page. They skip cleanly
-// when no Firefox binary is present (nothing else depends on them).
+// when no Firefox binary is present (nothing else depends on them), except in CI
+// where a missing Firefox is a broken gate rather than a skip.
+
+const firefoxAvailable = isFirefoxAvailable();
 
 test.describe("real Firefox add-on (WebDriver BiDi)", () => {
   test.describe.configure({ mode: "serial" });
-  test.skip(!isFirefoxAvailable(), "Firefox not installed; set FIREFOX_BIN to run add-on e2e");
+  test.skip(!firefoxAvailable && !process.env.CI, "Firefox not installed; set FIREFOX_BIN to run add-on e2e");
 
   let server: DemoServerHandle;
   let session: FirefoxBidiSession;
 
   test.beforeAll(async () => {
-    if (!isFirefoxAvailable()) {
-      return;
+    if (!firefoxAvailable) {
+      throw new Error("Firefox is required in CI: install it or set FIREFOX_BIN for the add-on e2e suite");
     }
     server = await startTestDemoServer();
     session = await launchFirefoxBidi();

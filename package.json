@@ -6,6 +6,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck:tests": "tsc -p tsconfig.tests.json",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
@@ -21,7 +22,7 @@
     "test:component": "playwright test --grep @component",
     "test:e2e": "playwright test tests/e2e",
     "test:extension": "playwright test --project=firefox-addon",
-    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run lint:extension && npm run build && npm run test:coverage && npm run test:playwright",
+    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run typecheck:tests && npm run lint:extension && npm run build && npm run test:coverage && npm run test:playwright",
     "prepare": "husky",
     "dev": "tsx src/cli.ts",
     "demo": "tsx src/cli.ts demo --variant unsafe",

@@ -48,10 +48,10 @@ test.describe("e2e tooling: static server + WebMCP fixture", () => {
       await page.goto(`${server.baseUrl}/tests/fixtures/webmcp-registry.html`);
       await expect(page.locator("#fixture-status")).toHaveText("ready");
 
-      const apiType = await page.evaluate(() => typeof document.modelContext?.getTools);
+      const apiType = await page.evaluate(() => typeof (document as any).modelContext?.getTools);
       expect(apiType).toBe("function");
 
-      const names = await page.evaluate(() => window.__fixture.registered);
+      const names = await page.evaluate(() => (window as any).__fixture.registered);
       expect(names).toContain("fixture_search");
     } finally {
       await server.close();
