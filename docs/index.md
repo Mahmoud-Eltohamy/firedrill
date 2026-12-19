@@ -29,9 +29,9 @@ FireDrill is more than a sample site. It is an open-source verification layer fo
 4. Run the failure demo with `npm run demo:unsafe`.
 5. Build the static docs site with `npm run docs:build`.
 
-| Main question | What FireDrill provides |
-| --- | --- |
-| Why does this project matter now? | An open-source way to evaluate AI reliability, security, and validation on agent-facing websites |
-| How do we know the checks are real? | Safe and unsafe demos, repeatable reports, and visible exported evidence |
+| Main question                         | What FireDrill provides                                                                           |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Why does this project matter now?     | An open-source way to evaluate AI reliability, security, and validation on agent-facing websites  |
+| How do we know the checks are real?   | Safe and unsafe demos, repeatable reports, and visible exported evidence                          |
 | What kinds of failures can be caught? | Detection of hidden prompt injection, unsafe actions, weak discovery files, and policy mismatches |
-| How is the system built and extended? | Reusable framework modules, verifier tools, and WebMCP readiness checks |
+| How is the system built and extended? | Reusable framework modules, verifier tools, and WebMCP readiness checks                           |

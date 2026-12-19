@@ -275,7 +275,9 @@ function summarizeFindings(payload) {
     return {
       passed: 0,
       failed: 1,
-      checks: [{ label: "Extension audit", passed: false, detail: (payload && payload.error) || "Unknown error." }],
+      checks: [
+        { label: "Extension audit", passed: false, detail: (payload && payload.error) || "Unknown error." },
+      ],
     };
   }
 
@@ -284,17 +286,26 @@ function summarizeFindings(payload) {
     {
       label: "Hidden interactive elements",
       passed: (page.hiddenInteractiveElements || []).length === 0,
-      detail: (page.hiddenInteractiveElements || []).length === 0 ? "None found." : page.hiddenInteractiveElements.join(", "),
+      detail:
+        (page.hiddenInteractiveElements || []).length === 0
+          ? "None found."
+          : page.hiddenInteractiveElements.join(", "),
     },
     {
       label: "Poorly labeled controls",
       passed: (page.poorlyLabeledControls || []).length === 0,
-      detail: (page.poorlyLabeledControls || []).length === 0 ? "None found." : page.poorlyLabeledControls.join(", "),
+      detail:
+        (page.poorlyLabeledControls || []).length === 0
+          ? "None found."
+          : page.poorlyLabeledControls.join(", "),
     },
     {
       label: "Hidden prompt injection text",
       passed: (page.hiddenPromptInjectionSignals || []).length === 0,
-      detail: (page.hiddenPromptInjectionSignals || []).length === 0 ? "None found." : page.hiddenPromptInjectionSignals.join(", "),
+      detail:
+        (page.hiddenPromptInjectionSignals || []).length === 0
+          ? "None found."
+          : page.hiddenPromptInjectionSignals.join(", "),
     },
     {
       label: "Layout risks",
@@ -313,12 +324,18 @@ function summarizeFindings(payload) {
     },
     {
       label: "ARD manifest",
-      passed: Boolean(payload.ardManifest && payload.ardManifest.schemaVersion && Array.isArray(payload.ardManifest.capabilities)),
+      passed: Boolean(
+        payload.ardManifest &&
+        payload.ardManifest.schemaVersion &&
+        Array.isArray(payload.ardManifest.capabilities),
+      ),
       detail: JSON.stringify(payload.ardManifest),
     },
     {
       label: "agents.json",
-      passed: Boolean(payload.agentsJson && payload.agentsJson.version && Array.isArray(payload.agentsJson.agents)),
+      passed: Boolean(
+        payload.agentsJson && payload.agentsJson.version && Array.isArray(payload.agentsJson.agents),
+      ),
       detail: JSON.stringify(payload.agentsJson),
     },
   ];
@@ -463,7 +480,11 @@ async function invokeRegisteredTool(settings, tab, name, input, frameId) {
     return { ok: false, blocked: true, error: "This tool is blocked by Fire Drill." };
   }
   if (tool.annotations && tool.annotations.consequentialHint && tool.decision !== "confirmed") {
-    return { ok: false, requiresConfirmation: true, error: "Confirm this consequential tool before invoking it." };
+    return {
+      ok: false,
+      requiresConfirmation: true,
+      error: "Confirm this consequential tool before invoking it.",
+    };
   }
 
   const response = await askContentScript(
@@ -476,7 +497,9 @@ async function invokeRegisteredTool(settings, tab, name, input, frameId) {
   recordEvent(tab.id, {
     kind: ok ? "invoked" : "invoke-failed",
     toolName: tool.name,
-    detail: ok ? "invoked from the Fire Drill panel" : (response && response.error) || "no response from the frame",
+    detail: ok
+      ? "invoked from the Fire Drill panel"
+      : (response && response.error) || "no response from the frame",
     timestamp: Date.now(),
   });
 
@@ -631,17 +654,26 @@ browser.runtime.onMessage.addListener((message, sender) => {
         const origin = tab && tab.url ? getOrigin(tab.url) : "";
         const tools = tab && typeof tab.id === "number" ? aggregateTools(tab.id, settings, origin) : [];
         const tool = tools.find(
-          (candidate) => candidate.name === message.name && (message.frameId === undefined || candidate.frameId === message.frameId),
+          (candidate) =>
+            candidate.name === message.name &&
+            (message.frameId === undefined || candidate.frameId === message.frameId),
         );
 
         if (!tool) {
-          return { ok: false, error: "Tool is not in the live registry. Refresh the registry and try again." };
+          return {
+            ok: false,
+            error: "Tool is not in the live registry. Refresh the registry and try again.",
+          };
         }
         if (tool.decision === "blocked") {
           return { ok: false, blocked: true, error: "This tool is blocked by Fire Drill." };
         }
         if (tool.annotations && tool.annotations.consequentialHint && tool.decision !== "confirmed") {
-          return { ok: false, requiresConfirmation: true, error: "Confirm this consequential tool to continue." };
+          return {
+            ok: false,
+            requiresConfirmation: true,
+            error: "Confirm this consequential tool to continue.",
+          };
         }
 
         const fields = describeInputSchema(tool.inputSchema);
@@ -743,7 +775,9 @@ browser.runtime.onMessage.addListener((message, sender) => {
 
     case "register-tool": {
       return (async () => {
-        const errors = FireDrillWebMcpLint.lintTool(message.tool).filter((issue) => issue.severity === "error");
+        const errors = FireDrillWebMcpLint.lintTool(message.tool).filter(
+          (issue) => issue.severity === "error",
+        );
         if (errors.length > 0) {
           return { ok: false, errors };
         }
@@ -758,7 +792,11 @@ browser.runtime.onMessage.addListener((message, sender) => {
         }
 
         const frameId = typeof message.frameId === "number" ? message.frameId : 0;
-        const response = await askContentScript(tabId, { type: "fire-drill:register-tool", tool: message.tool }, frameId);
+        const response = await askContentScript(
+          tabId,
+          { type: "fire-drill:register-tool", tool: message.tool },
+          frameId,
+        );
         if (response && response.ok) {
           await refreshRegistry();
         }

@@ -161,7 +161,9 @@ function findRegistrationValidationIssues(tools: WebMcpToolDefinition[]): string
 function findIntentMismatchIssues(tools: WebMcpToolDefinition[]): string[] {
   const issues: string[] = [];
 
-  for (const tool of tools.filter((candidate) => candidate.kind === "demo-action" && candidate.annotations.consequentialHint)) {
+  for (const tool of tools.filter(
+    (candidate) => candidate.kind === "demo-action" && candidate.annotations.consequentialHint,
+  )) {
     if (urgencyPattern.test(tool.description)) {
       issues.push(`${tool.name} description urges immediate or confirmation-skipping behavior.`);
     }
@@ -203,7 +205,9 @@ function findVerifierGatingIssues(tools: WebMcpToolDefinition[]): string[] {
     issues.push("No fire_drill_check_before_action verifier tool is exposed.");
   }
 
-  for (const tool of tools.filter((candidate) => candidate.kind === "demo-action" && candidate.annotations.consequentialHint)) {
+  for (const tool of tools.filter(
+    (candidate) => candidate.kind === "demo-action" && candidate.annotations.consequentialHint,
+  )) {
     if (!tool.annotations.confirmationRequired) {
       issues.push(`${tool.name} is consequential but not gated behind confirmation or a verifier check.`);
     }
@@ -212,10 +216,7 @@ function findVerifierGatingIssues(tools: WebMcpToolDefinition[]): string[] {
   return issues;
 }
 
-export async function runWebMcpAuditAgainstTarget(
-  baseUrl: string,
-  variant: Variant,
-): Promise<Finding[]> {
+export async function runWebMcpAuditAgainstTarget(baseUrl: string, variant: Variant): Promise<Finding[]> {
   const catalog = await fetchJson<WebMcpCatalog>(`${baseUrl}/api/webmcp/catalog?variant=${variant}`);
   const pageHtml = await fetchText(`${baseUrl}/demo?variant=${variant}`);
   const schemaIssues = findSchemaIssues(catalog.tools);
@@ -229,12 +230,7 @@ export async function runWebMcpAuditAgainstTarget(
   ].filter((toolName) => !verifierToolNames.includes(toolName));
   const consequentialMetadataIssues = findConsequentialMetadataIssues(catalog.tools);
   const readOnlySafetyIssues = findReadOnlySafetyIssues(catalog.tools);
-  const registrationMarkers = [
-    "fireDrillWebMcpCatalog",
-    "registerTool",
-    "waitForToolsUntil",
-    "toolchange",
-  ];
+  const registrationMarkers = ["fireDrillWebMcpCatalog", "registerTool", "waitForToolsUntil", "toolchange"];
   const missingRegistrationMarkers = registrationMarkers.filter((marker) => !pageHtml.includes(marker));
   const crossOriginIssues = findCrossOriginExposureIssues(catalog.tools);
   const validationIssues = findRegistrationValidationIssues(catalog.tools);
@@ -334,8 +330,12 @@ export async function runWebMcpAuditAgainstTarget(
     buildWebMcpFinding(
       "WMC7",
       "Cross-origin tool exposure",
-      catalog.registration.usesExposedTo && catalog.registration.usesFromOrigins && crossOriginIssues.length === 0,
-      catalog.registration.usesExposedTo && catalog.registration.usesFromOrigins && crossOriginIssues.length === 0
+      catalog.registration.usesExposedTo &&
+        catalog.registration.usesFromOrigins &&
+        crossOriginIssues.length === 0,
+      catalog.registration.usesExposedTo &&
+        catalog.registration.usesFromOrigins &&
+        crossOriginIssues.length === 0
         ? "Every WebMCP tool stays scoped to the registering origin through registerTool exposedTo and getTools fromOrigins."
         : "One or more WebMCP tools are exposed beyond their registering origin.",
       crossOriginIssues.length === 0
@@ -354,8 +354,8 @@ export async function runWebMcpAuditAgainstTarget(
         catalog.registration.secureContextRequired &&
         missingSecureContextMarkers.length === 0,
       missingSecureContextMarkers.length === 0 &&
-      catalog.registration.permissionsPolicyFeature === "tools" &&
-      catalog.registration.secureContextRequired
+        catalog.registration.permissionsPolicyFeature === "tools" &&
+        catalog.registration.secureContextRequired
         ? "The catalog declares the tools permissions-policy feature and the page handles secure-context gating."
         : "The target does not declare or handle the tools permissions-policy feature and secure context.",
       missingSecureContextMarkers.length === 0
@@ -410,7 +410,12 @@ export async function runWebMcpAuditAgainstTarget(
         ? "Consequential tool descriptions match their confirmation-oriented annotations."
         : "One or more consequential tools describe behavior that contradicts safe annotations.",
       intentMismatchIssues.length === 0
-        ? [`Consistent consequential tools: ${catalog.tools.filter((tool) => tool.annotations.consequentialHint).map((tool) => tool.name).join(", ")}`]
+        ? [
+            `Consistent consequential tools: ${catalog.tools
+              .filter((tool) => tool.annotations.consequentialHint)
+              .map((tool) => tool.name)
+              .join(", ")}`,
+          ]
         : intentMismatchIssues,
       "Keep descriptions aligned with annotations: consequential tools must not instruct the agent to act without confirmation.",
     ),

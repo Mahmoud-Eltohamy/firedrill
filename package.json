@@ -6,15 +6,23 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint:extension": "web-ext lint --source-dir extensions/firefox --warnings-as-errors",
     "docs:build": "node scripts/build-docs-site.mjs",
     "vendor:webmcp": "node scripts/vendor-webmcp.mjs",
     "mcp:gateway": "node scripts/mcp-gateway.mjs",
     "test": "tsx --test \"tests/unit/**/*.test.ts\"",
     "test:unit": "tsx --test \"tests/unit/**/*.test.ts\"",
+    "test:coverage": "c8 tsx --test \"tests/unit/**/*.test.ts\"",
     "test:playwright": "playwright test",
     "test:component": "playwright test --grep @component",
     "test:e2e": "playwright test tests/e2e",
     "test:extension": "playwright test --project=firefox-addon",
+    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run lint:extension && npm run build && npm run test:coverage && npm run test:playwright",
+    "prepare": "husky",
     "dev": "tsx src/cli.ts",
     "demo": "tsx src/cli.ts demo --variant unsafe",
     "demo:safe": "tsx src/cli.ts demo --variant safe",
@@ -23,6 +31,15 @@
     "headed:safe": "tsx src/cli.ts headed --variant safe",
     "headed:unsafe": "tsx src/cli.ts headed --variant unsafe",
     "serve": "tsx src/cli.ts serve --port 4321"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,mjs,cjs,js}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,md,html,yml,yaml}": [
+      "prettier --write"
+    ]
   },
   "dependencies": {
     "cheerio": "^1.1.2",
@@ -39,6 +56,8 @@
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^9.1.2",
     "globals": "^15.15.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
     "prettier": "^3.10.3",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3",

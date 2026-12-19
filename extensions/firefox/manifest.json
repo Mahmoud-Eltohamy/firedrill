@@ -3,24 +3,14 @@
   "name": "Fire Drill Audit",
   "version": "0.5.0",
   "description": "Inspect, test, and invoke live WebMCP tools from Firefox.",
-  "permissions": [
-    "activeTab",
-    "scripting",
-    "storage",
-    "tabs",
-    "webRequest"
-  ],
-  "host_permissions": [
-    "<all_urls>"
-  ],
+  "permissions": ["activeTab", "scripting", "storage", "tabs", "webRequest"],
+  "host_permissions": ["<all_urls>"],
   "browser_specific_settings": {
     "gecko": {
       "id": "fire-drill@rebuy.dev",
       "strict_min_version": "128.0",
       "data_collection_permissions": {
-        "required": [
-          "none"
-        ]
+        "required": ["none"]
       }
     }
   },
@@ -35,24 +25,15 @@
   },
   "content_scripts": [
     {
-      "matches": [
-        "<all_urls>"
-      ],
-      "js": [
-        "webmcp-shim.js",
-        "vendor/webmcp-polyfill.js"
-      ],
+      "matches": ["<all_urls>"],
+      "js": ["webmcp-shim.js", "vendor/webmcp-polyfill.js"],
       "run_at": "document_start",
       "world": "MAIN",
       "all_frames": true
     },
     {
-      "matches": [
-        "<all_urls>"
-      ],
-      "js": [
-        "content-script.js"
-      ],
+      "matches": ["<all_urls>"],
+      "js": ["content-script.js"],
       "run_at": "document_start",
       "all_frames": true
     }

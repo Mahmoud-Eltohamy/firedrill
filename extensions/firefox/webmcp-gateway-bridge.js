@@ -15,7 +15,9 @@
   }
 
   function normalizeUrl(url) {
-    return String(url || "").trim().replace(/\/+$/, "");
+    return String(url || "")
+      .trim()
+      .replace(/\/+$/, "");
   }
 
   function delay(ms) {
@@ -46,7 +48,8 @@
     const url = normalizeUrl(opts.url) || "http://127.0.0.1:8765";
     const fetchImpl = opts.fetchImpl || (typeof fetch === "function" ? fetch.bind(root) : null);
     const getRegistry = opts.getRegistry || (() => ({ frameUrl: "", tools: [] }));
-    const executeTool = opts.executeTool || (() => Promise.resolve({ ok: false, error: "No tool executor configured." }));
+    const executeTool =
+      opts.executeTool || (() => Promise.resolve({ ok: false, error: "No tool executor configured." }));
     const pollWaitMs = Number.isFinite(opts.pollWaitMs) ? opts.pollWaitMs : 2000;
     const retryMs = Number.isFinite(opts.retryMs) ? opts.retryMs : 1000;
 

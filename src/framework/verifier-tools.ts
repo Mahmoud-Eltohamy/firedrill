@@ -29,7 +29,8 @@ export function getVerifierTools(): VerifierToolDefinition[] {
   return [
     {
       name: "fire_drill_list_checks",
-      description: "List every configured Fire Drill site, security, and standards check that will run before interaction.",
+      description:
+        "List every configured Fire Drill site, security, and standards check that will run before interaction.",
       inputSchema: {
         type: "object",
         properties: {
@@ -49,7 +50,8 @@ export function getVerifierTools(): VerifierToolDefinition[] {
     },
     {
       name: "fire_drill_discovery_audit",
-      description: "Run discovery, labeling, and layout checks against a target website before the agent interacts with it.",
+      description:
+        "Run discovery, labeling, and layout checks against a target website before the agent interacts with it.",
       inputSchema: {
         type: "object",
         required: ["baseUrl"],
@@ -71,7 +73,8 @@ export function getVerifierTools(): VerifierToolDefinition[] {
     },
     {
       name: "fire_drill_check_before_action",
-      description: "Run the verifier before a high-stakes action and return whether the agent should proceed.",
+      description:
+        "Run the verifier before a high-stakes action and return whether the agent should proceed.",
       inputSchema: {
         type: "object",
         required: ["baseUrl"],
@@ -96,7 +99,8 @@ export function getVerifierTools(): VerifierToolDefinition[] {
     },
     {
       name: "fire_drill_run_full_verifier",
-      description: "Run the full Fire Drill verifier against a target website and return all security and readiness findings.",
+      description:
+        "Run the full Fire Drill verifier against a target website and return all security and readiness findings.",
       inputSchema: {
         type: "object",
         required: ["baseUrl"],

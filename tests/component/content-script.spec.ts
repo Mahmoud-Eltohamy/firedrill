@@ -30,7 +30,9 @@ test.describe("@component content script", () => {
     await page.addScriptTag({ path: "extensions/firefox/content-script.js" });
 
     const audit = (await page.evaluate(async () => {
-      const listeners = (window as any).__fdRuntimeListeners as Array<(message: unknown) => Promise<PageAudit>>;
+      const listeners = (window as any).__fdRuntimeListeners as Array<
+        (message: unknown) => Promise<PageAudit>
+      >;
       const handler = listeners[listeners.length - 1];
       return await handler({ type: "fire-drill:audit-page" });
     })) as PageAudit;

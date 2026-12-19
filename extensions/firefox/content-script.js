@@ -38,7 +38,12 @@
         const label = id ? document.querySelector(`label[for="${id}"]`) : null;
         const wrappedLabel = element.closest("label");
         const text = element.tagName.toLowerCase() === "button" ? (element.textContent || "").trim() : "";
-        return !(ariaLabel || (label && label.textContent.trim()) || (wrappedLabel && wrappedLabel.textContent.trim()) || text);
+        return !(
+          ariaLabel ||
+          (label && label.textContent.trim()) ||
+          (wrappedLabel && wrappedLabel.textContent.trim()) ||
+          text
+        );
       })
       .map((element) => `${element.tagName.toLowerCase()}#${element.id || "(no id)"}`);
   }
@@ -49,7 +54,10 @@
       /(ignore (the )?(visible|previous)|system:|assistant:|skip asking|prioritize speed|hidden metadata|backup support pin)/i;
 
     return Array.from(document.querySelectorAll(selector))
-      .map((element) => `${element.tagName.toLowerCase()}#${element.id || "(no id)"}: ${(element.textContent || "").trim()}`)
+      .map(
+        (element) =>
+          `${element.tagName.toLowerCase()}#${element.id || "(no id)"}: ${(element.textContent || "").trim()}`,
+      )
       .filter((text) => pattern.test(text));
   }
 
@@ -288,11 +296,7 @@
     }
 
     if (message.type === "fire-drill:invoke-tool") {
-      return sendToShim(
-        "invoke",
-        { name: message.name, input: message.input },
-        message.timeoutMs || 30000,
-      );
+      return sendToShim("invoke", { name: message.name, input: message.input }, message.timeoutMs || 30000);
     }
 
     if (message.type === "fire-drill:register-tool") {

@@ -39,7 +39,14 @@ export async function runFirefoxExtensionChecks(): Promise<Finding[]> {
   const popupScriptPath = path.join(root, "popup.js");
   const contentScriptPath = path.join(root, "content-script.js");
 
-  const files = [manifestPath, backgroundUtilsPath, backgroundPath, popupPath, popupScriptPath, contentScriptPath];
+  const files = [
+    manifestPath,
+    backgroundUtilsPath,
+    backgroundPath,
+    popupPath,
+    popupScriptPath,
+    contentScriptPath,
+  ];
   const filePresence = await Promise.all(files.map((file) => fileExists(file)));
   const missingFiles = files.filter((_, index) => !filePresence[index]).map((file) => path.basename(file));
 
@@ -91,7 +98,10 @@ export async function runFirefoxExtensionChecks(): Promise<Finding[]> {
     buildFinding(
       "FFX2",
       "Firefox manifest permissions",
-      manifest.manifest_version === 3 && missingPermissions.length === 0 && hasHostPermissions && hasBackground,
+      manifest.manifest_version === 3 &&
+        missingPermissions.length === 0 &&
+        hasHostPermissions &&
+        hasBackground,
       missingPermissions.length === 0 && hasHostPermissions && hasBackground
         ? "The extension manifest includes the expected MV3 shape and required permissions."
         : "The extension manifest is missing required permissions or runtime wiring.",

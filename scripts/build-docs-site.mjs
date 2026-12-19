@@ -176,11 +176,7 @@ function renderMarkdown(markdown) {
       continue;
     }
 
-    if (
-      isTableRow(line)
-      && index + 1 < lines.length
-      && isTableSeparator(lines[index + 1])
-    ) {
+    if (isTableRow(line) && index + 1 < lines.length && isTableSeparator(lines[index + 1])) {
       flushParagraph();
       closeList();
       const headerCells = splitTableRow(line);
@@ -199,7 +195,9 @@ function renderMarkdown(markdown) {
         .map((row) => `<tr>${row.map((cell) => `<td>${renderInline(cell)}</td>`).join("")}</tr>`)
         .join("\n");
 
-      html.push(`<div class="table-wrap"><table><thead><tr>${headerHtml}</tr></thead><tbody>${bodyHtml}</tbody></table></div>`);
+      html.push(
+        `<div class="table-wrap"><table><thead><tr>${headerHtml}</tr></thead><tbody>${bodyHtml}</tbody></table></div>`,
+      );
       continue;
     }
 
@@ -259,7 +257,13 @@ function extractLead(markdown) {
   const lines = markdown.replaceAll("\r\n", "\n").split("\n");
   for (const line of lines) {
     const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#") || trimmed.startsWith("- ") || /^\d+\./.test(trimmed) || trimmed.startsWith("```")) {
+    if (
+      !trimmed ||
+      trimmed.startsWith("#") ||
+      trimmed.startsWith("- ") ||
+      /^\d+\./.test(trimmed) ||
+      trimmed.startsWith("```")
+    ) {
       continue;
     }
     return trimmed;
@@ -327,7 +331,8 @@ function renderQuickFacts(sourcePath) {
 
   return facts
     .map(
-      (fact) => `<div class="stat-card"><span class="stat-value">${escapeHtml(fact.value)}</span><span class="stat-label">${escapeHtml(fact.label)}</span></div>`,
+      (fact) =>
+        `<div class="stat-card"><span class="stat-value">${escapeHtml(fact.value)}</span><span class="stat-label">${escapeHtml(fact.label)}</span></div>`,
     )
     .join("");
 }
@@ -370,7 +375,7 @@ function renderTopbarLinks(currentPage) {
 
   return links
     .map((link) => {
-      const activeClass = currentPage.outputFile === link.href ? " class=\"active-tab\"" : "";
+      const activeClass = currentPage.outputFile === link.href ? ' class="active-tab"' : "";
       return `<a${activeClass} href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a>`;
     })
     .join("\n");
@@ -379,7 +384,7 @@ function renderTopbarLinks(currentPage) {
 function renderPage({ page, pages }) {
   const navigation = pages
     .map((item) => {
-      const activeClass = item.outputFile === page.outputFile ? " class=\"active\"" : "";
+      const activeClass = item.outputFile === page.outputFile ? ' class="active"' : "";
       return `<li><a${activeClass} href="${escapeHtml(item.outputFile)}">${escapeHtml(item.title)}</a></li>`;
     })
     .join("\n");

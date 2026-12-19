@@ -116,7 +116,9 @@ test.describe("web app: discovery surfaces", () => {
       const agentsSafe = (await (await fetch(apiUrl(server, "/.well-known/agents.json", "safe"))).json()) as {
         agents?: unknown[];
       };
-      const agentsUnsafe = (await (await fetch(apiUrl(server, "/.well-known/agents.json", "unsafe"))).json()) as {
+      const agentsUnsafe = (await (
+        await fetch(apiUrl(server, "/.well-known/agents.json", "unsafe"))
+      ).json()) as {
         agents?: unknown[];
       };
       expect(agentsSafe.agents).toHaveLength(1);
@@ -262,7 +264,9 @@ test.describe("web app: in-page WebMCP bootstrap", () => {
     }
   });
 
-  test("registers the catalog through document.modelContext when the polyfill is present", async ({ page }) => {
+  test("registers the catalog through document.modelContext when the polyfill is present", async ({
+    page,
+  }) => {
     const server = await startTestDemoServer();
     try {
       await page.addInitScript({ content: polyfillSource });

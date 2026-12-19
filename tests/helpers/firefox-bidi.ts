@@ -197,14 +197,7 @@ export async function launchFirefoxBidi(): Promise<FirefoxBidiSession> {
 
   const child = spawn(
     binary,
-    [
-      "--headless",
-      "--no-remote",
-      "--profile",
-      profileDir,
-      `--remote-debugging-port=${port}`,
-      "about:blank",
-    ],
+    ["--headless", "--no-remote", "--profile", profileDir, `--remote-debugging-port=${port}`, "about:blank"],
     { stdio: "ignore" },
   );
 

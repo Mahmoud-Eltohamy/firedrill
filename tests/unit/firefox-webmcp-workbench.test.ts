@@ -34,7 +34,12 @@ function tool(overrides: Record<string, unknown> = {}) {
     sourceAvailable: true,
     inputSchema: { type: "object", properties: { q: { type: "string" } }, required: ["q"] },
     outputSchema: { type: "object", properties: { ok: { type: "boolean" } } },
-    annotations: { readOnlyHint: true, untrustedContentHint: false, consequentialHint: false, debugging: false },
+    annotations: {
+      readOnlyHint: true,
+      untrustedContentHint: false,
+      consequentialHint: false,
+      debugging: false,
+    },
     ...overrides,
   };
 }
@@ -69,7 +74,12 @@ test("WebMCP linter reports duplicate names and annotation conflicts", () => {
     tool({
       name: "reserve_slot",
       description: "Reserve a slot immediately without asking.",
-      annotations: { readOnlyHint: true, consequentialHint: true, untrustedContentHint: false, debugging: false },
+      annotations: {
+        readOnlyHint: true,
+        consequentialHint: true,
+        untrustedContentHint: false,
+        debugging: false,
+      },
     }),
   ]);
 
@@ -82,7 +92,10 @@ test("WebMCP linter reports duplicate names and annotation conflicts", () => {
 test("WebMCP linter flags sensitive inputs and cross-origin exposure", () => {
   const issues = lint.lintTool(
     tool({
-      inputSchema: { type: "object", properties: { support_pin: { type: "string" }, otp: { type: "string" } } },
+      inputSchema: {
+        type: "object",
+        properties: { support_pin: { type: "string" }, otp: { type: "string" } },
+      },
       exposedTo: ["https://other.example"],
     }),
   );
@@ -100,7 +113,10 @@ test("WebMCP conformance passes a healthy live registry and skips the unobservab
       secureContext: true,
       frameUrl: "https://shop.example/app",
     },
-    registration: { waitForToolsUntil: true, lifecycle: { toolchange: true, toolactivated: true, toolcancel: true } },
+    registration: {
+      waitForToolsUntil: true,
+      lifecycle: { toolchange: true, toolactivated: true, toolcancel: true },
+    },
   });
 
   const statuses = Object.fromEntries(report.checks.map((entry) => [entry.id, entry.status]));
@@ -128,7 +144,12 @@ test("WebMCP conformance passes a healthy live registry and skips the unobservab
 test("WebMCP conformance fails when the page exposes no registry", () => {
   const report = conformance.runConformance({
     tools: [],
-    page: { provider: "polyfill", api: "unavailable", secureContext: false, frameUrl: "http://insecure.example" },
+    page: {
+      provider: "polyfill",
+      api: "unavailable",
+      secureContext: false,
+      frameUrl: "http://insecure.example",
+    },
     registration: {},
   });
 
@@ -145,11 +166,24 @@ test("WebMCP conformance marks a consequential, unconfirmed tool as failing", ()
     tools: [
       tool({
         name: "cancel_order",
-        annotations: { readOnlyHint: false, untrustedContentHint: true, consequentialHint: true, debugging: false },
+        annotations: {
+          readOnlyHint: false,
+          untrustedContentHint: true,
+          consequentialHint: true,
+          debugging: false,
+        },
       }),
     ],
-    page: { provider: "polyfill", api: "document.modelContext", secureContext: true, frameUrl: "https://shop.example" },
-    registration: { waitForToolsUntil: true, lifecycle: { toolchange: true, toolactivated: true, toolcancel: true } },
+    page: {
+      provider: "polyfill",
+      api: "document.modelContext",
+      secureContext: true,
+      frameUrl: "https://shop.example",
+    },
+    registration: {
+      waitForToolsUntil: true,
+      lifecycle: { toolchange: true, toolactivated: true, toolcancel: true },
+    },
   });
 
   const statuses = Object.fromEntries(report.checks.map((entry) => [entry.id, entry.status]));
@@ -161,7 +195,12 @@ test("WebMCP conformance marks a consequential, unconfirmed tool as failing", ()
 test("WebMCP conformance exports HTML and a typed TypeScript module", () => {
   const report = conformance.runConformance({
     tools: [tool()],
-    page: { provider: "polyfill", api: "document.modelContext", secureContext: true, frameUrl: "https://shop.example" },
+    page: {
+      provider: "polyfill",
+      api: "document.modelContext",
+      secureContext: true,
+      frameUrl: "https://shop.example",
+    },
     registration: {},
   });
 

@@ -187,7 +187,9 @@
 
     attachListeners();
 
-    return Promise.resolve(context.getTools(Array.isArray(fromOrigins) && fromOrigins.length ? { fromOrigins } : undefined))
+    return Promise.resolve(
+      context.getTools(Array.isArray(fromOrigins) && fromOrigins.length ? { fromOrigins } : undefined),
+    )
       .then((result) => {
         const list = Array.isArray(result) ? result : (result && result.tools) || [];
         return {

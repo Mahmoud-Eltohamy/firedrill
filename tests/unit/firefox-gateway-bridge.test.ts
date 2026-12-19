@@ -101,7 +101,10 @@ test("bridge pushes the live registry and serves gateway tool calls", async () =
   await bridge.start();
   await bridge.pushRegistry();
 
-  const health = (await (await fetch(`${gateway.bridgeUrl}/health`)).json()) as { tools: number; connected: boolean };
+  const health = (await (await fetch(`${gateway.bridgeUrl}/health`)).json()) as {
+    tools: number;
+    connected: boolean;
+  };
   assert.equal(health.tools, 1);
 
   const listed = await gateway.handleMcpLine(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }));

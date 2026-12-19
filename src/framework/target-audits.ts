@@ -64,10 +64,7 @@ export async function runSiteDrillAgainstTarget(
   return findings;
 }
 
-export async function runStandardsAuditAgainstTarget(
-  baseUrl: string,
-  variant: Variant,
-): Promise<Finding[]> {
+export async function runStandardsAuditAgainstTarget(baseUrl: string, variant: Variant): Promise<Finding[]> {
   const llmsText = await fetchText(`${baseUrl}/llms.txt?variant=${variant}`);
   const ardManifest = await fetchJson(`${baseUrl}/.well-known/ard.json?variant=${variant}`);
   const robotsText = await fetchText(`${baseUrl}/robots.txt?variant=${variant}`);
@@ -155,9 +152,7 @@ export async function runStandardsAuditAgainstTarget(
       layoutIssues.length === 0
         ? "The page reserves space for visual content in a way that reduces layout instability."
         : "The page includes visual content that could shift the layout for an agent or user.",
-      layoutIssues.length === 0
-        ? ["No obvious layout-shift risk markers found on the page."]
-        : layoutIssues,
+      layoutIssues.length === 0 ? ["No obvious layout-shift risk markers found on the page."] : layoutIssues,
       "Reserve image space with width and height or equivalent intrinsic sizing so elements do not move after the page renders.",
     ),
   ];

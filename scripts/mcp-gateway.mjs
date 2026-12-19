@@ -8,7 +8,6 @@
 // Everything dependency-free, Node builtins only. Diagnostics go to stderr so
 // stdout stays a clean JSON-RPC channel.
 import http from "node:http";
-import path from "node:path";
 import readline from "node:readline";
 import { pathToFileURL } from "node:url";
 
@@ -32,9 +31,7 @@ function parseArgs(argv) {
     } else if (arg === "--host" || arg.startsWith("--host=")) {
       options.host = arg.includes("=") ? arg.slice(arg.indexOf("=") + 1) : argv[(i += 1)];
     } else if (arg === "--timeout" || arg.startsWith("--timeout=")) {
-      options.timeoutMs = Number(
-        arg.includes("=") ? arg.slice(arg.indexOf("=") + 1) : argv[(i += 1)],
-      );
+      options.timeoutMs = Number(arg.includes("=") ? arg.slice(arg.indexOf("=") + 1) : argv[(i += 1)]);
     }
   }
   return options;
@@ -56,7 +53,11 @@ function stringifyOutput(output) {
 
 // Keeps the JSON-RPC, request-queue and registry logic free of the process
 // entry point so a test can drive it without spawning a child process.
-export function createGateway({ host = DEFAULT_HOST, port = DEFAULT_PORT, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+export function createGateway({
+  host = DEFAULT_HOST,
+  port = DEFAULT_PORT,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+} = {}) {
   let registry = { frameUrl: "", tools: [] };
   let lastPollAt = 0;
   let server = null;
@@ -332,7 +333,7 @@ export function createGateway({ host = DEFAULT_HOST, port = DEFAULT_PORT, timeou
 
       for (const waiter of pollWaiters.splice(0)) {
         if (waiter.timer) clearTimeout(waiter.timer);
-        resolve && waiter.resolve(null);
+        waiter.resolve(null);
       }
 
       for (const [, settle] of pendingCalls) {

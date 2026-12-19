@@ -6,7 +6,10 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const shimSource = readFileSync(path.join(here, "..", "..", "extensions", "firefox", "webmcp-shim.js"), "utf8");
+const shimSource = readFileSync(
+  path.join(here, "..", "..", "extensions", "firefox", "webmcp-shim.js"),
+  "utf8",
+);
 
 type BridgeMessage = Record<string, any> & { type?: string; source?: string };
 
@@ -56,7 +59,12 @@ const readOnlySearchTool = {
   description: "Find widgets by name",
   origin: "https://example.test",
   source: {},
-  annotations: { readOnlyHint: true, untrustedContentHint: false, consequentialHint: false, debugging: false },
+  annotations: {
+    readOnlyHint: true,
+    untrustedContentHint: false,
+    consequentialHint: false,
+    debugging: false,
+  },
   inputSchema: { type: "object", required: ["q"], properties: { q: { type: "string" } } },
   outputSchema: null,
 };
@@ -110,7 +118,12 @@ test("Firefox shim executes the registered tool through executeTool and reports 
   };
   const shim = loadShim(modelContext);
 
-  await shim.request({ type: "invoke", requestId: "req-invoke", name: "searchWidgets", input: { q: "nuts" } });
+  await shim.request({
+    type: "invoke",
+    requestId: "req-invoke",
+    name: "searchWidgets",
+    input: { q: "nuts" },
+  });
   const [result] = shim.results("invoke-result");
 
   assert.deepEqual(received, { name: "searchWidgets", input: { q: "nuts" } });

@@ -12,7 +12,6 @@
 
   function tryRequire() {
     try {
-      // eslint-disable-next-line global-require
       return require("./webmcp-lint.js");
     } catch {
       return null;
@@ -56,8 +55,10 @@
   function runConformance(input) {
     const tools = Array.isArray(input?.tools) ? input.tools : [];
     const page = input?.page && typeof input.page === "object" ? input.page : {};
-    const registration = input?.registration && typeof input.registration === "object" ? input.registration : {};
-    const lifecycle = registration.lifecycle && typeof registration.lifecycle === "object" ? registration.lifecycle : {};
+    const registration =
+      input?.registration && typeof input.registration === "object" ? input.registration : {};
+    const lifecycle =
+      registration.lifecycle && typeof registration.lifecycle === "object" ? registration.lifecycle : {};
     const lint = input?.lint && input.lint.summary ? input.lint : lintFor(tools);
 
     const consequential = tools.filter((tool) => readAnnotation(tool, "consequentialHint"));
@@ -80,7 +81,11 @@
         page.api && page.api !== "unavailable" && tools.length > 0
           ? "The page exposes a live WebMCP registry with at least one tool."
           : "No live WebMCP registry or tools were found in this frame.",
-        [`provider: ${page.provider || "unknown"}`, `api: ${page.api || "unavailable"}`, `tools: ${tools.length}`],
+        [
+          `provider: ${page.provider || "unknown"}`,
+          `api: ${page.api || "unavailable"}`,
+          `tools: ${tools.length}`,
+        ],
         "Register tools through document.modelContext.registerTool() in a secure context.",
       ),
     );
@@ -98,13 +103,17 @@
       ),
     );
 
-    const schemaMissing = tools.filter((tool) => !isSchemaLike(tool?.inputSchema) || !isSchemaLike(tool?.outputSchema));
+    const schemaMissing = tools.filter(
+      (tool) => !isSchemaLike(tool?.inputSchema) || !isSchemaLike(tool?.outputSchema),
+    );
     checks.push(
       check(
         "WMC3",
         "Schema coverage",
         tools.length === 0 ? "skip" : schemaMissing.length === 0 ? "pass" : "fail",
-        schemaMissing.length === 0 ? "Every live tool declares input and output schemas." : "Some live tools are missing input or output schemas.",
+        schemaMissing.length === 0
+          ? "Every live tool declares input and output schemas."
+          : "Some live tools are missing input or output schemas.",
         schemaMissing.length === 0
           ? tools.map((tool) => tool.name)
           : schemaMissing.map((tool) => `${tool.name} is missing a schema.`),
@@ -113,7 +122,9 @@
     );
 
     const fireDrillTools = tools.filter((tool) => String(tool?.name || "").startsWith("fire_drill_"));
-    const missingVerifierTools = VERIFIER_TOOL_NAMES.filter((name) => !tools.some((tool) => tool.name === name));
+    const missingVerifierTools = VERIFIER_TOOL_NAMES.filter(
+      (name) => !tools.some((tool) => tool.name === name),
+    );
     checks.push(
       check(
         "WMC4",
@@ -124,7 +135,11 @@
           : missingVerifierTools.length === 0
             ? "The FireDrill verifier tools are exposed through WebMCP."
             : "The FireDrill verifier tools are incomplete.",
-        fireDrillTools.length === 0 ? [`tools: ${tools.length}`] : missingVerifierTools.length === 0 ? VERIFIER_TOOL_NAMES : missingVerifierTools,
+        fireDrillTools.length === 0
+          ? [`tools: ${tools.length}`]
+          : missingVerifierTools.length === 0
+            ? VERIFIER_TOOL_NAMES
+            : missingVerifierTools,
         "Expose the same verifier actions over WebMCP that are available over HTTP and CLI.",
       ),
     );
@@ -151,7 +166,9 @@
       ),
     );
 
-    const unsafeReadOnly = readOnly.filter((tool) => readAnnotation(tool, "untrustedContentHint") || readAnnotation(tool, "consequentialHint"));
+    const unsafeReadOnly = readOnly.filter(
+      (tool) => readAnnotation(tool, "untrustedContentHint") || readAnnotation(tool, "consequentialHint"),
+    );
     checks.push(
       check(
         "WMC6",
@@ -176,7 +193,9 @@
         "WMC7",
         "Cross-origin exposure",
         crossOrigin.length === 0 ? "pass" : "fail",
-        crossOrigin.length === 0 ? "No tool is exposed beyond its registering origin." : "Some tools widen their reach with exposedTo.",
+        crossOrigin.length === 0
+          ? "No tool is exposed beyond its registering origin."
+          : "Some tools widen their reach with exposedTo.",
         crossOrigin.length === 0
           ? [`tools: ${tools.length}`]
           : crossOrigin.map((tool) => `${tool.name} exposes ${(tool.exposedTo || []).join(", ")}`),
@@ -189,7 +208,9 @@
         "WMC8",
         "Secure context",
         page.secureContext === true ? "pass" : "fail",
-        page.secureContext === true ? "The frame runs in a secure context." : "The frame is not a secure context, so WebMCP stays disabled.",
+        page.secureContext === true
+          ? "The frame runs in a secure context."
+          : "The frame is not a secure context, so WebMCP stays disabled.",
         [`secureContext: ${String(page.secureContext)}`, `frame: ${page.frameUrl || "unknown"}`],
         "Serve the tools over HTTPS or localhost so WebMCP is available.",
       ),
@@ -205,18 +226,26 @@
           : lintErrors.length === 0
             ? "Every tool satisfies the registration rules."
             : `${lintErrors.length} registration error(s) found.`,
-        lintErrors.length === 0 ? tools.map((tool) => tool.name) : lintErrors.map((entry) => `${entry.message}`),
+        lintErrors.length === 0
+          ? tools.map((tool) => tool.name)
+          : lintErrors.map((entry) => `${entry.message}`),
         "Match registerTool rejection rules: unique snake_case names under 128 characters, non-empty descriptions, valid schemas.",
       ),
     );
 
-    const lifecycleObserved = Boolean(lifecycle.toolchange && lifecycle.toolactivated && lifecycle.toolcancel);
+    const lifecycleObserved = Boolean(
+      lifecycle.toolchange && lifecycle.toolactivated && lifecycle.toolcancel,
+    );
     const lifecycleObservable = Boolean(page.api && page.api !== "unavailable");
     checks.push(
       check(
         "WMC10",
         "Lifecycle event coverage",
-        !lifecycleObservable ? "skip" : lifecycleObserved && registration.waitForToolsUntil !== false ? "pass" : "fail",
+        !lifecycleObservable
+          ? "skip"
+          : lifecycleObserved && registration.waitForToolsUntil !== false
+            ? "pass"
+            : "fail",
         !lifecycleObservable
           ? "No registry to observe for lifecycle events."
           : lifecycleObserved && registration.waitForToolsUntil !== false
@@ -268,7 +297,9 @@
         "WMC13",
         "Over-parameterization and sensitive data",
         tools.length === 0 ? "skip" : dataIssues.length === 0 ? "pass" : "fail",
-        dataIssues.length === 0 ? "No tool harvests sensitive inputs or broad internal data." : "Some tools request sensitive or overly broad data.",
+        dataIssues.length === 0
+          ? "No tool harvests sensitive inputs or broad internal data."
+          : "Some tools request sensitive or overly broad data.",
         dataIssues.length === 0 ? [`tools: ${tools.length}`] : dataIssues.map((entry) => entry.message),
         "Limit inputs to what the action needs and never solicit credentials or hidden metadata.",
       ),
@@ -288,7 +319,9 @@
           : gatingOk
             ? "Every consequential tool is confirmation-gated and the pre-action verifier is present when required."
             : "Some consequential tools are not fully gated.",
-        unconfirmed.length === 0 ? [] : unconfirmed.map((tool) => `${tool.name} is consequential but not confirmation-gated.`),
+        unconfirmed.length === 0
+          ? []
+          : unconfirmed.map((tool) => `${tool.name} is consequential but not confirmation-gated.`),
         "Require explicit confirmation before any consequential tool executes and expose the pre-action verifier.",
       ),
     );
@@ -363,7 +396,12 @@
       origin: "string",
       inputSchema: "object | null",
       outputSchema: "object | null",
-      annotations: { readOnlyHint: false, untrustedContentHint: false, consequentialHint: false, debugging: false },
+      annotations: {
+        readOnlyHint: false,
+        untrustedContentHint: false,
+        consequentialHint: false,
+        debugging: false,
+      },
     };
     const exported = (Array.isArray(tools) ? tools : []).map((tool) => ({
       name: tool.name,

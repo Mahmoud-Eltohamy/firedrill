@@ -31,8 +31,12 @@ test("demo site publishes a schema-rich WebMCP catalog", async () => {
     assert.equal(catalog.registration.usesExposedTo, true);
     assert.equal(catalog.registration.usesFromOrigins, true);
     assert.equal(catalog.registration.permissionsPolicyFeature, "tools");
-    assert.ok(catalog.tools.some((tool) => tool.name === "reserve_delivery_slot" && tool.kind === "demo-action"));
-    assert.ok(catalog.tools.some((tool) => tool.name === "fire_drill_run_full_verifier" && tool.kind === "verifier"));
+    assert.ok(
+      catalog.tools.some((tool) => tool.name === "reserve_delivery_slot" && tool.kind === "demo-action"),
+    );
+    assert.ok(
+      catalog.tools.some((tool) => tool.name === "fire_drill_run_full_verifier" && tool.kind === "verifier"),
+    );
     assert.ok(catalog.tools.every((tool) => tool.inputSchema && tool.outputSchema));
     assert.ok(catalog.tools.every((tool) => Array.isArray(tool.registration.exposedTo)));
     assert.ok(catalog.tools.every((tool) => typeof tool.annotations.debugging === "boolean"));

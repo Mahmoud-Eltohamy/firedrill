@@ -97,11 +97,11 @@ FireDrill is designed as open-source infrastructure for evaluating whether AI ag
 
 ## Plain-language view
 
-| Question | Short answer |
-| --- | --- |
-| What is this project? | An open-source verification framework for AI reliability, security, and validation on agent-facing websites |
-| Who is it for? | Reviewers, engineers, researchers, browser teams, and program stakeholders who need evidence instead of assumptions |
-| How does it prove value? | It ships both a passing demo and a failing demo, then produces browser-visible and file-based evidence from the same checks |
+| Question                              | Short answer                                                                                                                |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| What is this project?                 | An open-source verification framework for AI reliability, security, and validation on agent-facing websites                 |
+| Who is it for?                        | Reviewers, engineers, researchers, browser teams, and program stakeholders who need evidence instead of assumptions         |
+| How does it prove value?              | It ships both a passing demo and a failing demo, then produces browser-visible and file-based evidence from the same checks |
 | Why does the Firefox workflow matter? | It lets people inspect the extension, page state, and findings in a real browser instead of relying only on terminal output |
 
 ## AI safety and fairness

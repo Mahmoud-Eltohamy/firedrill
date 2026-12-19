@@ -146,4 +146,3 @@ The add-on package is validated alongside the WebMCP surface:
 - `FFX2` manifest permissions and MV3 runtime wiring
 - `FFX3` WebMCP IDE wiring — MAIN-world shim + vendored polyfill at `document_start`, isolated relay, gecko id
 - `FFX4` MCP gateway bridge wiring — the background loads the gateway bridge module
-

@@ -45,10 +45,7 @@ test.describe("@component WebMCP shim vs polyfill", () => {
           }
         };
         window.addEventListener("message", onMessage);
-        window.postMessage(
-          { source: "fire-drill-request", type: "snapshot", requestId: "t-snapshot" },
-          "*",
-        );
+        window.postMessage({ source: "fire-drill-request", type: "snapshot", requestId: "t-snapshot" }, "*");
         setTimeout(() => resolve(null), 3000);
       });
     })) as BridgeSnapshot;
@@ -106,7 +103,12 @@ test.describe("@component WebMCP shim vs polyfill", () => {
         description: "A tool registered after boot.",
         inputSchema: { type: "object" },
         outputSchema: { type: "object" },
-        annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: false, debugging: false },
+        annotations: {
+          readOnlyHint: true,
+          consequentialHint: false,
+          untrustedContentHint: false,
+          debugging: false,
+        },
         execute: () => ({ ok: true }),
       }),
     );

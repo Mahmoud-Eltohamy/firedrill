@@ -1,7 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { startTestDemoServer, demoUrl } from "../helpers/demo-server";
 import { startStaticServer } from "../helpers/static-server";
-import { createBrowserMock } from "../helpers/browser-mock";
 import { openPopup } from "../helpers/popup-harness";
 import {
   startTestGateway,

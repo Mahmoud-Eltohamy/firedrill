@@ -37,7 +37,12 @@
       }
 
       body {
-        font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Arial,
+          sans-serif;
         margin: 0;
         width: 380px;
         max-height: 600px;
@@ -566,12 +571,30 @@
     </header>
 
     <div role="tablist" aria-label="Fire Drill sections">
-      <button role="tab" id="tab-audit" aria-controls="panel-audit" aria-selected="true" tabindex="0">Audit</button>
-      <button role="tab" id="tab-tools" aria-controls="panel-tools" aria-selected="false" tabindex="-1">Tools</button>
-      <button role="tab" id="tab-events" aria-controls="panel-events" aria-selected="false" tabindex="-1">Events</button>
-      <button role="tab" id="tab-author" aria-controls="panel-author" aria-selected="false" tabindex="-1">Author</button>
-      <button role="tab" id="tab-conformance" aria-controls="panel-conformance" aria-selected="false" tabindex="-1">Conformance</button>
-      <button role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1">Settings</button>
+      <button role="tab" id="tab-audit" aria-controls="panel-audit" aria-selected="true" tabindex="0">
+        Audit
+      </button>
+      <button role="tab" id="tab-tools" aria-controls="panel-tools" aria-selected="false" tabindex="-1">
+        Tools
+      </button>
+      <button role="tab" id="tab-events" aria-controls="panel-events" aria-selected="false" tabindex="-1">
+        Events
+      </button>
+      <button role="tab" id="tab-author" aria-controls="panel-author" aria-selected="false" tabindex="-1">
+        Author
+      </button>
+      <button
+        role="tab"
+        id="tab-conformance"
+        aria-controls="panel-conformance"
+        aria-selected="false"
+        tabindex="-1"
+      >
+        Conformance
+      </button>
+      <button role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1">
+        Settings
+      </button>
     </div>
 
     <section role="tabpanel" id="panel-audit" aria-labelledby="tab-audit" tabindex="0">
@@ -611,14 +634,17 @@
         <button class="secondary tiny" id="clear-events">Clear view</button>
       </div>
       <div class="row">
-        <span class="muted">Lifecycle console: toolchange, toolactivated, toolcancel, plus captured execute errors.</span>
+        <span class="muted"
+          >Lifecycle console: toolchange, toolactivated, toolcancel, plus captured execute errors.</span
+        >
       </div>
       <div class="timeline" id="timeline"></div>
     </section>
 
     <section role="tabpanel" id="panel-author" aria-labelledby="tab-author" tabindex="0" hidden>
       <label class="field" for="author-tool">Tool definition (JSON)</label>
-      <textarea id="author-tool" rows="12" spellcheck="false" aria-label="WebMCP tool definition JSON">{
+      <textarea id="author-tool" rows="12" spellcheck="false" aria-label="WebMCP tool definition JSON">
+{
   "name": "reserve_delivery_slot",
   "title": "Reserve a delivery slot",
   "description": "Hold a delivery slot for the current cart. Requires explicit confirmation before it runs.",
@@ -686,7 +712,12 @@
       <hr style="border: 0; border-top: 1px solid var(--border); margin: 1rem 0 0.25rem" />
 
       <label class="field" for="gateway-url">Local MCP gateway URL</label>
-      <input type="text" id="gateway-url" placeholder="http://127.0.0.1:8765" aria-label="Local MCP gateway URL" />
+      <input
+        type="text"
+        id="gateway-url"
+        placeholder="http://127.0.0.1:8765"
+        aria-label="Local MCP gateway URL"
+      />
       <div class="row" style="margin-top: 0.5rem">
         <button id="gateway-connect">Connect</button>
         <button class="secondary" id="gateway-disconnect">Disconnect</button>
@@ -696,7 +727,13 @@
     </section>
 
     <div class="modal-backdrop" id="confirm-modal" hidden>
-      <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-body">
+      <div
+        class="modal"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="confirm-title"
+        aria-describedby="confirm-body"
+      >
         <h2 id="confirm-title">Confirm consequential tool</h2>
         <p id="confirm-body"></p>
         <div class="controls">

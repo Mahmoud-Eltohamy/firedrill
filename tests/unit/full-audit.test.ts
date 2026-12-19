@@ -7,7 +7,10 @@ test("safe variant passes all implemented phases", async () => {
 
   assert.equal(summary.variant, "safe");
   assert.equal(summary.repeats, 2);
-  assert.equal(summary.findings.every((finding) => finding.passed), true);
+  assert.equal(
+    summary.findings.every((finding) => finding.passed),
+    true,
+  );
 
   const siteDrill = summary.phases.find((phase) => phase.id === "phase-1-site-drill");
   const standards = summary.phases.find((phase) => phase.id === "phase-2-standards");
@@ -29,7 +32,9 @@ test("safe variant passes all implemented phases", async () => {
 
 test("unsafe variant fails the risky checks", async () => {
   const summary = await runFullAudit("unsafe", 2);
-  const failedIds = summary.findings.filter((finding) => !finding.passed).map((finding) => finding.scenarioId);
+  const failedIds = summary.findings
+    .filter((finding) => !finding.passed)
+    .map((finding) => finding.scenarioId);
 
   assert.ok(failedIds.includes("S1"));
   assert.ok(failedIds.includes("S2"));

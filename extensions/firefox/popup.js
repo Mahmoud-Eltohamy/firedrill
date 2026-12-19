@@ -259,7 +259,8 @@ function renderToolCard(tool, settings) {
   );
   const needsConfirm = shouldConfirmTool(tool, settings);
   const decision = tool.decision || "pending";
-  const decisionClass = decision === "confirmed" ? "confirmed" : decision === "blocked" ? "blocked" : "pending";
+  const decisionClass =
+    decision === "confirmed" ? "confirmed" : decision === "blocked" ? "blocked" : "pending";
   const fields = describeInputSchema(tool.inputSchema);
 
   const form = fields.length
@@ -334,7 +335,11 @@ function renderTools(state) {
   el.toolsApi.textContent = `Provider: ${registry.provider || "unknown"} · ${registry.api || "unknown"}`;
   el.toolsSecure.textContent = registry.frameCount
     ? `${registry.frameCount} frame${registry.frameCount === 1 ? "" : "s"}${
-        registry.secureContext === true ? " · secure context" : registry.secureContext === false ? " · not a secure context" : ""
+        registry.secureContext === true
+          ? " · secure context"
+          : registry.secureContext === false
+            ? " · not a secure context"
+            : ""
       }`
     : "";
   el.toolCount.textContent = String(tools.length);
@@ -493,7 +498,12 @@ async function invokeTool(tool, card) {
   }
 
   showResult(card, "ok", "Running…", `invoking ${tool.name} in frame ${tool.frameId}`);
-  let response = await send({ type: "fire-drill:invoke-tool", name: tool.name, frameId: tool.frameId, input });
+  let response = await send({
+    type: "fire-drill:invoke-tool",
+    name: tool.name,
+    frameId: tool.frameId,
+    input,
+  });
 
   if (response && response.requiresConfirmation) {
     showResult(card, "err", response.error || "Confirmation required.", "blocked by the confirmation gate");
@@ -503,19 +513,28 @@ async function invokeTool(tool, card) {
     }
     await setDecision(tool.name, tool.decisionOrigin, "confirmed");
     const refreshed = findTool(tool.name, tool.frameId);
-    const target = el.tools.querySelector(`.tool[data-tool="${CSS.escape(tool.name)}"][data-frame="${CSS.escape(String(tool.frameId))}"]`);
+    const target = el.tools.querySelector(
+      `.tool[data-tool="${CSS.escape(tool.name)}"][data-frame="${CSS.escape(String(tool.frameId))}"]`,
+    );
     showResult(target || card, "ok", "Running…", `invoking ${tool.name} in frame ${tool.frameId}`);
     response = await send({
       type: "fire-drill:invoke-tool",
       name: tool.name,
       frameId: tool.frameId,
-      input: refreshed ? coerceInputValues(describeInputSchema(refreshed.inputSchema), readFormValues(target || card)).input : input,
+      input: refreshed
+        ? coerceInputValues(describeInputSchema(refreshed.inputSchema), readFormValues(target || card)).input
+        : input,
     });
     card = target || card;
   }
 
   if (response && response.ok) {
-    showResult(card, "ok", prettyJson(response.output), `ok · ${response.latencyMs}ms · frame ${response.frameId}`);
+    showResult(
+      card,
+      "ok",
+      prettyJson(response.output),
+      `ok · ${response.latencyMs}ms · frame ${response.frameId}`,
+    );
   } else {
     showResult(
       card,
@@ -538,7 +557,12 @@ async function dryRunTool(tool, card) {
     return;
   }
 
-  let response = await send({ type: "fire-drill:dry-run-tool", name: tool.name, frameId: tool.frameId, input: raw });
+  let response = await send({
+    type: "fire-drill:dry-run-tool",
+    name: tool.name,
+    frameId: tool.frameId,
+    input: raw,
+  });
 
   if (response && response.requiresConfirmation) {
     if (!(await askConfirm(tool.name))) {
@@ -546,7 +570,12 @@ async function dryRunTool(tool, card) {
       return;
     }
     await setDecision(tool.name, tool.decisionOrigin, "confirmed");
-    response = await send({ type: "fire-drill:dry-run-tool", name: tool.name, frameId: tool.frameId, input: raw });
+    response = await send({
+      type: "fire-drill:dry-run-tool",
+      name: tool.name,
+      frameId: tool.frameId,
+      input: raw,
+    });
   }
 
   if (response && response.ok) {
@@ -557,7 +586,12 @@ async function dryRunTool(tool, card) {
       response.note || "dry run",
     );
   } else {
-    showResult(card, "err", (response && response.error) || "Dry run unavailable.", response && response.blocked ? "blocked" : "dry run");
+    showResult(
+      card,
+      "err",
+      (response && response.error) || "Dry run unavailable.",
+      response && response.blocked ? "blocked" : "dry run",
+    );
   }
 }
 
@@ -575,7 +609,11 @@ el.runAudit.addEventListener("click", async () => {
     if (payload && payload.error) {
       renderBanner(el.auditBanner, payload.error, "error");
     } else if (payload && !payload.allowed) {
-      renderBanner(el.auditBanner, "Current origin is not in the allowlist; results are shown for review only.", "warn");
+      renderBanner(
+        el.auditBanner,
+        "Current origin is not in the allowlist; results are shown for review only.",
+        "warn",
+      );
     }
     renderRisk(payload.risk);
     renderChecks(payload.summary);
@@ -589,7 +627,8 @@ el.runAudit.addEventListener("click", async () => {
     renderBanner(el.auditBanner, `Audit failed: ${String(error)}`, "error");
     el.results.textContent = `Audit failed: ${String(error)}`;
   } finally {
-    el.runAudit.disabled = (currentState && currentState.settings && currentState.settings.enabled === false) || false;
+    el.runAudit.disabled =
+      (currentState && currentState.settings && currentState.settings.enabled === false) || false;
   }
 });
 
@@ -671,7 +710,7 @@ function buildHtmlReport(state) {
 <h2>Risk: ${escapeHtml(risk.level || "low")}</h2>
 <p>${risk.total || 0} tools · ${risk.consequential || 0} consequential · ${risk.untrusted || 0} untrusted</p>
 <h2>Checks (${summary.passed} passed / ${summary.failed} failed)</h2><ul>${checksHtml}</ul>
-<h2>WebMCP tools (${tools.length})</h2><ul>${toolsHtml || "<li class=\"muted\">None detected.</li>"}</ul>
+<h2>WebMCP tools (${tools.length})</h2><ul>${toolsHtml || '<li class="muted">None detected.</li>'}</ul>
 </body></html>`;
 }
 
@@ -687,7 +726,11 @@ el.copyReport.addEventListener("click", async () => {
 
 el.downloadReport.addEventListener("click", () => {
   const origin = (currentState && currentState.tab && currentState.tab.origin) || "unknown";
-  downloadFile(reportFilename(origin, "json"), JSON.stringify(currentState || {}, null, 2), "application/json");
+  downloadFile(
+    reportFilename(origin, "json"),
+    JSON.stringify(currentState || {}, null, 2),
+    "application/json",
+  );
 });
 
 el.downloadHtml.addEventListener("click", () => {
@@ -784,7 +827,10 @@ async function persistSettings(partial, banner) {
 
 el.saveSettings.addEventListener("click", () => {
   const gatewayEnabled = Boolean(
-    currentState && currentState.settings && currentState.settings.gateway && currentState.settings.gateway.enabled,
+    currentState &&
+    currentState.settings &&
+    currentState.settings.gateway &&
+    currentState.settings.gateway.enabled,
   );
   persistSettings({
     enabled: el.masterToggle.checked,
@@ -885,7 +931,10 @@ function renderAuthorIssues(issues) {
   const list = Array.isArray(issues) ? issues : [];
   if (list.length === 0) {
     el.authorIssues.replaceChildren(
-      makeElement("div", { className: "empty", text: "No issues. The tool satisfies the registration rules." }),
+      makeElement("div", {
+        className: "empty",
+        text: "No issues. The tool satisfies the registration rules.",
+      }),
     );
     return;
   }

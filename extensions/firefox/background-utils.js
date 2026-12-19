@@ -45,7 +45,9 @@
 
   function summarizeToolRisk(tools) {
     const list = Array.isArray(tools) ? tools : [];
-    const consequential = list.filter((tool) => tool.annotations && tool.annotations.consequentialHint).length;
+    const consequential = list.filter(
+      (tool) => tool.annotations && tool.annotations.consequentialHint,
+    ).length;
     const untrusted = list.filter((tool) => tool.annotations && tool.annotations.untrustedContentHint).length;
 
     let level = "low";

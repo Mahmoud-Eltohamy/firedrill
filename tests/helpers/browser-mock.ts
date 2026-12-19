@@ -50,16 +50,18 @@ function resolveRuntimeMessage(mock: BrowserMock, message: Record<string, unknow
   if (type === "fire-drill:save-settings") {
     return mock.state && typeof mock.state === "object" && "settings" in mock.state
       ? (mock.state as Record<string, unknown>).settings
-      : mock.responses.settings ?? {};
+      : (mock.responses.settings ?? {});
   }
   if (type === "fire-drill:gateway-status") {
-    return mock.responses["fire-drill:gateway-status"] ?? {
-      running: false,
-      status: "idle",
-      url: "",
-      pushes: 0,
-      calls: 0,
-    };
+    return (
+      mock.responses["fire-drill:gateway-status"] ?? {
+        running: false,
+        status: "idle",
+        url: "",
+        pushes: 0,
+        calls: 0,
+      }
+    );
   }
   if (type in mock.responses) {
     return mock.responses[type];
@@ -89,7 +91,10 @@ function resolveCall(mock: BrowserMock, namespace: string, method: string, args:
 // Installs a `browser`/`chrome` mock into the page before any script runs. The
 // real extension scripts (`popup.js`, `content-script.js`) call `browser.*`
 // directly, so this lets Playwright drive them without a live Firefox add-on.
-export async function installBrowserMock(page: Page, mock: BrowserMock = createBrowserMock()): Promise<BrowserMock> {
+export async function installBrowserMock(
+  page: Page,
+  mock: BrowserMock = createBrowserMock(),
+): Promise<BrowserMock> {
   await page.exposeFunction("__fdDispatch", (namespace: string, method: string, args: unknown[]) => {
     mock.calls.push({ namespace, method, args });
     return resolveCall(mock, namespace, method, args);

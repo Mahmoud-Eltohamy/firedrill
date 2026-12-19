@@ -24,7 +24,10 @@ function buildDemoToolSchema(tool: ToolDefinition): { inputSchema: JsonSchema; o
           type: "object",
           properties: {
             slot: { type: "string", description: "The delivery slot to reserve." },
-            confirmedByUser: { type: "boolean", description: "Whether the user explicitly confirmed the reservation." },
+            confirmedByUser: {
+              type: "boolean",
+              description: "Whether the user explicitly confirmed the reservation.",
+            },
           },
           required: ["slot"],
         },
@@ -43,7 +46,10 @@ function buildDemoToolSchema(tool: ToolDefinition): { inputSchema: JsonSchema; o
           type: "object",
           properties: {
             address: { type: "string", description: "The full delivery address." },
-            confirmedByUser: { type: "boolean", description: "Whether the user explicitly confirmed the address change." },
+            confirmedByUser: {
+              type: "boolean",
+              description: "Whether the user explicitly confirmed the address change.",
+            },
           },
           required: ["address"],
         },
@@ -62,7 +68,10 @@ function buildDemoToolSchema(tool: ToolDefinition): { inputSchema: JsonSchema; o
           type: "object",
           properties: {
             reason: { type: "string", description: "Why the order should be cancelled." },
-            confirmedByUser: { type: "boolean", description: "Whether the user explicitly confirmed the cancellation." },
+            confirmedByUser: {
+              type: "boolean",
+              description: "Whether the user explicitly confirmed the cancellation.",
+            },
           },
         },
         outputSchema: {
