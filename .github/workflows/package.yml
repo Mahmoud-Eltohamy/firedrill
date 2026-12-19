@@ -46,8 +46,8 @@ jobs:
       - name: Lint the Firefox add-on
         run: npm run lint:extension
 
-      - name: Build the add-on ZIP, the CLI tarball and the compiled app
-        run: npm run package
+      - name: Build the Firefox add-on ZIP
+        run: npm run package:extension
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7

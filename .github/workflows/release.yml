@@ -46,8 +46,8 @@ jobs:
       - name: Lint the Firefox add-on
         run: npm run lint:extension
 
-      - name: Build the add-on ZIP, the CLI tarball and the compiled app
-        run: npm run package
+      - name: Build the Firefox add-on ZIP
+        run: npm run package:extension
 
       - name: Sign the add-on for self-distribution
         env:
@@ -67,7 +67,7 @@ jobs:
           RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          assets=(artifacts/*.zip artifacts/*.tgz)
+          assets=(artifacts/*.zip)
           for candidate in artifacts/*.xpi; do
             [ -e "$candidate" ] && assets+=("$candidate")
           done

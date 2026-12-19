@@ -217,7 +217,7 @@ export function createGateway({
           return ok(id, {
             protocolVersion: "2024-11-05",
             capabilities: { tools: {} },
-            serverInfo: { name: "fire-drill-webmcp-gateway", version: "0.1.0" },
+            serverInfo: { name: "fire-drill-webmcp-gateway", version: "0.5.0" },
           });
         case "tools/list":
           return ok(id, { tools: listTools() });

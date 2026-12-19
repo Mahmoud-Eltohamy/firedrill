@@ -8,7 +8,7 @@ import type { Variant } from "./framework/types";
 
 const program = new Command();
 
-program.name("fire-drill").description("Local demo CLI for the Fire Drill MVP").version("0.1.0");
+program.name("fire-drill").description("Local demo CLI for the Fire Drill MVP").version("0.5.0");
 
 program
   .command("serve")
