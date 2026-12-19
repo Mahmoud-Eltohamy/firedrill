@@ -6,8 +6,7 @@ import { repoRoot } from "../helpers/paths";
 
 // End-to-end coverage of the demo web app (src/demo/site.ts): the checkout page
 // itself, every discovery/verifier HTTP surface, real verifier execution, and
-// the in-page WebMCP bootstrap. Runs against the real server on chromium and
-// firefox.
+// the in-page WebMCP bootstrap. Runs against the real server in Firefox.
 
 const polyfillSource = readFileSync(
   path.join(repoRoot, "extensions", "firefox", "vendor", "webmcp-polyfill.js"),

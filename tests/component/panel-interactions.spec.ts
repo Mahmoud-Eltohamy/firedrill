@@ -449,6 +449,20 @@ test.describe("@component panel interactions", () => {
     }
   });
 
+  test("renders tool cards with risk badges and schema form fields", async ({ page }) => {
+    const harness = await openPopup(page, { server, mock: buildMock() });
+    try {
+      await page.click("#tab-tools");
+      const card = page.locator(".tool[data-tool='reserve_delivery_slot']");
+      await expect(card).toBeVisible();
+      await expect(card.locator(".badge.consequential")).toHaveText("consequential");
+      await expect(card.locator("[data-field='slot']")).toBeVisible();
+      await expect(page.locator("#tool-count")).toHaveText("2");
+    } finally {
+      await harness.close();
+    }
+  });
+
   test("blocks and unblocks a tool decision", async ({ page }) => {
     const harness = await openPopup(page, { server, mock: buildMock() });
     try {
