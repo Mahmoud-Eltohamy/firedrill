@@ -983,8 +983,7 @@ export async function startDemoServer(requestedPort = 0): Promise<DemoServerHand
 
     server.once("error", onError);
     server.once("listening", onListening);
-    // Containers have to bind all interfaces; everything else stays loopback.
-    server.listen(requestedPort, process.env.FIRE_DRILL_HOST ?? "127.0.0.1");
+    server.listen(requestedPort, "127.0.0.1");
   });
 
   const address = server.address();
