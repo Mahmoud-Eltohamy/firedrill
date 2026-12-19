@@ -55,6 +55,11 @@ const el = {
   exportJson: document.getElementById("export-json"),
   exportHtml: document.getElementById("export-html"),
   exportTs: document.getElementById("export-ts"),
+  gatewayUrl: document.getElementById("gateway-url"),
+  gatewayConnect: document.getElementById("gateway-connect"),
+  gatewayDisconnect: document.getElementById("gateway-disconnect"),
+  gatewayStatus: document.getElementById("gateway-status"),
+  gatewayDetail: document.getElementById("gateway-detail"),
 };
 
 let currentState = null;
@@ -306,6 +311,9 @@ function renderSettings(settings) {
   el.confirmAll.checked = value.confirmAllConsequential !== false;
   el.overlayToggle.checked = Boolean(value.overlay);
   el.allowlist.value = value.allowlist || "";
+  if (!el.gatewayUrl.value && value.gateway && value.gateway.url) {
+    el.gatewayUrl.value = value.gateway.url;
+  }
   el.runAudit.disabled = value.enabled === false;
 }
 
@@ -666,11 +674,15 @@ async function persistSettings(partial, banner) {
 }
 
 el.saveSettings.addEventListener("click", () => {
+  const gatewayEnabled = Boolean(
+    currentState && currentState.settings && currentState.settings.gateway && currentState.settings.gateway.enabled,
+  );
   persistSettings({
     enabled: el.masterToggle.checked,
     confirmAllConsequential: el.confirmAll.checked,
     overlay: el.overlayToggle.checked,
     allowlist: el.allowlist.value,
+    gateway: { enabled: gatewayEnabled, url: el.gatewayUrl.value.trim() },
   });
 });
 
@@ -699,6 +711,51 @@ async function applyOverlay(enabled) {
     /* content script not present yet; it will honor the stored setting on next injection */
   }
 }
+
+// ---- MCP gateway bridge ------------------------------------------------
+
+function renderGateway(status) {
+  const value = status || {};
+  if (!el.gatewayUrl.value && value.url) {
+    el.gatewayUrl.value = value.url;
+  }
+
+  const state = value.running ? value.status || "connected" : "idle";
+  const statusClass = state === "connected" ? "pass" : state === "error" ? "fail" : "";
+  el.gatewayStatus.textContent = state;
+  el.gatewayStatus.className = `status ${statusClass}`.trim();
+
+  if (value.running) {
+    el.gatewayDetail.textContent = `pushed ${value.pushes || 0} registr${
+      value.pushes === 1 ? "y" : "ies"
+    } · served ${value.calls || 0} call${value.calls === 1 ? "" : "s"}${value.error ? ` · ${value.error}` : ""}`;
+  } else {
+    el.gatewayDetail.textContent = value.error || "Not connected.";
+  }
+
+  el.gatewayConnect.disabled = Boolean(value.running);
+  el.gatewayDisconnect.disabled = !value.running;
+}
+
+async function refreshGatewayStatus() {
+  try {
+    renderGateway(await send({ type: "fire-drill:gateway-status" }));
+  } catch {
+    /* popup is closing or the background is restarting */
+  }
+}
+
+el.gatewayConnect.addEventListener("click", async () => {
+  el.gatewayConnect.disabled = true;
+  renderGateway(await send({ type: "fire-drill:gateway-start", url: el.gatewayUrl.value.trim() }));
+});
+
+el.gatewayDisconnect.addEventListener("click", async () => {
+  el.gatewayDisconnect.disabled = true;
+  renderGateway(await send({ type: "fire-drill:gateway-stop" }));
+});
+
+setInterval(refreshGatewayStatus, 2000);
 
 // ---- Author panel ------------------------------------------------------
 
@@ -876,6 +933,7 @@ el.exportTs.addEventListener("click", () => exportConformance("ts"));
 
 (async function init() {
   activateTab("tab-audit");
+  void refreshGatewayStatus();
   try {
     applyState(await send({ type: "fire-drill:get-state" }));
   } catch (error) {

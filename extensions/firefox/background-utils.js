@@ -81,6 +81,16 @@
     return Boolean(annotations.consequentialHint || annotations.confirmationRequired);
   }
 
+  const DEFAULT_GATEWAY_URL = "http://127.0.0.1:8765";
+
+  function normalizeGatewayConfig(gateway) {
+    const value = gateway && typeof gateway === "object" ? gateway : {};
+    return {
+      enabled: value.enabled === true,
+      url: typeof value.url === "string" && value.url.trim() ? value.url.trim() : DEFAULT_GATEWAY_URL,
+    };
+  }
+
   function defaultSettings() {
     return {
       enabled: true,
@@ -88,12 +98,15 @@
       overlay: false,
       allowlist: "",
       toolDecisions: {},
+      gateway: normalizeGatewayConfig(null),
     };
   }
 
   function mergeSettings(partial) {
-    return Object.assign(defaultSettings(), partial || {}, {
-      toolDecisions: Object.assign({}, (partial && partial.toolDecisions) || {}),
+    const source = partial || {};
+    return Object.assign(defaultSettings(), source, {
+      toolDecisions: Object.assign({}, source.toolDecisions || {}),
+      gateway: normalizeGatewayConfig(source.gateway),
     });
   }
 
@@ -206,6 +219,8 @@
     shouldConfirmTool,
     defaultSettings,
     mergeSettings,
+    normalizeGatewayConfig,
+    DEFAULT_GATEWAY_URL,
     describeInputSchema,
     sampleInputFromSchema,
     coerceInputValues,

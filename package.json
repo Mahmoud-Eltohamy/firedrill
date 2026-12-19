@@ -7,6 +7,7 @@
     "build": "tsc -p tsconfig.json",
     "docs:build": "node scripts/build-docs-site.mjs",
     "vendor:webmcp": "node scripts/vendor-webmcp.mjs",
+    "mcp:gateway": "node scripts/mcp-gateway.mjs",
     "test": "tsx --test tests/**/*.test.ts",
     "test:e2e": "tsx --test tests/**/*.test.ts",
     "dev": "tsx src/cli.ts",

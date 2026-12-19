@@ -6,12 +6,15 @@ const {
   isOriginAllowed,
   defaultSettings,
   mergeSettings,
+  normalizeGatewayConfig,
   describeInputSchema,
   sampleInputFromSchema,
   STORAGE_KEY,
   toolDecisionKey,
   getToolDecision,
 } = globalThis.FireDrillBackgroundUtils;
+
+const { createGatewayBridge } = globalThis.FireDrillGatewayBridge;
 
 // In-memory per-tab caches (rebuilt on each audit / live registry push).
 const eventLogs = new Map();
@@ -444,6 +447,153 @@ async function refreshRegistry() {
   return buildState();
 }
 
+// Applies the Fire Drill safety gates and, if allowed, invokes the tool in the
+// frame that registered it. Shared by the popup and the MCP gateway bridge.
+async function invokeRegisteredTool(settings, tab, name, input, frameId) {
+  const origin = getOrigin(tab.url);
+  const tools = aggregateTools(tab.id, settings, origin);
+  const tool = tools.find(
+    (candidate) => candidate.name === name && (frameId === undefined || candidate.frameId === frameId),
+  );
+
+  if (!tool) {
+    return { ok: false, error: "Tool is not in the live registry. Refresh the registry and try again." };
+  }
+  if (tool.decision === "blocked") {
+    return { ok: false, blocked: true, error: "This tool is blocked by Fire Drill." };
+  }
+  if (tool.annotations && tool.annotations.consequentialHint && tool.decision !== "confirmed") {
+    return { ok: false, requiresConfirmation: true, error: "Confirm this consequential tool before invoking it." };
+  }
+
+  const response = await askContentScript(
+    tab.id,
+    { type: "fire-drill:invoke-tool", name: tool.name, input: input || {} },
+    tool.frameId,
+  );
+
+  const ok = Boolean(response && response.ok);
+  recordEvent(tab.id, {
+    kind: ok ? "invoked" : "invoke-failed",
+    toolName: tool.name,
+    detail: ok ? "invoked from the Fire Drill panel" : (response && response.error) || "no response from the frame",
+    timestamp: Date.now(),
+  });
+
+  return Object.assign(
+    { frameId: tool.frameId, origin: tool.decisionOrigin },
+    response || { ok: false, error: "No response from the frame." },
+  );
+}
+
+// ---- MCP gateway bridge ------------------------------------------------
+
+let gatewayBridge = null;
+let gatewayBridgeUrl = null;
+
+function gatewayConfig(settings) {
+  return normalizeGatewayConfig(settings && settings.gateway);
+}
+
+// The registry pushed to the gateway: the active tab's aggregated tools in the
+// flat shape the gateway's tools/list and tools/call expect.
+async function currentGatewayRegistry() {
+  const tab = await getActiveTab();
+  if (!tab || typeof tab.id !== "number" || !tab.url) {
+    return { frameUrl: "", tools: [] };
+  }
+
+  const settings = await loadSettings();
+  const origin = getOrigin(tab.url);
+  const tools = aggregateTools(tab.id, settings, origin).map((tool) => ({
+    name: tool.name,
+    title: tool.title || "",
+    description: tool.description || "",
+    inputSchema: tool.inputSchema || { type: "object" },
+    outputSchema: tool.outputSchema || null,
+    annotations: tool.annotations || null,
+    origin: tool.origin || origin,
+  }));
+
+  return { frameUrl: primaryFrameUrl(tab.id, tab.url), tools };
+}
+
+function ensureGatewayBridge(url) {
+  if (gatewayBridge && gatewayBridgeUrl === url) {
+    return gatewayBridge;
+  }
+  if (gatewayBridge) {
+    void gatewayBridge.stop();
+  }
+
+  gatewayBridge = createGatewayBridge({
+    url,
+    getRegistry: currentGatewayRegistry,
+    executeTool: async ({ name, input }) => {
+      const settings = await loadSettings();
+      const tab = await getActiveTab();
+      if (!tab || typeof tab.id !== "number" || !tab.url) {
+        return { ok: false, error: "No active tab is available." };
+      }
+      return invokeRegisteredTool(settings, tab, name, input, undefined);
+    },
+  });
+  gatewayBridgeUrl = url;
+  return gatewayBridge;
+}
+
+async function gatewayStatus() {
+  const settings = await loadSettings();
+  const config = gatewayConfig(settings);
+  const state = gatewayBridge
+    ? gatewayBridge.getState()
+    : { running: false, status: "idle", error: null, url: config.url, calls: 0, pushes: 0 };
+  return {
+    enabled: config.enabled,
+    url: config.url,
+    running: state.running,
+    status: state.status,
+    error: state.error,
+    calls: state.calls,
+    pushes: state.pushes,
+  };
+}
+
+async function startGateway(url) {
+  const settings = await loadSettings();
+  const config = normalizeGatewayConfig({
+    enabled: true,
+    url: typeof url === "string" && url.trim() ? url.trim() : gatewayConfig(settings).url,
+  });
+  await saveSettings({ gateway: config });
+  await ensureGatewayBridge(config.url).start();
+  return gatewayStatus();
+}
+
+async function stopGateway() {
+  const settings = await loadSettings();
+  const config = normalizeGatewayConfig({ enabled: false, url: gatewayConfig(settings).url });
+  await saveSettings({ gateway: config });
+  if (gatewayBridge) {
+    await gatewayBridge.stop();
+  }
+  return gatewayStatus();
+}
+
+// Reconnects on startup when the user left the gateway enabled.
+async function restoreGateway() {
+  const settings = await loadSettings();
+  const config = gatewayConfig(settings);
+  if (!config.enabled) {
+    return;
+  }
+  try {
+    await ensureGatewayBridge(config.url).start();
+  } catch {
+    /* the bridge records connection failures in its own state */
+  }
+}
+
 // ---- Message routing ---------------------------------------------------
 
 browser.runtime.onMessage.addListener((message, sender) => {
@@ -515,41 +665,7 @@ browser.runtime.onMessage.addListener((message, sender) => {
         if (!tab || typeof tab.id !== "number" || !tab.url) {
           return { ok: false, error: "No active tab is available." };
         }
-
-        const origin = getOrigin(tab.url);
-        const tools = aggregateTools(tab.id, settings, origin);
-        const tool = tools.find(
-          (candidate) => candidate.name === message.name && (message.frameId === undefined || candidate.frameId === message.frameId),
-        );
-
-        if (!tool) {
-          return { ok: false, error: "Tool is not in the live registry. Refresh the registry and try again." };
-        }
-        if (tool.decision === "blocked") {
-          return { ok: false, blocked: true, error: "This tool is blocked by Fire Drill." };
-        }
-        if (tool.annotations && tool.annotations.consequentialHint && tool.decision !== "confirmed") {
-          return { ok: false, requiresConfirmation: true, error: "Confirm this consequential tool before invoking it." };
-        }
-
-        const response = await askContentScript(
-          tab.id,
-          { type: "fire-drill:invoke-tool", name: tool.name, input: message.input || {} },
-          tool.frameId,
-        );
-
-        const ok = Boolean(response && response.ok);
-        recordEvent(tab.id, {
-          kind: ok ? "invoked" : "invoke-failed",
-          toolName: tool.name,
-          detail: ok ? "invoked from the Fire Drill panel" : (response && response.error) || "no response from the frame",
-          timestamp: Date.now(),
-        });
-
-        return Object.assign(
-          { frameId: tool.frameId, origin: tool.decisionOrigin },
-          response || { ok: false, error: "No response from the frame." },
-        );
+        return invokeRegisteredTool(settings, tab, message.name, message.input, message.frameId);
       })();
     }
 
@@ -568,8 +684,20 @@ browser.runtime.onMessage.addListener((message, sender) => {
       }
       setRegistry(tabId, sender.frameId, message.registry);
       void refreshBadge(tabId);
+      if (gatewayBridge && gatewayBridge.running) {
+        void gatewayBridge.pushRegistry().catch(() => {});
+      }
       return undefined;
     }
+
+    case "fire-drill:gateway-status":
+      return gatewayStatus();
+
+    case "fire-drill:gateway-start":
+      return startGateway(message.url);
+
+    case "fire-drill:gateway-stop":
+      return stopGateway();
 
     case "lint-registry": {
       return (async () => {
@@ -642,3 +770,6 @@ browser.runtime.onMessage.addListener((message, sender) => {
       return undefined;
   }
 });
+
+// Reconnect the MCP gateway bridge if the user left it enabled.
+void restoreGateway();

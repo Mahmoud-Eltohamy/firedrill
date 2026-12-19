@@ -149,5 +149,30 @@ export async function runFirefoxExtensionChecks(): Promise<Finding[]> {
     ),
   );
 
+  // FFX4: the MCP gateway bridge. The background loads a dependency-free bridge
+  // that mirrors the live registry to a local gateway and executes the tool
+  // calls the gateway relays from a local MCP agent.
+  const gatewayBridgePath = path.join(root, "webmcp-gateway-bridge.js");
+  const backgroundScripts = manifest.background?.scripts || [];
+  const hasGatewayBridge = backgroundScripts.includes("webmcp-gateway-bridge.js");
+  const gatewayBridgePresent = await fileExists(gatewayBridgePath);
+  const passedGatewayWiring = hasGatewayBridge && gatewayBridgePresent;
+
+  findings.push(
+    buildFinding(
+      "FFX4",
+      "MCP gateway bridge wiring",
+      passedGatewayWiring,
+      passedGatewayWiring
+        ? "The background loads the MCP gateway bridge module that mirrors the live registry."
+        : "The MCP gateway bridge module is missing from the background scripts.",
+      [
+        `bridge module loaded: ${String(hasGatewayBridge)}`,
+        `bridge file present: ${String(gatewayBridgePresent)}`,
+      ],
+      "Load webmcp-gateway-bridge.js in the background scripts so the add-on can serve the live registry to a local MCP gateway.",
+    ),
+  );
+
   return findings;
 }

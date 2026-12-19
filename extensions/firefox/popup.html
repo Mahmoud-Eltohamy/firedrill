@@ -419,7 +419,8 @@
       }
 
       textarea,
-      input[type="number"] {
+      input[type="number"],
+      input[type="text"] {
         width: 100%;
         margin-top: 0.25rem;
         padding: 0.45rem;
@@ -681,6 +682,17 @@
         <button class="secondary" id="reset-settings">Reset</button>
       </div>
       <div id="settings-banner"></div>
+
+      <hr style="border: 0; border-top: 1px solid var(--border); margin: 1rem 0 0.25rem" />
+
+      <label class="field" for="gateway-url">Local MCP gateway URL</label>
+      <input type="text" id="gateway-url" placeholder="http://127.0.0.1:8765" aria-label="Local MCP gateway URL" />
+      <div class="row" style="margin-top: 0.5rem">
+        <button id="gateway-connect">Connect</button>
+        <button class="secondary" id="gateway-disconnect">Disconnect</button>
+        <span class="status" id="gateway-status">idle</span>
+      </div>
+      <div class="muted" id="gateway-detail" style="margin-top: 0.4rem">Not connected.</div>
     </section>
 
     <div class="modal-backdrop" id="confirm-modal" hidden>
