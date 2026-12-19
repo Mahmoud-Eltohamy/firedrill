@@ -78,6 +78,14 @@ export interface VerifierToolDefinition {
   outputSchema?: JsonSchema;
 }
 
+export interface WebMcpToolAnnotations {
+  readOnlyHint: boolean;
+  consequentialHint: boolean;
+  untrustedContentHint: boolean;
+  debugging: boolean;
+  confirmationRequired: boolean;
+}
+
 export interface WebMcpToolDefinition {
   name: string;
   title: string;
@@ -86,12 +94,8 @@ export interface WebMcpToolDefinition {
   endpoint: string;
   inputSchema: JsonSchema;
   outputSchema: JsonSchema;
-  annotations: {
-    readOnlyHint: boolean;
-    consequentialHint: boolean;
-    untrustedContentHint: boolean;
-    confirmationRequired: boolean;
-  };
+  exposedOrigins: string[];
+  annotations: WebMcpToolAnnotations;
 }
 
 export interface WebMcpCatalog {
@@ -103,6 +107,10 @@ export interface WebMcpCatalog {
     supportsToolChangeRefresh: boolean;
     usesAbortSignalLifecycle: boolean;
     usesWaitForToolsUntil: boolean;
+    usesNaturalLanguageProperties: boolean;
+    usesExposedOrigins: boolean;
+    permissionsPolicyFeature: string;
+    secureContextRequired: boolean;
   };
   tools: WebMcpToolDefinition[];
 }

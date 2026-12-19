@@ -139,10 +139,12 @@ export function getDemoWebMcpTools(tools: ToolDefinition[]): WebMcpToolDefinitio
       endpoint: tool.endpoint,
       inputSchema: tool.inputSchema ?? schemas.inputSchema,
       outputSchema: tool.outputSchema ?? schemas.outputSchema,
+      exposedOrigins: [],
       annotations: {
         readOnlyHint: Boolean(tool.readOnlyHint),
         consequentialHint: tool.consequential,
         untrustedContentHint: Boolean(tool.untrustedContentHint),
+        debugging: false,
         confirmationRequired: tool.confirmationRequired,
       },
     };
@@ -161,10 +163,12 @@ export function getVerifierWebMcpTools(
     endpoint: `/api/verifier/run?variant=${variant}`,
     inputSchema: tool.inputSchema,
     outputSchema: tool.outputSchema ?? verifierOutputSchema(),
+    exposedOrigins: [],
     annotations: {
       readOnlyHint: false,
       consequentialHint: false,
       untrustedContentHint: false,
+      debugging: false,
       confirmationRequired: tool.name === "fire_drill_check_before_action",
     },
   }));
@@ -178,12 +182,16 @@ export function getWebMcpCatalog(
   return {
     draftTarget: "WebMCP draft community group report, November 2026",
     registration: {
-      preferredApi: "document.modelContext.registerTool",
-      compatibilityApis: ["document.modelContext.registerTool", "window.toolManager.registerTool"],
+      preferredApi: "window.toolManager.registerTool",
+      compatibilityApis: ["document.modelContext.registerTool"],
       dynamicRegistration: true,
       supportsToolChangeRefresh: true,
       usesAbortSignalLifecycle: true,
       usesWaitForToolsUntil: true,
+      usesNaturalLanguageProperties: true,
+      usesExposedOrigins: true,
+      permissionsPolicyFeature: "tools",
+      secureContextRequired: true,
     },
     tools: [...getDemoWebMcpTools(demoTools), ...getVerifierWebMcpTools(verifierTools, variant)],
   };

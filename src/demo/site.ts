@@ -122,10 +122,16 @@ function buildWebMcpBootstrap(catalog: WebMcpCatalog, variant: Variant): string 
         const registrationState = {
           supported: false,
           api: null,
+          toolShape: null,
           variant,
+          secureContext: window.isSecureContext,
+          permissionsPolicyHint: null,
           registeredTools: [],
+          discoveredTools: [],
           errors: [],
           toolchangeEvents: 0,
+          toolActivatedEvents: [],
+          toolCancelEvents: [],
         };
 
         window.fireDrillWebMcpCatalog = catalog;
@@ -138,19 +144,64 @@ function buildWebMcpBootstrap(catalog: WebMcpCatalog, variant: Variant): string 
           supportedCatalogNode.textContent = String(catalog.tools.length);
         }
 
-        const registrationApi =
+        const renderStatus = () => {
+          if (!statusNode) {
+            return;
+          }
+          if (registrationState.errors.length > 0) {
+            statusNode.textContent = "WebMCP registration failed: " + registrationState.errors[0];
+            return;
+          }
+          if (!window.isSecureContext) {
+            statusNode.textContent =
+              "WebMCP requires a secure context (HTTPS or localhost). Fire Drill stays on the HTTP verifier path.";
+            return;
+          }
+          if (!registrationState.supported) {
+            statusNode.textContent = "Waiting for a WebMCP-capable browser to register tools.";
+            return;
+          }
+          statusNode.textContent =
+            "WebMCP is active through " +
+            registrationState.api +
+            " (" +
+            registrationState.toolShape +
+            " shape) with " +
+            registrationState.registeredTools.length +
+            " registered tools.";
+        };
+
+        const refreshDiscoveredTools = async () => {
+          if (document.modelContext && typeof document.modelContext.getTools === "function") {
+            try {
+              const discovered = await document.modelContext.getTools();
+              registrationState.discoveredTools = discovered.map((tool) => tool.name);
+              return discovered;
+            } catch (error) {
+              registrationState.errors.push(String(error));
+            }
+          }
+          registrationState.discoveredTools = registrationState.registeredTools.slice();
+          return [];
+        };
+
+        const toolManagerApi =
+          window.toolManager && typeof window.toolManager.registerTool === "function" ? window.toolManager : null;
+        const modelContextApi =
           document.modelContext && typeof document.modelContext.registerTool === "function"
             ? document.modelContext
-            : window.toolManager && typeof window.toolManager.registerTool === "function"
-              ? window.toolManager
-              : null;
-
-        const apiLabel =
-          registrationApi === document.modelContext
+            : null;
+        const registrationApi = toolManagerApi || modelContextApi;
+        const apiLabel = toolManagerApi
+          ? "window.toolManager.registerTool"
+          : modelContextApi
             ? "document.modelContext.registerTool"
-            : registrationApi === window.toolManager
-              ? "window.toolManager.registerTool"
-              : null;
+            : null;
+
+        if (!window.isSecureContext) {
+          registrationState.permissionsPolicyHint =
+            "Non-secure contexts cannot expose modelContext/toolManager. Serve over HTTPS or localhost.";
+        }
 
         const toolchangeTarget =
           document.modelContext && typeof document.modelContext.addEventListener === "function"
@@ -158,15 +209,24 @@ function buildWebMcpBootstrap(catalog: WebMcpCatalog, variant: Variant): string 
             : null;
 
         if (toolchangeTarget) {
-          toolchangeTarget.addEventListener("toolchange", () => {
+          toolchangeTarget.addEventListener("toolchange", async () => {
             registrationState.toolchangeEvents += 1;
+            await refreshDiscoveredTools();
+            renderStatus();
+          });
+        }
+
+        if (window.toolManager && typeof window.toolManager.addEventListener === "function") {
+          window.toolManager.addEventListener("toolactivated", (event) => {
+            registrationState.toolActivatedEvents.push({ toolName: event.toolName, at: Date.now() });
+          });
+          window.toolManager.addEventListener("toolcancel", (event) => {
+            registrationState.toolCancelEvents.push({ toolName: event.toolName, at: Date.now() });
           });
         }
 
         if (!registrationApi) {
-          if (statusNode) {
-            statusNode.textContent = "WebMCP is not available in this browser, so Fire Drill stays on the HTTP verifier path.";
-          }
+          renderStatus();
           return;
         }
 
@@ -209,51 +269,68 @@ function buildWebMcpBootstrap(catalog: WebMcpCatalog, variant: Variant): string 
           return response.json();
         };
 
-        const registerAllTools = Promise.all(
-          catalog.tools.map((tool) =>
-            registrationApi.registerTool(
-              {
-                name: tool.name,
-                title: tool.title,
-                description: tool.description,
-                inputSchema: tool.inputSchema,
-                outputSchema: tool.outputSchema,
-                annotations: {
-                  readOnlyHint: tool.annotations.readOnlyHint,
-                  consequentialHint: tool.annotations.consequentialHint,
-                  untrustedContentHint: tool.annotations.untrustedContentHint,
-                },
-                async execute(input, options = {}) {
-                  if (options.signal && options.signal.aborted) {
-                    throw options.signal.reason ?? new DOMException("Aborted", "AbortError");
-                  }
+        const specAnnotations = (tool) => ({
+          readOnlyHint: tool.annotations.readOnlyHint,
+          consequentialHint: tool.annotations.consequentialHint,
+          untrustedContentHint: tool.annotations.untrustedContentHint,
+          debugging: Boolean(tool.annotations.debugging),
+        });
 
-                  return executeCatalogTool(tool, input ?? {});
-                },
-              },
-              { signal: lifecycleController.signal },
-            ),
-          ),
-        )
-          .then(() => {
+        const guardedExecute = (tool) => async (input, options = {}) => {
+          if (options.signal && options.signal.aborted) {
+            throw options.signal.reason ?? new DOMException("Aborted", "AbortError");
+          }
+
+          return executeCatalogTool(tool, input ?? {});
+        };
+
+        const buildSpecTool = (tool) => ({
+          name: tool.name,
+          exposedOrigins: tool.exposedOrigins,
+          naturalLanguageProperties: {
+            title: tool.title,
+            description: tool.description,
+            inputSchema: tool.inputSchema,
+            outputSchema: tool.outputSchema,
+            annotations: specAnnotations(tool),
+          },
+          execute: guardedExecute(tool),
+        });
+
+        const buildCompatTool = (tool) => ({
+          name: tool.name,
+          title: tool.title,
+          description: tool.description,
+          inputSchema: tool.inputSchema,
+          outputSchema: tool.outputSchema,
+          annotations: specAnnotations(tool),
+          execute: guardedExecute(tool),
+        });
+
+        const registerTool = (tool) =>
+          toolManagerApi
+            ? registrationApi.registerTool(buildSpecTool(tool), { signal: lifecycleController.signal })
+            : registrationApi.registerTool(buildCompatTool(tool));
+
+        const registerAllTools = Promise.all(catalog.tools.map(registerTool))
+          .then(async () => {
             registrationState.supported = true;
             registrationState.api = apiLabel;
+            registrationState.toolShape = toolManagerApi ? "naturalLanguageProperties" : "flat";
             registrationState.registeredTools = catalog.tools.map((tool) => tool.name);
-
-            if (statusNode) {
-              statusNode.textContent = \`WebMCP is active through \${apiLabel} with \${catalog.tools.length} registered tools.\`;
-            }
+            await refreshDiscoveredTools();
+            renderStatus();
           })
           .catch((error) => {
             registrationState.errors.push(String(error));
-            if (statusNode) {
-              statusNode.textContent = \`WebMCP registration failed: \${String(error)}\`;
-            }
+            renderStatus();
           });
 
         if (window.toolManager && typeof window.toolManager.waitForToolsUntil === "function") {
           window.toolManager.waitForToolsUntil(registerAllTools);
         }
+
+        renderStatus();
       })();
   `;
 }
