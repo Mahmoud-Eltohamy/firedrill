@@ -6,6 +6,7 @@ import {
   printBenchmarkSummary,
   printFullAuditSummary,
   printPilotSummary,
+  printPolicyCatalogSummary,
   printTrendSummary,
   runFullAudit,
 } from "./full-audit";
@@ -14,6 +15,7 @@ import {
   writeArtifacts,
   writeBenchmarkArtifacts,
   writePilotArtifacts,
+  writePolicyCatalogArtifact,
   writeTrendArtifact,
 } from "./report-writer";
 import { DEFAULT_HISTORY_FILE, recordAndCompare } from "./framework/benchmark";
@@ -21,9 +23,13 @@ import { buildTargetBenchmark, targetBenchmarkEntryFromSummary } from "./framewo
 import type { TargetBenchmarkEntry } from "./framework/target-benchmark";
 import { PILOT_RISK_PROFILES, buildPilotRun } from "./framework/pilot";
 import { SECTOR_PACKS } from "./framework/sectors";
+import { loadPolicyCatalog, loadPolicyPacks } from "./framework/policy-packs";
+import type { PolicyPack } from "./framework/policy-packs";
 import type { PilotRiskProfile, SectorId, Variant } from "./framework/types";
 
 const program = new Command();
+
+const DEFAULT_POLICY_DIRECTORY = path.join(process.cwd(), "policy-packs");
 
 program.name("fire-drill").description("Local demo CLI for the Fire Drill MVP").version("0.5.0");
 
@@ -50,6 +56,7 @@ program
   .option("--owner <name>", "Pilot owner recorded on the evidence bundle", "unassigned")
   .option("--reviewer <name>", "Pilot reviewer recorded on the evidence bundle", "unassigned")
   .option("--risk-profile <profile>", "Pilot risk profile: low, moderate, high, or critical", "moderate")
+  .option("--policy <id>", "Authored policy pack id to apply, repeatable", collectRepeated, [])
   .action(async (options) => {
     const variant = options.variant as Variant;
     const sector = options.sector as SectorId;
@@ -59,7 +66,9 @@ program
     }
 
     const repeats = Number.parseInt(options.repeats, 10);
-    const summary = await runFullAudit(variant, repeats, sector);
+    const policyIds = options.policy as string[];
+    const policyPacks = policyIds.length > 0 ? await loadSelectedPolicyPacks(policyIds) : [];
+    const summary = await runFullAudit(variant, repeats, sector, policyPacks);
     printFullAuditSummary(summary);
     const artifactDirectory = await writeArtifacts(summary, options.output);
 
@@ -105,9 +114,26 @@ program
     console.log(`\nArtifacts written to ${artifactDirectory}`);
   });
 
-/** Collect a repeated `--target` option into one list. */
-function collectTarget(value: string, previous: string[]): string[] {
+/** Collect a repeated CLI option into one list. */
+function collectRepeated(value: string, previous: string[]): string[] {
   return [...previous, value];
+}
+
+/** Resolve authored policy-pack ids to their loaded packs, failing on unknown ids. */
+async function loadSelectedPolicyPacks(ids: string[]): Promise<PolicyPack[]> {
+  const available = await loadPolicyPacks(DEFAULT_POLICY_DIRECTORY);
+  const byId = new Map(available.map((pack) => [pack.id, pack]));
+
+  return ids.map((id) => {
+    const pack = byId.get(id);
+
+    if (!pack) {
+      const known = available.map((candidate) => candidate.id).join(", ") || "none";
+      throw new Error(`Unknown policy pack "${id}". Available: ${known}`);
+    }
+
+    return pack;
+  });
 }
 
 /** Parse a `name:variant:sector` benchmark target specification. */
@@ -134,7 +160,7 @@ function parseTargetSpec(spec: string): { name: string; variant: Variant; sector
 program
   .command("benchmark")
   .description("Run the audit for several named targets and rank them by readiness and fairness")
-  .option("--target <target>", "Target as <name>:<variant>:<sector>, repeatable", collectTarget, [])
+  .option("--target <target>", "Target as <name>:<variant>:<sector>, repeatable", collectRepeated, [])
   .option("--output <directory>", "Directory where artifacts should be written")
   .action(async (options) => {
     const specs = options.target as string[];
@@ -155,6 +181,21 @@ program
     printBenchmarkSummary(benchmark);
     const artifactDirectory = await writeBenchmarkArtifacts(benchmark, options.output);
     console.log(`\nArtifacts written to ${artifactDirectory}`);
+  });
+
+program
+  .command("policy")
+  .description("List the local policy-pack catalog")
+  .option("--directory <directory>", "Directory holding the policy packs", DEFAULT_POLICY_DIRECTORY)
+  .option("--output <directory>", "Directory to write catalog.json into")
+  .action(async (options) => {
+    const catalog = await loadPolicyCatalog(options.directory);
+    printPolicyCatalogSummary(catalog);
+
+    if (options.output) {
+      const catalogFile = await writePolicyCatalogArtifact(catalog, options.output);
+      console.log(`\nCatalog written to ${catalogFile}`);
+    }
   });
 
 program

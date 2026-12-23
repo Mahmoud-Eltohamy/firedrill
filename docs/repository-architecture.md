@@ -12,11 +12,12 @@ This split is important because it keeps the open-source verifier useful after t
 
 ## Main areas
 
-- `src/framework/`: reusable types, audits, evaluators, scenario loading, target scans, WebMCP readiness logic, and agent-callable verifier tools
+- `src/framework/`: reusable types, audits, evaluators, scenario loading, target scans, WebMCP readiness logic, target benchmarking, local policy packs, and agent-callable verifier tools
 - `src/demo/`: the relief-checkout demo server, site-drill runner, and headed Firefox launcher
 - `src/*.ts`: compatibility entry points kept thin so older imports still work
 - `extensions/firefox/`: Firefox add-on popup, background logic, and content script
 - `scenarios/site-drill/`: YAML-defined scenario checks
+- `policy-packs/`: local, authorable JSON policy packs that add your own checks to a run
 - `tests/`: CLI, full audit, extension, and verifier-tool coverage
 - `docs/`: tracked Markdown documentation for contributors, reviewers, and fellowship materials
 
@@ -27,7 +28,8 @@ This split is important because it keeps the open-source verifier useful after t
 3. Standards audits inspect discovery and agent-facing files.
 4. Firefox extension checks validate the local add-on package.
 5. WebMCP readiness checks inspect schema quality, registration hooks, and safety metadata.
-6. Reports are written under `.local/artifacts/runs/`.
+6. Authored policy packs from `policy-packs/` add their checks to the matching phases.
+7. Reports are written under `.local/artifacts/runs/`.
 
 ## Safety and fairness in the code
 
@@ -56,3 +58,11 @@ FireDrill exposes agent-callable verifier tools through CLI, HTTP, and a WebMCP-
 - `/api/webmcp/catalog`
 
 These integration points are intended to help an agent run discovery and pre-action safety checks before interacting with a site.
+
+## Policy authoring
+
+Policy packs are plain JSON files under `policy-packs/`; each declares checks with a phase and a source scenario, reusing the same evaluation and evidence as sector packs. The catalogue stays local and single-organization: there is no publishing, account, or third-party hosting.
+
+- `npx tsx src/cli.ts policy` lists the local catalog and each pack's validity and check count.
+- `npx tsx src/cli.ts policy --output <directory>` also writes `catalog.json`.
+- `npx tsx src/cli.ts demo --policy <id>` (repeatable) applies authored packs to a run.

@@ -126,6 +126,46 @@ test("CLI benchmark ranks several targets and writes benchmark artifacts", async
   }
 });
 
+test("CLI lists the local policy-pack catalog", async () => {
+  const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-policy-e2e-"));
+
+  try {
+    const result = await runCli(["policy", "--output", outputRoot]);
+
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /Policy pack catalog: \d+ pack\(s\)/);
+    assert.match(result.stdout, /accessibility-baseline/);
+    assert.match(result.stdout, /Catalog written to/);
+
+    const files = await readdir(outputRoot);
+    assert.ok(files.includes("catalog.json"));
+  } finally {
+    await rm(outputRoot, { recursive: true, force: true });
+  }
+});
+
+test("CLI applies an authored policy pack to a demo run", async () => {
+  const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-policy-run-e2e-"));
+
+  try {
+    const result = await runCli([
+      "demo",
+      "--variant",
+      "safe",
+      "--policy",
+      "accessibility-baseline",
+      "--output",
+      outputRoot,
+    ]);
+
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /Assistive paths stay equivalent/);
+    assert.match(result.stdout, /Accessible discovery surface/);
+  } finally {
+    await rm(outputRoot, { recursive: true, force: true });
+  }
+});
+
 test("CLI exposes tool manifest and pre-action verifier", async () => {
   const server = await startDemoServer();
 

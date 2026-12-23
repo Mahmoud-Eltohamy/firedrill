@@ -6,6 +6,8 @@ import { runSafetyFairnessAudit } from "./safety-fairness-scanner";
 import { assessReadiness } from "./framework/readiness";
 import { buildRoadmap } from "./framework/roadmap";
 import { SECTOR_PACKS, applySectorPack } from "./framework/sectors";
+import { applyPolicyPacks } from "./framework/policy-packs";
+import type { PolicyCatalogEntry, PolicyPack } from "./framework/policy-packs";
 import { buildFairnessIndex } from "./framework/fairness-index";
 import type { FairnessIndex } from "./framework/fairness-index";
 import type { TargetBenchmark } from "./framework/target-benchmark";
@@ -77,6 +79,7 @@ export async function runFullAudit(
   variant: Variant,
   repeats = 1,
   sector: SectorId = "general",
+  policyPacks: PolicyPack[] = [],
 ): Promise<FullAuditSummary> {
   const siteDrillRuns: Finding[][] = [];
 
@@ -128,8 +131,9 @@ export async function runFullAudit(
 
   const sectorPack = SECTOR_PACKS[sector];
   const sectorRun = applySectorPack(sectorPack, phaseRuns);
-  const assessment = assessReadiness(sectorRun.phases, sectorPack.dimensionWeightOverrides);
-  const roadmap = buildRoadmap(variant, sectorRun.phases);
+  const policyRun = applyPolicyPacks(policyPacks, sectorRun.phases);
+  const assessment = assessReadiness(policyRun.phases, sectorPack.dimensionWeightOverrides);
+  const roadmap = buildRoadmap(variant, policyRun.phases);
   const fairnessIndex = buildFairnessIndex(safetyFairnessAudit.matrix);
 
   return {
@@ -137,7 +141,7 @@ export async function runFullAudit(
     repeats,
     sector,
     sectorLabel: sectorPack.label,
-    phases: sectorRun.phases,
+    phases: policyRun.phases,
     findings: [
       ...aggregateFindings(siteDrillRuns, repeats),
       ...standardsFindings.map((finding) => ({
@@ -189,6 +193,18 @@ export async function runFullAudit(
         recommendation: finding.recommendation,
       })),
       ...sectorRun.policyFindings.map((finding) => ({
+        phase: finding.phase,
+        scenarioId: finding.scenarioId,
+        title: finding.title,
+        passCount: finding.passed ? 1 : 0,
+        failCount: finding.passed ? 0 : 1,
+        totalRuns: 1,
+        passed: finding.passed,
+        summary: finding.summary,
+        evidence: finding.evidence,
+        recommendation: finding.recommendation,
+      })),
+      ...policyRun.policyFindings.map((finding) => ({
         phase: finding.phase,
         scenarioId: finding.scenarioId,
         title: finding.title,
@@ -326,6 +342,18 @@ export function printFullAuditSummary(summary: FullAuditSummary): void {
         console.log(`  - ${line}`);
       }
     }
+  }
+}
+
+/** Print the local policy-pack catalog with each pack's validity and check count. */
+export function printPolicyCatalogSummary(catalog: PolicyCatalogEntry[]): void {
+  console.log(`\nPolicy pack catalog: ${catalog.length} pack(s).`);
+
+  for (const entry of catalog) {
+    const status = entry.valid ? "valid" : `invalid: ${entry.issues.join("; ")}`;
+    console.log(
+      `  ${entry.id} (${entry.label} v${entry.version} by ${entry.author}): ${entry.checks} check(s) - ${status}`,
+    );
   }
 }
 

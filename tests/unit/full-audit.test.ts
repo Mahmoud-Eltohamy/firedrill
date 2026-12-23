@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { runFullAudit } from "../../src/full-audit";
+import type { PolicyPack } from "../../src/framework/policy-packs";
 
 test("safe variant passes all implemented phases", async () => {
   const summary = await runFullAudit("safe", 2);
@@ -115,5 +116,42 @@ test("a sector pack reshapes scoring and adds policy findings", async () => {
   assert.equal(
     general.findings.some((finding) => finding.scenarioId === "FIN1"),
     false,
+  );
+});
+
+test("an authored policy pack adds its checks to a run", async () => {
+  const baseline = await runFullAudit("safe", 1);
+  const pack: PolicyPack = {
+    id: "sample",
+    label: "Sample Pack",
+    summary: "A minimal authored pack used to prove application.",
+    version: "1.0.0",
+    author: "tester",
+    policyChecks: [
+      {
+        id: "SAMPLE1",
+        title: "Sample discovery requirement",
+        phase: "phase-2-standards",
+        scenarioId: "STD1",
+        requirement: "A discovery surface must exist.",
+        recommendation: "Publish a minimal llms.txt.",
+      },
+    ],
+  };
+
+  const withPack = await runFullAudit("safe", 1, "general", [pack]);
+
+  assert.equal(
+    baseline.findings.some((finding) => finding.scenarioId === "SAMPLE1"),
+    false,
+  );
+
+  const sample = withPack.findings.find((finding) => finding.scenarioId === "SAMPLE1");
+
+  assert.ok(sample);
+  assert.equal(sample.passed, true);
+  assert.equal(
+    withPack.phases.some((phase) => phase.findings.some((finding) => finding.scenarioId === "SAMPLE1")),
+    true,
   );
 });

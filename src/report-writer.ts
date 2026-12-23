@@ -5,6 +5,7 @@ import type { BenchmarkComparison, PilotRun } from "./framework/types";
 import type { FairnessIndex } from "./framework/fairness-index";
 import type { FairnessMatrix } from "./framework/fairness-matrix";
 import type { TargetBenchmark } from "./framework/target-benchmark";
+import type { PolicyCatalogEntry } from "./framework/policy-packs";
 
 function formatTimestamp(date: Date): string {
   return date.toISOString().replace(/[:.]/g, "-");
@@ -348,6 +349,18 @@ export async function writeBenchmarkArtifacts(
   await writeFile(path.join(runDirectory, "benchmark.html"), buildBenchmarkHtml(benchmark), "utf8");
 
   return runDirectory;
+}
+
+/** Write the local policy-pack catalog as a standalone JSON artifact. */
+export async function writePolicyCatalogArtifact(
+  catalog: PolicyCatalogEntry[],
+  outputDirectory = path.join(process.cwd(), ".local", "artifacts", "policy"),
+): Promise<string> {
+  await mkdir(outputDirectory, { recursive: true });
+  const filePath = path.join(outputDirectory, "catalog.json");
+  const payload = { generatedAt: new Date().toISOString(), entries: catalog };
+  await writeFile(filePath, JSON.stringify(payload, null, 2), "utf8");
+  return filePath;
 }
 
 /** Build the standalone pilot workflow report shown to an approving reviewer. */

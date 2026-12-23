@@ -22,6 +22,8 @@ Ignored local-only project assets are consolidated under `.local/`. That folder 
   Writes Markdown, HTML, and JSON artifacts for each run.
 - `src/framework/target-benchmark.ts`  
   Ranks several of your own targets by readiness and fairness in one comparable table.
+- `src/framework/policy-packs.ts`  
+  Validates, discovers, and applies local JSON policy packs so you can add your own checks to a run.
 - `docs/`:  
   Tracked Markdown repository docs for operators and reviewers.
 - `scripts/build-docs-site.mjs`  
@@ -70,6 +72,7 @@ The root `src/*.ts` files are kept as thin compatibility entry points where usef
 - validates the Firefox extension package
 - supports repeat runs for the site-drill phase
 - ranks several of your own targets by readiness and fairness with the `benchmark` command
+- lists the local policy-pack catalog with the `policy` command and applies authored packs with `demo --policy <id>`
 - prints a phased console summary
 - writes report artifacts under `.local/artifacts/runs/`
 
