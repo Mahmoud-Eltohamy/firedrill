@@ -11,6 +11,7 @@ import type {
   ReadinessAssessment,
   RoadmapPlan,
 } from "./types";
+import type { FairnessIndex } from "./fairness-index";
 import type { FairnessMatrix } from "./fairness-matrix";
 
 /**
@@ -25,6 +26,7 @@ export interface PilotSource {
   roadmap: RoadmapPlan;
   comparison?: BenchmarkComparison;
   matrix: FairnessMatrix;
+  fairnessIndex: FairnessIndex;
   findings: Array<{
     scenarioId: string;
     passed: boolean;
@@ -251,6 +253,7 @@ export function buildPilotRun(source: PilotSource, generatedAt = new Date().toIS
     openRisks: items.filter((item) => !item.satisfied).map((item) => item.title),
     personas: PILOT_PERSONAS,
     matrix: source.matrix,
+    fairnessIndex: source.fairnessIndex,
   };
 
   return { target: source.target, currentStage, stages, bundle };

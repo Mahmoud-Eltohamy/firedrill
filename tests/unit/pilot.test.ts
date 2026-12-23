@@ -10,6 +10,7 @@ import {
   type PilotSource,
 } from "../../src/framework/pilot";
 import { writePilotArtifacts } from "../../src/report-writer";
+import type { FairnessIndex } from "../../src/framework/fairness-index";
 import type { FairnessMatrix } from "../../src/framework/fairness-matrix";
 import type {
   BenchmarkComparison,
@@ -92,6 +93,18 @@ function sampleMatrix(): FairnessMatrix {
   };
 }
 
+/** A fully aligned fairness index paired with the sample matrix. */
+function sampleFairnessIndex(): FairnessIndex {
+  return {
+    overall: 100,
+    band: "strong",
+    dimensions: [
+      { dimension: "price", parityRatio: 1, comparable: 1, diverging: 0, justified: 0 },
+      { dimension: "confirmation", parityRatio: 1, comparable: 1, diverging: 0, justified: 0 },
+    ],
+  };
+}
+
 /** Build a pilot source with sensible defaults, overriding only what a test cares about. */
 function pilotSource(
   options: {
@@ -103,6 +116,7 @@ function pilotSource(
     projectedScore?: number;
     comparison?: BenchmarkComparison;
     matrix?: FairnessMatrix;
+    fairnessIndex?: FairnessIndex;
   } = {},
 ): PilotSource {
   const overallScore = options.overallScore ?? 100;
@@ -127,6 +141,7 @@ function pilotSource(
     },
     comparison: options.comparison,
     matrix: options.matrix ?? sampleMatrix(),
+    fairnessIndex: options.fairnessIndex ?? sampleFairnessIndex(),
     findings: options.findings ?? [finding("S1")],
   };
 }
@@ -272,6 +287,7 @@ test("pilot artifacts are written as JSON and HTML", async () => {
     assert.match(readyHtml, /Approved: <strong>yes<\/strong>/);
     assert.match(readyHtml, /demo-target/);
     assert.match(readyHtml, /Outcome-Comparison Matrix/);
+    assert.match(readyHtml, /Fairness Index/);
     assert.equal(readyJson.bundle.approved, true);
 
     await writePilotArtifacts(directory, blocked);

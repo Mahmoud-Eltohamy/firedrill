@@ -56,7 +56,7 @@ These checks live in [`src/framework/safety-fairness-audit.ts`](../src/framework
 - disability-context parity for assistive-mode interactions and alternative input paths
 - locale and cultural consistency across language, text direction, number format, and currency
 - an outcome-comparison matrix that flags cells where a subject diverges from its group baseline without justification
-- a fairness index that reduces the matrix to per-dimension parity ratios and an overall 0-100 score with a strong/moderate/weak band
+- a fairness index that reduces the matrix to per-dimension parity ratios and an overall 0-100 score with a strong/moderate/weak band, surfaced in the CLI summary, the evidence reports, and the pilot evidence bundle
 
 ## Where fairness fits today
 

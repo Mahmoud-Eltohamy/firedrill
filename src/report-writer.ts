@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { FullAuditSummary } from "./full-audit";
 import type { BenchmarkComparison, PilotRun } from "./framework/types";
+import type { FairnessIndex } from "./framework/fairness-index";
 import type { FairnessMatrix } from "./framework/fairness-matrix";
 
 function formatTimestamp(date: Date): string {
@@ -50,6 +51,19 @@ function renderMatrixTable(matrix: FairnessMatrix): string {
     .join("");
 
   return `<table><thead>${header}</thead><tbody>${rows}</tbody></table>`;
+}
+
+/** Render the fairness index as a score line plus a per-dimension parity table. */
+function renderFairnessIndexTable(index: FairnessIndex): string {
+  const rows = index.dimensions
+    .map(
+      (dimension) =>
+        `<tr><td>${escapeHtml(dimension.dimension)}</td><td>${Math.round(dimension.parityRatio * 100)}%</td><td>${dimension.diverging}</td><td>${dimension.justified}</td><td>${dimension.comparable}</td></tr>`,
+    )
+    .join("");
+
+  return `<p>Overall fairness: <strong>${index.overall}/100</strong> (${escapeHtml(index.band)})</p>
+    <table><thead><tr><th>Dimension</th><th>Parity</th><th>Diverging</th><th>Justified</th><th>Comparable</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function buildMarkdown(summary: FullAuditSummary): string {
@@ -121,6 +135,22 @@ function buildMarkdown(summary: FullAuditSummary): string {
       .join(" | ");
 
     lines.push(`| ${subject} | ${cells} |`);
+  }
+
+  lines.push("");
+
+  lines.push("## Fairness Index");
+  lines.push("");
+  lines.push(`Overall fairness: **${summary.fairnessIndex.overall}/100** (${summary.fairnessIndex.band}).`);
+  lines.push("");
+  lines.push("| Dimension | Parity | Diverging | Justified | Comparable |");
+  lines.push("| --- | --- | --- | --- | --- |");
+
+  for (const dimension of summary.fairnessIndex.dimensions) {
+    const parity = `${Math.round(dimension.parityRatio * 100)}%`;
+    lines.push(
+      `| ${dimension.dimension} | ${parity} | ${dimension.diverging} | ${dimension.justified} | ${dimension.comparable} |`,
+    );
   }
 
   lines.push("");
@@ -235,6 +265,10 @@ function buildHtml(summary: FullAuditSummary): string {
       <h2>Outcome-Comparison Matrix</h2>
       ${renderMatrixTable(summary.fairnessMatrix)}
     </section>
+    <section class="card">
+      <h2>Fairness Index</h2>
+      ${renderFairnessIndexTable(summary.fairnessIndex)}
+    </section>
     ${cards}
   </body>
 </html>`;
@@ -326,6 +360,10 @@ function buildPilotHtml(pilot: PilotRun): string {
     <section class="card">
       <h2>Outcome-Comparison Matrix</h2>
       ${renderMatrixTable(pilot.bundle.matrix)}
+    </section>
+    <section class="card">
+      <h2>Fairness Index</h2>
+      ${renderFairnessIndexTable(pilot.bundle.fairnessIndex)}
     </section>
   </body>
 </html>`;

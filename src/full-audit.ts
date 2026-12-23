@@ -258,6 +258,17 @@ function printFairnessMatrixSummary(matrix: FairnessMatrix): void {
   }
 }
 
+/** Print the fairness index as an overall score plus per-dimension parity ratios. */
+function printFairnessIndexSummary(index: FairnessIndex): void {
+  console.log(`\nFairness index: ${index.overall}/100 (${index.band})`);
+
+  for (const dimension of index.dimensions) {
+    const ratio = `${Math.round(dimension.parityRatio * 100)}% parity`;
+    const detail = `${dimension.diverging} diverging, ${dimension.justified} justified of ${dimension.comparable}`;
+    console.log(`  ${dimension.dimension}: ${ratio} (${detail})`);
+  }
+}
+
 /** Render a signed delta so improvements and regressions read clearly. */
 function formatDelta(delta: number): string {
   return delta >= 0 ? `+${delta}` : `${delta}`;
@@ -295,6 +306,7 @@ export function printFullAuditSummary(summary: FullAuditSummary): void {
   printReadinessSummary(summary.assessment);
   printRoadmapSummary(summary.roadmap);
   printFairnessMatrixSummary(summary.fairnessMatrix);
+  printFairnessIndexSummary(summary.fairnessIndex);
 
   for (const phase of summary.phases) {
     const phasePassed = phase.findings.filter((finding) => finding.passed).length;

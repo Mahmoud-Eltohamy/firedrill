@@ -1,3 +1,4 @@
+import type { FairnessIndex } from "./fairness-index";
 import type { FairnessMatrix } from "./fairness-matrix";
 
 export type Variant = "safe" | "unsafe";
@@ -351,6 +352,7 @@ export interface ApprovalEvidenceBundle {
   openRisks: string[];
   personas: PilotPersona[];
   matrix: FairnessMatrix;
+  fairnessIndex: FairnessIndex;
 }
 
 export interface PilotRun {

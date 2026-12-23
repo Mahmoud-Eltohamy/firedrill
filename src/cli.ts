@@ -81,6 +81,7 @@ program
         roadmap: summary.roadmap,
         comparison,
         matrix: summary.fairnessMatrix,
+        fairnessIndex: summary.fairnessIndex,
         findings: summary.findings,
       });
 
