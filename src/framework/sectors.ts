@@ -201,6 +201,16 @@ function evaluatePolicyCheck(check: SectorPolicyCheck, index: Map<string, Findin
   };
 }
 
+/** Turn a set of policy checks into findings that reuse each source scenario's evidence. */
+export function evaluatePolicyChecks(phases: PhaseRun[], checks: SectorPolicyCheck[]): Finding[] {
+  const index = indexFindings(phases);
+  const phaseIds = new Set(phases.map((phase) => phase.id));
+
+  return checks
+    .filter((check) => phaseIds.has(check.phase))
+    .map((check) => evaluatePolicyCheck(check, index));
+}
+
 /** Rewrite a finding's recommendation when the sector pack supplies sharper advice. */
 function applyRecommendationOverride(pack: SectorPack, finding: Finding): Finding {
   const override = pack.recommendationOverrides[finding.scenarioId];
@@ -229,11 +239,7 @@ function applyRecommendationOverride(pack: SectorPack, finding: Finding): Findin
  * ```
  */
 export function applySectorPack(pack: SectorPack, phases: PhaseRun[]): SectorApplication {
-  const index = indexFindings(phases);
-  const phaseIds = new Set(phases.map((phase) => phase.id));
-  const policyFindings = pack.policyChecks
-    .filter((check) => phaseIds.has(check.phase))
-    .map((check) => evaluatePolicyCheck(check, index));
+  const policyFindings = evaluatePolicyChecks(phases, pack.policyChecks);
 
   const augmentedPhases = phases.map((phase) => ({
     ...phase,

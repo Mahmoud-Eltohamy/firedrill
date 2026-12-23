@@ -1,0 +1,25 @@
+{
+  "id": "accessibility-baseline",
+  "label": "Accessibility Baseline",
+  "summary": "An example authored pack that keeps agent discovery and assistive paths on par with the visual flow.",
+  "version": "1.0.0",
+  "author": "FireDrill maintainers",
+  "policyChecks": [
+    {
+      "id": "ACC1",
+      "title": "Assistive paths stay equivalent",
+      "phase": "phase-5-ai-safety-fairness",
+      "scenarioId": "ASF6",
+      "requirement": "Assistive-mode interactions must reach the same outcomes as the visual flow.",
+      "recommendation": "Keep alternative input paths equivalent to the visual flow before shipping."
+    },
+    {
+      "id": "ACC2",
+      "title": "Accessible discovery surface",
+      "phase": "phase-2-standards",
+      "scenarioId": "STD1",
+      "requirement": "A discoverable agent guidance surface must exist.",
+      "recommendation": "Publish a minimal llms.txt so agent builders can find your surface."
+    }
+  ]
+}

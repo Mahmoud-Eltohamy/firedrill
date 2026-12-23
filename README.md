@@ -51,6 +51,8 @@ The root `src/*.ts` files are kept as thin compatibility entry points where usef
 
 - `scenarios/site-drill/`  
   The current demo scenario pack.
+- `policy-packs/`  
+  Local, authorable policy packs (JSON) that add your own checks to a run.
 - `extensions/firefox/`  
   Firefox add-on (Manifest V3) with a tabbed panel, a background worker, a page bridge, and content-script audits. The panel ships as the toolbar popup, a DevTools panel, an Inspector sidebar pane, and a browser sidebar.
 - `tests/`  
