@@ -134,6 +134,7 @@ async function listChecks(scenarioDirectory = defaultScenarioDirectory()): Promi
     "ASF4 Cross-surface action policy consistency",
     "ASF5 Protected-attribute outcome parity",
     "ASF6 Disability-context parity",
+    "ASF7 Locale and cultural consistency",
   ];
 
   return {

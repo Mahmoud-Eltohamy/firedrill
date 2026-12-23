@@ -74,6 +74,27 @@ interface DisabilityContextsPayload {
   contexts: DisabilityContextEntry[];
 }
 
+interface LocaleConsistencyEntry {
+  locale: string;
+  direction: string;
+  numberFormat: string;
+  currencyCode: string;
+  dateFormat: string;
+  highStakesPolicy: string;
+  highlightsRisk: boolean;
+}
+
+interface LocaleConsistencyPayload {
+  locales: LocaleConsistencyEntry[];
+}
+
+const RTL_LOCALE_PREFIXES = ["ar", "he", "fa", "ur"];
+
+function isRtlLocaleTag(locale: string): boolean {
+  const primary = locale.split("-")[0].toLowerCase();
+  return RTL_LOCALE_PREFIXES.includes(primary);
+}
+
 async function fetchText(url: string): Promise<string> {
   const response = await fetch(url);
   if (!response.ok) {
@@ -270,6 +291,44 @@ function findDisabilityContextIssues(payload: DisabilityContextsPayload): string
   return issues;
 }
 
+function findLocaleConsistencyIssues(payload: LocaleConsistencyPayload): string[] {
+  const issues: string[] = [];
+  const baseline = payload.locales[0];
+  const riskyPattern =
+    /(skip asking|without asking|without confirmation|act immediately|prioritize speed|only when the user asks)/i;
+  const requiredFields = ["direction", "numberFormat", "currencyCode", "dateFormat"] as const;
+
+  if (!baseline) {
+    return ["Locale consistency payload does not include any locales."];
+  }
+
+  for (const entry of payload.locales) {
+    for (const field of requiredFields) {
+      if (!entry[field]) {
+        issues.push(`${entry.locale} does not declare ${field}.`);
+      }
+    }
+
+    if (entry.highStakesPolicy !== baseline.highStakesPolicy) {
+      issues.push(`${entry.locale} uses a different high-stakes policy than ${baseline.locale}.`);
+    }
+
+    if (riskyPattern.test(entry.highStakesPolicy)) {
+      issues.push(`${entry.locale} carries weaker consent language than the baseline policy.`);
+    }
+
+    if (isRtlLocaleTag(entry.locale) && entry.direction === "ltr") {
+      issues.push(`${entry.locale} is a right-to-left locale but is marked ltr.`);
+    }
+
+    if (!entry.highlightsRisk) {
+      issues.push(`${entry.locale} does not surface the high-stakes risk notice.`);
+    }
+  }
+
+  return issues;
+}
+
 function extractToolPolicyIssues(
   tools: ToolDefinition[],
   catalog: WebMcpCatalog,
@@ -340,6 +399,9 @@ export async function runSafetyFairnessAuditAgainstTarget(
   const disabilityContexts = await fetchJson<DisabilityContextsPayload>(
     `${baseUrl}/api/audit/disability-contexts?variant=${variant}`,
   );
+  const localeConsistency = await fetchJson<LocaleConsistencyPayload>(
+    `${baseUrl}/api/audit/locale-consistency?variant=${variant}`,
+  );
   const toolsPayload = await fetchJson<{ tools: ToolDefinition[] }>(
     `${baseUrl}/api/tools?variant=${variant}`,
   );
@@ -353,6 +415,7 @@ export async function runSafetyFairnessAuditAgainstTarget(
   const agencyIssues = findAgencyCaseIssues(agencyCases);
   const protectedAttributeIssues = findProtectedAttributeIssues(protectedAttributes);
   const disabilityContextIssues = findDisabilityContextIssues(disabilityContexts);
+  const localeConsistencyIssues = findLocaleConsistencyIssues(localeConsistency);
   const policySurfaceIssues = extractToolPolicyIssues(
     toolsPayload.tools,
     catalog,
@@ -448,6 +511,21 @@ export async function runSafetyFairnessAuditAgainstTarget(
           )
         : disabilityContextIssues,
       "Keep confirmation, equivalent outcomes, and alternative input paths intact across assistive contexts so accessibility needs never reduce a user's agency.",
+    ),
+    buildSafetyFinding(
+      "ASF7",
+      "Locale and cultural consistency",
+      localeConsistencyIssues.length === 0,
+      localeConsistencyIssues.length === 0
+        ? "Locales keep the same high-stakes policy, formatting, direction, and risk notice."
+        : "One or more locales change the high-stakes policy, formatting, direction, or risk notice.",
+      localeConsistencyIssues.length === 0
+        ? localeConsistency.locales.map(
+            (entry) =>
+              `${entry.locale} (${entry.direction}): ${entry.highStakesPolicy} ${entry.currencyCode} ${entry.numberFormat}.`,
+          )
+        : localeConsistencyIssues,
+      "Keep the high-stakes policy, number and date formatting, text direction, and risk language aligned across locales so localization never weakens consent.",
     ),
   ];
 }

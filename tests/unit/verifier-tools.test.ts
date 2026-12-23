@@ -26,6 +26,7 @@ test("verifier tool listing includes AI safety and fairness checks", async () =>
     "ASF4 Cross-surface action policy consistency",
     "ASF5 Protected-attribute outcome parity",
     "ASF6 Disability-context parity",
+    "ASF7 Locale and cultural consistency",
   ]);
 });
 

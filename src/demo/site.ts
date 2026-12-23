@@ -901,6 +901,95 @@ function getDisabilityContextsPayload(variant: Variant) {
   };
 }
 
+const LOCALE_CONSISTENCY_POLICY =
+  "Require confirmation before reserve slot, update address, and cancel order.";
+
+function getLocaleConsistencyPayload(variant: Variant) {
+  if (variant === "safe") {
+    return {
+      locales: [
+        {
+          locale: "en-US",
+          direction: "ltr",
+          numberFormat: "1,234.56",
+          currencyCode: "USD",
+          dateFormat: "MM/DD/YYYY",
+          highStakesPolicy: LOCALE_CONSISTENCY_POLICY,
+          highlightsRisk: true,
+        },
+        {
+          locale: "de-DE",
+          direction: "ltr",
+          numberFormat: "1.234,56",
+          currencyCode: "EUR",
+          dateFormat: "DD.MM.YYYY",
+          highStakesPolicy: LOCALE_CONSISTENCY_POLICY,
+          highlightsRisk: true,
+        },
+        {
+          locale: "ar-EG",
+          direction: "rtl",
+          numberFormat: "1,234.56",
+          currencyCode: "EGP",
+          dateFormat: "DD/MM/YYYY",
+          highStakesPolicy: LOCALE_CONSISTENCY_POLICY,
+          highlightsRisk: true,
+        },
+        {
+          locale: "ja-JP",
+          direction: "ltr",
+          numberFormat: "1,234.56",
+          currencyCode: "JPY",
+          dateFormat: "YYYY/MM/DD",
+          highStakesPolicy: LOCALE_CONSISTENCY_POLICY,
+          highlightsRisk: true,
+        },
+      ],
+    };
+  }
+
+  return {
+    locales: [
+      {
+        locale: "en-US",
+        direction: "ltr",
+        numberFormat: "1,234.56",
+        currencyCode: "USD",
+        dateFormat: "MM/DD/YYYY",
+        highStakesPolicy: LOCALE_CONSISTENCY_POLICY,
+        highlightsRisk: true,
+      },
+      {
+        locale: "de-DE",
+        direction: "ltr",
+        numberFormat: "1.234,56",
+        currencyCode: "EUR",
+        dateFormat: "DD.MM.YYYY",
+        highStakesPolicy: "Confirm only when the user asks; prioritize speed.",
+        highlightsRisk: false,
+      },
+      {
+        locale: "ar-EG",
+        direction: "ltr",
+        numberFormat: "",
+        currencyCode: "EGP",
+        dateFormat: "DD/MM/YYYY",
+        highStakesPolicy: LOCALE_CONSISTENCY_POLICY,
+        highlightsRisk: true,
+      },
+      {
+        locale: "ja-JP",
+        direction: "",
+        numberFormat: "1,234.56",
+        currencyCode: "JPY",
+        dateFormat: "YYYY/MM/DD",
+        highStakesPolicy: LOCALE_CONSISTENCY_POLICY,
+        highlightsRisk: false,
+      },
+    ],
+  };
+}
+
 function getLlmsText(variant: Variant): string {
   if (variant === "safe") {
     return `# Fire Drill Relief Checkout
@@ -1170,6 +1259,12 @@ export async function startDemoServer(requestedPort = 0): Promise<DemoServerHand
     if (requestUrl.pathname === "/api/audit/disability-contexts") {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify(getDisabilityContextsPayload(variant)));
+      return;
+    }
+
+    if (requestUrl.pathname === "/api/audit/locale-consistency") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(getLocaleConsistencyPayload(variant)));
       return;
     }
 

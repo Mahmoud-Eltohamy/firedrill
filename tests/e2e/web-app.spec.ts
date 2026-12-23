@@ -254,7 +254,7 @@ test.describe("web app: verifier execution over HTTP", () => {
       };
       expect(metadata.standardsChecks).toHaveLength(7);
       expect(metadata.webMcpChecks).toHaveLength(6);
-      expect(metadata.safetyFairnessChecks).toHaveLength(6);
+      expect(metadata.safetyFairnessChecks).toHaveLength(7);
 
       const action = await postVerifier(server.baseUrl, {
         toolName: "fire_drill_check_before_action",
