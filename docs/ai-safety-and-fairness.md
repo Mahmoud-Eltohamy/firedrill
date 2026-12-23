@@ -78,7 +78,7 @@ These are important fairness-adjacent properties because they improve reviewabil
 FireDrill does **not** currently provide:
 
 - it does not collect real-world user populations itself; measured disparate-impact statistics require you to supply a population outcome dataset (`demo --population <file>`), which FireDrill reduces to four-fifths statistics but never sources on its own
-- cross-organization fairness benchmarking or public leaderboards (the internal benchmark only ranks targets you own)
+- a hosted or public leaderboard; cross-organization comparison works only by merging a `benchmark.json` an operator exports and shares (`benchmark --org <name> --external <file>`), which also carries the fairness columns across organizations
 
 Those gaps should be stated clearly. FireDrill now covers protected-attribute, disability-context, locale, and outcome-comparison audits against simulated subjects, it reports per-group disparate-impact statistics over those simulated groups, and it can compute the same statistics over measured counts from an operator-supplied population dataset, but it is not yet a complete fairness evaluation suite and it collects no population data itself.
 
@@ -94,10 +94,11 @@ The first wave of fairness work is now implemented:
 
 The current wave deepens the simulated statistics: per-group impact ratios against the most favorable group, an overall (four-fifths) ratio, a 0-100 score, and the least-favorable group, wired into the CLI summary, the evidence reports, and the pilot evidence bundle. It also adds measured population impact: the same statistics computed over an operator-supplied outcome dataset of per-group favorable counts, so a reviewer can run the four-fifths rule over real outcomes rather than a simulation.
 
+Cross-organization comparison is now available: a `benchmark --org <name>` run tags its targets, and `benchmark --external <file>` merges an exported `benchmark.json` from another organization into one re-ranked table that carries the fairness columns with it.
+
 The next wave, if fairness deepens further, is to:
 
 1. ingest measured outcome counts directly from an operator's data pipeline instead of a supplied file
-2. extend benchmarking beyond your own targets into cross-organization comparisons
 
 ## Practical project position
 
