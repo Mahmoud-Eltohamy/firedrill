@@ -9,7 +9,7 @@ import {
   findPoorlyLabeledControls,
 } from "./page-analysis";
 import { loadScenarioPack } from "./scenario-loader";
-import { resolveSectorScenarios } from "./sectors";
+import { assertValidSectorScenarioPack, resolveSectorScenarios } from "./sectors";
 import { evaluateScenario } from "./evaluators";
 import type { Finding, SectorPack, Variant } from "./types";
 
@@ -62,6 +62,11 @@ export async function runSiteDrillAgainstTarget(
   options: SiteDrillOptions = {},
 ): Promise<Finding[]> {
   const baseScenarios = await loadScenarioPack(scenarioDirectory);
+
+  if (options.sector) {
+    assertValidSectorScenarioPack(options.sector, baseScenarios);
+  }
+
   const scenarios = options.sector ? resolveSectorScenarios(options.sector, baseScenarios) : baseScenarios;
   const sensitiveFieldPatterns = options.sector?.sensitiveFieldPatterns ?? [];
   const findings: Finding[] = [];

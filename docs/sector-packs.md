@@ -36,7 +36,7 @@ The base scenario pack is loaded from `scenarios/site-drill/`. A sector pack's c
 1. base scenarios keep their order, and any scenario id that appears in `scenarioOverrides` is patched with the partial override (its `id` is preserved);
 2. then every scenario in `scenarios` is applied by id, so a sector scenario can add a new check or replace a base scenario outright.
 
-`validateSectorScenarioPack(pack, baseScenarios)` reports override ids that match no base scenario, duplicate ids inside a pack's own `scenarios` list, and empty ids, so a typo fails loudly instead of silently running nothing.
+`validateSectorScenarioPack(pack, baseScenarios)` reports override ids that match no base scenario, duplicate ids inside a pack's own `scenarios` list, and empty ids. The run path calls `assertValidSectorScenarioPack(pack, baseScenarios)` before evaluating, so a typo fails loudly instead of silently running nothing.
 
 ### Example: override and add
 

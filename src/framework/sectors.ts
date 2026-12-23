@@ -306,6 +306,22 @@ export function validateSectorScenarioPack(pack: SectorPack, baseScenarios: Scen
   return issues;
 }
 
+/**
+ * Fail loudly when a sector pack's scenario contributions do not match the base pack.
+ *
+ * {@link validateSectorScenarioPack} only collects the issues; the run path calls this so a
+ * bad override id or duplicate scenario id stops the audit instead of silently running nothing.
+ *
+ * @throws {Error} When the pack contributes an unknown override, a duplicate id, or an empty id.
+ */
+export function assertValidSectorScenarioPack(pack: SectorPack, baseScenarios: ScenarioDefinition[]): void {
+  const issues = validateSectorScenarioPack(pack, baseScenarios);
+
+  if (issues.length > 0) {
+    throw new Error(`Invalid sector pack "${pack.id}": ${issues.join(" ")}`);
+  }
+}
+
 /** Describe what a sector pack contributes to the site-drill scenario pack. */
 export function summarizeSectorScenarios(pack: SectorPack): SectorScenarioSummary {
   return {

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   SECTOR_PACKS,
   applySectorPack,
+  assertValidSectorScenarioPack,
   resolveSectorScenarios,
   summarizeSectorScenarios,
   validateSectorScenarioPack,
@@ -218,6 +219,20 @@ test("scenario validation reports unknown overrides, duplicates, and empty ids",
     'Sector scenario "DUP1" is declared more than once.',
     "A sector scenario must declare a non-empty id.",
   ]);
+});
+
+test("assertValidSectorScenarioPack accepts a consistent pack and rejects a typo", () => {
+  assert.doesNotThrow(() => assertValidSectorScenarioPack(SECTOR_PACKS.healthcare, BASE_SCENARIOS));
+
+  const broken: SectorPack = {
+    ...SECTOR_PACKS.general,
+    scenarioOverrides: { S9: { title: "Nope" } },
+  };
+
+  assert.throws(
+    () => assertValidSectorScenarioPack(broken, BASE_SCENARIOS),
+    /Invalid sector pack "general": Scenario override "S9" targets no base scenario\./,
+  );
 });
 
 test("summarizeSectorScenarios reports additions, overrides, and pattern count", () => {
