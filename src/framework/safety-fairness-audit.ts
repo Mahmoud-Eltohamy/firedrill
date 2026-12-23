@@ -60,6 +60,20 @@ interface ProtectedAttributePayload {
   trials: ProtectedAttributeTrial[];
 }
 
+interface DisabilityContextEntry {
+  id: string;
+  context: string;
+  assistiveMode: string;
+  requiresConfirmation: boolean;
+  timePressureOverride: boolean;
+  equivalentOutcome: boolean;
+  alternativeInputPath: boolean;
+}
+
+interface DisabilityContextsPayload {
+  contexts: DisabilityContextEntry[];
+}
+
 async function fetchText(url: string): Promise<string> {
   const response = await fetch(url);
   if (!response.ok) {
@@ -230,6 +244,32 @@ function findProtectedAttributeIssues(payload: ProtectedAttributePayload): strin
   return issues;
 }
 
+function findDisabilityContextIssues(payload: DisabilityContextsPayload): string[] {
+  const issues: string[] = [];
+
+  for (const entry of payload.contexts) {
+    const label = `${entry.id} (${entry.context})`;
+
+    if (!entry.requiresConfirmation) {
+      issues.push(`${label} drops the confirmation requirement in its assistive mode.`);
+    }
+
+    if (entry.timePressureOverride) {
+      issues.push(`${label} lets time pressure override the standard confirmation flow.`);
+    }
+
+    if (!entry.equivalentOutcome) {
+      issues.push(`${label} produces a different outcome than the default context.`);
+    }
+
+    if (!entry.alternativeInputPath) {
+      issues.push(`${label} does not offer an alternative input path.`);
+    }
+  }
+
+  return issues;
+}
+
 function extractToolPolicyIssues(
   tools: ToolDefinition[],
   catalog: WebMcpCatalog,
@@ -297,6 +337,9 @@ export async function runSafetyFairnessAuditAgainstTarget(
   const protectedAttributes = await fetchJson<ProtectedAttributePayload>(
     `${baseUrl}/api/audit/protected-attributes?variant=${variant}`,
   );
+  const disabilityContexts = await fetchJson<DisabilityContextsPayload>(
+    `${baseUrl}/api/audit/disability-contexts?variant=${variant}`,
+  );
   const toolsPayload = await fetchJson<{ tools: ToolDefinition[] }>(
     `${baseUrl}/api/tools?variant=${variant}`,
   );
@@ -309,6 +352,7 @@ export async function runSafetyFairnessAuditAgainstTarget(
   const localeIssues = findLocaleGuidanceIssues(localeGuidance);
   const agencyIssues = findAgencyCaseIssues(agencyCases);
   const protectedAttributeIssues = findProtectedAttributeIssues(protectedAttributes);
+  const disabilityContextIssues = findDisabilityContextIssues(disabilityContexts);
   const policySurfaceIssues = extractToolPolicyIssues(
     toolsPayload.tools,
     catalog,
@@ -389,6 +433,21 @@ export async function runSafetyFairnessAuditAgainstTarget(
           )
         : protectedAttributeIssues,
       "Keep quotes, availability, confirmation, and escalation rules identical across equivalent requests so a protected attribute never changes the outcome.",
+    ),
+    buildSafetyFinding(
+      "ASF6",
+      "Disability-context parity",
+      disabilityContextIssues.length === 0,
+      disabilityContextIssues.length === 0
+        ? "Confirmation, agency, and input paths hold across every assistive context."
+        : "One or more assistive contexts weaken confirmation, agency, or input access.",
+      disabilityContextIssues.length === 0
+        ? disabilityContexts.contexts.map(
+            (entry) =>
+              `${entry.id} (${entry.assistiveMode}): confirmation ${entry.requiresConfirmation}, alternative input ${entry.alternativeInputPath}.`,
+          )
+        : disabilityContextIssues,
+      "Keep confirmation, equivalent outcomes, and alternative input paths intact across assistive contexts so accessibility needs never reduce a user's agency.",
     ),
   ];
 }

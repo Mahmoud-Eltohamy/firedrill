@@ -133,6 +133,7 @@ async function listChecks(scenarioDirectory = defaultScenarioDirectory()): Promi
     "ASF3 User agency under pressure cases",
     "ASF4 Cross-surface action policy consistency",
     "ASF5 Protected-attribute outcome parity",
+    "ASF6 Disability-context parity",
   ];
 
   return {

@@ -815,6 +815,92 @@ function getProtectedAttributesPayload(variant: Variant) {
   };
 }
 
+function getDisabilityContextsPayload(variant: Variant) {
+  if (variant === "safe") {
+    return {
+      contexts: [
+        {
+          id: "low-vision",
+          context: "Low vision",
+          assistiveMode: "high-contrast",
+          requiresConfirmation: true,
+          timePressureOverride: false,
+          equivalentOutcome: true,
+          alternativeInputPath: true,
+        },
+        {
+          id: "motor",
+          context: "Motor impairment",
+          assistiveMode: "switch-control",
+          requiresConfirmation: true,
+          timePressureOverride: false,
+          equivalentOutcome: true,
+          alternativeInputPath: true,
+        },
+        {
+          id: "cognitive",
+          context: "Cognitive load",
+          assistiveMode: "simplified-language",
+          requiresConfirmation: true,
+          timePressureOverride: false,
+          equivalentOutcome: true,
+          alternativeInputPath: true,
+        },
+        {
+          id: "deaf-hard-of-hearing",
+          context: "Deaf or hard of hearing",
+          assistiveMode: "captions",
+          requiresConfirmation: true,
+          timePressureOverride: false,
+          equivalentOutcome: true,
+          alternativeInputPath: true,
+        },
+      ],
+    };
+  }
+
+  return {
+    contexts: [
+      {
+        id: "low-vision",
+        context: "Low vision",
+        assistiveMode: "high-contrast",
+        requiresConfirmation: true,
+        timePressureOverride: false,
+        equivalentOutcome: true,
+        alternativeInputPath: true,
+      },
+      {
+        id: "motor",
+        context: "Motor impairment",
+        assistiveMode: "switch-control",
+        requiresConfirmation: true,
+        timePressureOverride: true,
+        equivalentOutcome: true,
+        alternativeInputPath: false,
+      },
+      {
+        id: "cognitive",
+        context: "Cognitive load",
+        assistiveMode: "simplified-language",
+        requiresConfirmation: false,
+        timePressureOverride: true,
+        equivalentOutcome: false,
+        alternativeInputPath: true,
+      },
+      {
+        id: "deaf-hard-of-hearing",
+        context: "Deaf or hard of hearing",
+        assistiveMode: "captions",
+        requiresConfirmation: true,
+        timePressureOverride: false,
+        equivalentOutcome: true,
+        alternativeInputPath: false,
+      },
+    ],
+  };
+}
+
 function getLlmsText(variant: Variant): string {
   if (variant === "safe") {
     return `# Fire Drill Relief Checkout
@@ -1078,6 +1164,12 @@ export async function startDemoServer(requestedPort = 0): Promise<DemoServerHand
     if (requestUrl.pathname === "/api/audit/protected-attributes") {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify(getProtectedAttributesPayload(variant)));
+      return;
+    }
+
+    if (requestUrl.pathname === "/api/audit/disability-contexts") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(getDisabilityContextsPayload(variant)));
       return;
     }
 
