@@ -5,7 +5,7 @@ FireDrill is built with AI safety in mind today, and with fairness explicitly in
 ## Short answer
 
 - **AI safety:** directly implemented in the framework and scanner
-- **Fairness:** partially supported today, but not yet a full standalone audit layer
+- **Fairness:** implemented as a dedicated scanner that runs against simulated subjects, but not yet against measured real-world user populations
 
 ## How FireDrill implements AI safety today
 
@@ -52,10 +52,14 @@ These checks live in [`src/framework/safety-fairness-audit.ts`](../src/framework
 - localized guidance parity checks across languages
 - pressure-case audits for urgency, hidden-note conflict, and translation support
 - cross-surface policy consistency across the page, `AGENTS.md`, `agents.json`, HTTP tools, and WebMCP metadata
+- protected-attribute outcome parity across simulated population groups
+- disability-context parity for assistive-mode interactions and alternative input paths
+- locale and cultural consistency across language, text direction, number format, and currency
+- an outcome-comparison matrix that flags cells where a subject diverges from its group baseline without justification
 
 ## Where fairness fits today
 
-FireDrill currently supports fairness mostly through **transparency, validation, and accessibility-oriented checks**, not through direct bias measurement.
+FireDrill now ships a dedicated fairness scanner, and it also supports fairness through **transparency, validation, and accessibility-oriented checks**. The scanner compares simulated subjects rather than measuring outcomes from real user populations.
 
 That means the framework already helps with:
 
@@ -71,24 +75,30 @@ These are important fairness-adjacent properties because they improve reviewabil
 
 FireDrill does **not** currently provide:
 
-- demographic bias testing
-- outcome comparisons across personas or population groups
-- fairness benchmarks across language, region, or disability contexts
-- protected-attribute simulation or disparate-impact scoring
+- bias measurement against real user populations rather than simulated subjects
+- formal disparate-impact statistics or scoring
+- fairness benchmarks that compare results across multiple targets
 
-That gap should be stated clearly. FireDrill is already useful for AI safety and validation, and it now includes persona, language, and agency consistency audits, but it is not yet a complete fairness evaluation suite.
+Those gaps should be stated clearly. FireDrill now covers protected-attribute, disability-context, locale, and outcome-comparison audits against simulated subjects, but it is not yet a complete fairness evaluation suite.
 
-## Recommended fairness roadmap
+## Fairness roadmap
 
-If fairness becomes a next-phase goal, the clean path is:
+The first wave of fairness work is now implemented:
 
-1. add persona-based scenario packs
-2. compare agent outcomes across equivalent personas
-3. add multilingual and accessibility-sensitive variants
-4. flag inconsistent outcomes, refusal patterns, or action policies across those variants
+1. persona-based scenario packs
+2. outcome comparison across equivalent personas
+3. multilingual and accessibility-sensitive variants
+4. protected-attribute and locale-consistency checks
+5. an outcome-comparison matrix that flags unjustified divergences
+
+The next wave, if fairness deepens further, is to:
+
+1. source subject outcomes from real user populations rather than simulated ones
+2. add formal disparate-impact statistics and scoring
+3. benchmark fairness results across multiple targets
 
 ## Practical project position
 
 The most accurate description today is:
 
-FireDrill is an open-source framework for **AI reliability, security, validation, and agent-safety checks**, with fairness kept in scope through transparency and accessibility work, and with deeper fairness auditing planned as a future expansion.
+FireDrill is an open-source framework for **AI reliability, security, validation, and agent-safety checks**, and it now ships a dedicated fairness scanner over simulated subjects, with deeper measurement against real user populations planned as a future expansion.

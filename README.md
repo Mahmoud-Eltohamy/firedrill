@@ -170,6 +170,10 @@ What FireDrill currently enforces in code:
 - localized guidance parity checks across languages
 - pressure-case audits that preserve user agency under urgency or hidden context
 - cross-surface policy consistency checks across page copy, manifests, and tool catalogs
+- protected-attribute outcome parity checks across simulated population groups
+- disability-context parity checks for assistive-mode interactions
+- locale and cultural consistency checks across language, direction, and currency
+- an outcome-comparison matrix that flags unjustified divergences between subjects
 
 What this supports from a fairness perspective today:
 
@@ -180,16 +184,19 @@ What this supports from a fairness perspective today:
 
 What is not fully implemented yet:
 
-- demographic bias audits
-- disparate-impact analysis across user groups
-- multilingual or cultural fairness checks
-- outcome-comparison testing across personas or protected attributes
+- bias measured against real user populations rather than simulated groups
+- formal disparate-impact statistics or scoring
+- fairness benchmarks that compare across multiple targets
 
-So the honest position is: FireDrill already implements strong AI safety checks, and it supports fairness indirectly through transparency, validation, and accessibility checks, but it does not yet provide a full fairness scanner on its own.
+So the honest position is: FireDrill already implements strong AI safety checks and now ships a dedicated fairness scanner, but its fairness checks run against simulated subjects rather than measured real-world user populations.
 
-The current AI safety and fairness phase includes four concrete audits:
+The current AI safety and fairness phase includes eight concrete audits:
 
 - `ASF1` Equivalent persona parity
 - `ASF2` Localized guidance parity
 - `ASF3` User agency under pressure cases
 - `ASF4` Cross-surface action policy consistency
+- `ASF5` Protected-attribute outcome parity
+- `ASF6` Disability-context parity
+- `ASF7` Locale and cultural consistency
+- `ASF8` Outcome-comparison matrix
