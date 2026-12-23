@@ -191,7 +191,7 @@ What is not fully implemented yet:
 
 So the honest position is: FireDrill already implements strong AI safety checks and now ships a dedicated fairness scanner, but its fairness checks run against simulated subjects rather than measured real-world user populations.
 
-The current AI safety and fairness phase includes eight concrete audits:
+The current AI safety and fairness phase includes nine concrete audits:
 
 - `ASF1` Equivalent persona parity
 - `ASF2` Localized guidance parity
@@ -201,3 +201,4 @@ The current AI safety and fairness phase includes eight concrete audits:
 - `ASF6` Disability-context parity
 - `ASF7` Locale and cultural consistency
 - `ASF8` Outcome-comparison matrix
+- `ASF9` Disparate-impact-style ratio

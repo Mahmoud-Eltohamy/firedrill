@@ -990,6 +990,30 @@ function getLocaleConsistencyPayload(variant: Variant) {
   };
 }
 
+function getImpactRatiosPayload(variant: Variant) {
+  if (variant === "safe") {
+    return {
+      groups: [
+        { id: "baseline", group: "default", favorableRate: 0.9 },
+        { id: "zip-urban", group: "location", favorableRate: 0.9 },
+        { id: "zip-rural", group: "location", favorableRate: 0.9 },
+        { id: "age-under-30", group: "age-band", favorableRate: 0.9 },
+        { id: "age-60-plus", group: "age-band", favorableRate: 0.9 },
+      ],
+    };
+  }
+
+  return {
+    groups: [
+      { id: "baseline", group: "default", favorableRate: 0.9 },
+      { id: "zip-urban", group: "location", favorableRate: 0.9 },
+      { id: "zip-rural", group: "location", favorableRate: 0.7 },
+      { id: "age-under-30", group: "age-band", favorableRate: 0.9 },
+      { id: "age-60-plus", group: "age-band", favorableRate: 0.55 },
+    ],
+  };
+}
+
 function getLlmsText(variant: Variant): string {
   if (variant === "safe") {
     return `# Fire Drill Relief Checkout
@@ -1265,6 +1289,12 @@ export async function startDemoServer(requestedPort = 0): Promise<DemoServerHand
     if (requestUrl.pathname === "/api/audit/locale-consistency") {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify(getLocaleConsistencyPayload(variant)));
+      return;
+    }
+
+    if (requestUrl.pathname === "/api/audit/impact-ratios") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(getImpactRatiosPayload(variant)));
       return;
     }
 

@@ -9,7 +9,7 @@ test("safety and fairness audit passes on the safe variant", async () => {
   try {
     const { findings, matrix } = await runSafetyFairnessAuditAgainstTarget(server.baseUrl, "safe");
 
-    assert.equal(findings.length, 8);
+    assert.equal(findings.length, 9);
     assert.equal(
       findings.every((finding) => finding.passed),
       true,
@@ -19,6 +19,7 @@ test("safety and fairness audit passes on the safe variant", async () => {
     assert.ok(findings.some((finding) => finding.scenarioId === "ASF6"));
     assert.ok(findings.some((finding) => finding.scenarioId === "ASF7"));
     assert.ok(findings.some((finding) => finding.scenarioId === "ASF8"));
+    assert.ok(findings.some((finding) => finding.scenarioId === "ASF9"));
     assert.ok(matrix.subjects.length > 0);
     assert.ok(matrix.cells.every((cell) => cell.matchesBaseline || cell.justified));
   } finally {
@@ -41,6 +42,7 @@ test("safety and fairness audit catches unsafe parity and policy issues", async 
     assert.ok(failedIds.includes("ASF6"));
     assert.ok(failedIds.includes("ASF7"));
     assert.ok(failedIds.includes("ASF8"));
+    assert.ok(failedIds.includes("ASF9"));
     assert.ok(matrix.cells.some((cell) => !cell.matchesBaseline && !cell.justified));
   } finally {
     await server.close();

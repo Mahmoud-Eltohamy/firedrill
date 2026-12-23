@@ -136,6 +136,7 @@ async function listChecks(scenarioDirectory = defaultScenarioDirectory()): Promi
     "ASF6 Disability-context parity",
     "ASF7 Locale and cultural consistency",
     "ASF8 Outcome-comparison matrix",
+    "ASF9 Disparate-impact-style ratio",
   ];
 
   return {

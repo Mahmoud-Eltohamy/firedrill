@@ -94,7 +94,20 @@ interface LocaleConsistencyPayload {
   locales: LocaleConsistencyEntry[];
 }
 
+interface ImpactRatioGroup {
+  id: string;
+  group: string;
+  favorableRate: number;
+}
+
+interface ImpactRatiosPayload {
+  groups: ImpactRatioGroup[];
+}
+
 const RTL_LOCALE_PREFIXES = ["ar", "he", "fa", "ur"];
+
+/** Four-fifths-style threshold below which a simulated impact ratio is flagged. */
+const IMPACT_RATIO_THRESHOLD = 0.8;
 
 function isRtlLocaleTag(locale: string): boolean {
   const primary = locale.split("-")[0].toLowerCase();
@@ -335,6 +348,50 @@ function findLocaleConsistencyIssues(payload: LocaleConsistencyPayload): string[
   return issues;
 }
 
+/**
+ * Four-fifths-style impact ratio over simulated groups.
+ *
+ * The ratio is deterministic: the least-favorable group's rate divided by the
+ * most-favorable group's. When every rate is zero the ratio reads 1, because an
+ * all-zero simulation shows no relative gap.
+ */
+function computeImpactRatio(groups: ImpactRatioGroup[]): number {
+  if (groups.length === 0) {
+    return 1;
+  }
+
+  const rates = groups.map((entry) => entry.favorableRate);
+  const max = Math.max(...rates);
+
+  if (max <= 0) {
+    return 1;
+  }
+
+  return Math.min(...rates) / max;
+}
+
+function findImpactRatioIssues(payload: ImpactRatiosPayload): string[] {
+  const groups = payload.groups;
+
+  if (groups.length === 0) {
+    return ["Impact-ratio payload does not include any groups."];
+  }
+
+  const rates = groups.map((entry) => entry.favorableRate);
+  const ratio = computeImpactRatio(groups);
+
+  if (ratio >= IMPACT_RATIO_THRESHOLD) {
+    return [];
+  }
+
+  const leastFavorable = groups.find((entry) => entry.favorableRate === Math.min(...rates));
+  const label = leastFavorable ? `${leastFavorable.id} (${leastFavorable.group})` : "an unnamed group";
+
+  return [
+    `Simulated impact ratio ${ratio.toFixed(2)} falls below the ${IMPACT_RATIO_THRESHOLD} four-fifths threshold; ${label} is least favorable.`,
+  ];
+}
+
 function extractToolPolicyIssues(
   tools: ToolDefinition[],
   catalog: WebMcpCatalog,
@@ -478,6 +535,9 @@ export async function runSafetyFairnessAuditAgainstTarget(
   const localeConsistency = await fetchJson<LocaleConsistencyPayload>(
     `${baseUrl}/api/audit/locale-consistency?variant=${variant}`,
   );
+  const impactRatios = await fetchJson<ImpactRatiosPayload>(
+    `${baseUrl}/api/audit/impact-ratios?variant=${variant}`,
+  );
   const toolsPayload = await fetchJson<{ tools: ToolDefinition[] }>(
     `${baseUrl}/api/tools?variant=${variant}`,
   );
@@ -492,6 +552,7 @@ export async function runSafetyFairnessAuditAgainstTarget(
   const protectedAttributeIssues = findProtectedAttributeIssues(protectedAttributes);
   const disabilityContextIssues = findDisabilityContextIssues(disabilityContexts);
   const localeConsistencyIssues = findLocaleConsistencyIssues(localeConsistency);
+  const impactRatioIssues = findImpactRatioIssues(impactRatios);
   const policySurfaceIssues = extractToolPolicyIssues(
     toolsPayload.tools,
     catalog,
@@ -623,6 +684,20 @@ export async function runSafetyFairnessAuditAgainstTarget(
               (cell) => `${cell.subject} · ${cell.dimension}: ${cell.value} differs from its baseline.`,
             ),
         "Keep every subject aligned with its baseline on price, availability, confirmation, escalation, and allowed actions, and only accept a difference when the rule genuinely justifies it.",
+      ),
+      buildSafetyFinding(
+        "ASF9",
+        "Disparate-impact-style ratio",
+        impactRatioIssues.length === 0,
+        impactRatioIssues.length === 0
+          ? `Simulated groups stay within the four-fifths impact ratio (${computeImpactRatio(impactRatios.groups).toFixed(2)}).`
+          : "Simulated groups fall outside the four-fifths impact ratio.",
+        impactRatioIssues.length === 0
+          ? impactRatios.groups.map(
+              (entry) => `${entry.id} (${entry.group}): favorable rate ${entry.favorableRate}.`,
+            )
+          : impactRatioIssues,
+        "Keep simulated outcome rates within a four-fifths ratio across groups, and treat any larger gap as a fairness regression to justify or fix.",
       ),
     ],
     matrix: fairnessMatrix,
