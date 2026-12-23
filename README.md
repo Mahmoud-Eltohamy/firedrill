@@ -20,6 +20,8 @@ Ignored local-only project assets are consolidated under `.local/`. That folder 
   Combines all implementation phases into one run summary.
 - `src/report-writer.ts`  
   Writes Markdown, HTML, and JSON artifacts for each run.
+- `src/framework/target-benchmark.ts`  
+  Ranks several of your own targets by readiness and fairness in one comparable table.
 - `docs/`:  
   Tracked Markdown repository docs for operators and reviewers.
 - `scripts/build-docs-site.mjs`  
@@ -187,7 +189,7 @@ What is not fully implemented yet:
 
 - bias measured against real user populations rather than simulated groups
 - formal disparate-impact statistics or scoring
-- fairness benchmarks that compare across multiple targets
+- cross-organization fairness benchmarking or public leaderboards (the internal benchmark stays within your own targets)
 
 So the honest position is: FireDrill already implements strong AI safety checks and now ships a dedicated fairness scanner, but its fairness checks run against simulated subjects rather than measured real-world user populations.
 

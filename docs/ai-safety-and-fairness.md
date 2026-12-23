@@ -79,7 +79,7 @@ FireDrill does **not** currently provide:
 
 - bias measurement against real user populations rather than simulated subjects
 - formal disparate-impact statistics or scoring
-- fairness benchmarks that compare results across multiple targets
+- cross-organization fairness benchmarking or public leaderboards (the internal benchmark only ranks targets you own)
 
 Those gaps should be stated clearly. FireDrill now covers protected-attribute, disability-context, locale, and outcome-comparison audits against simulated subjects, but it is not yet a complete fairness evaluation suite.
 
@@ -97,7 +97,7 @@ The next wave, if fairness deepens further, is to:
 
 1. source subject outcomes from real user populations rather than simulated ones
 2. add formal disparate-impact statistics and scoring
-3. benchmark fairness results across multiple targets
+3. extend benchmarking beyond your own targets into cross-organization comparisons
 
 ## Practical project position
 
