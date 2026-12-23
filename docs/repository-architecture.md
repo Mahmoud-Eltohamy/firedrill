@@ -66,7 +66,8 @@ These integration points are intended to help an agent run discovery and pre-act
 
 - `src/framework/readiness.ts` scores eight weighted dimensions (weights sum to 100). A sector pack can override the weights, and can also raise the evidence bar for the `evidence-reviewability` dimension so higher-stakes sectors demand more inspectable evidence per finding.
 - `src/framework/roadmap.ts` turns every failed finding into a remediation item classified by severity, effort, and owner, then buckets it into `Now`/`30 days`/`60 days`/`90 days`. Items also carry a `dependsOn` list so foundational work (discovery surfaces, confirmation gating) is ordered ahead of the checks that build on it.
-- `src/framework/sectors.ts` holds the sector packs. Each pack reweights the readiness dimensions, adds sector policy checks, sharpens recommendations, may tighten the evidence bar, and can add or override site-drill scenarios and extend the sensitive-data field patterns for its domain. The full reference is in [Sector packs](sector-packs.md).
+- `src/framework/sectors.ts` holds the sector packs. Each pack reweights the readiness dimensions, adds sector policy checks, sharpens recommendations, may tighten the evidence bar, and can add or override site-drill scenarios and extend the sensitive-data field patterns for its domain. A pack with an unknown override id or a duplicate scenario id fails the run instead of silently contributing nothing. The full reference is in [Sector packs](sector-packs.md).
+- `src/framework/sector-impact.ts` scores a run under the baseline weights and under the active pack's weights and evidence bar, so a report shows the sector's scoring impact rather than only naming the sector.
 
 ## Policy authoring
 

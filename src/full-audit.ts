@@ -7,6 +7,8 @@ import { assessReadiness } from "./framework/readiness";
 import { buildRoadmap } from "./framework/roadmap";
 import { SECTOR_PACKS, applySectorPack, summarizeSectorScenarios } from "./framework/sectors";
 import type { SectorScenarioSummary } from "./framework/sectors";
+import { buildSectorImpact } from "./framework/sector-impact";
+import type { SectorImpact } from "./framework/sector-impact";
 import { applyPolicyPacks } from "./framework/policy-packs";
 import type { PolicyCatalogEntry, PolicyPack, PolicyValidationReport } from "./framework/policy-packs";
 import { buildFairnessIndex } from "./framework/fairness-index";
@@ -31,6 +33,7 @@ export interface FullAuditSummary {
   sector: SectorId;
   sectorLabel: string;
   sectorScenarioSummary: SectorScenarioSummary;
+  sectorImpact: SectorImpact;
   phases: PhaseRun[];
   findings: AggregateFinding[];
   assessment: ReadinessAssessment;
@@ -139,6 +142,7 @@ export async function runFullAudit(
   const roadmap = buildRoadmap(variant, policyRun.phases, minEvidenceLines);
   const fairnessIndex = buildFairnessIndex(safetyFairnessAudit.matrix);
   const sectorScenarioSummary = summarizeSectorScenarios(sectorPack);
+  const sectorImpact = buildSectorImpact(sectorPack, policyRun.phases);
 
   return {
     variant,
@@ -146,6 +150,7 @@ export async function runFullAudit(
     sector,
     sectorLabel: sectorPack.label,
     sectorScenarioSummary,
+    sectorImpact,
     phases: policyRun.phases,
     findings: [
       ...aggregateFindings(siteDrillRuns, repeats),
@@ -321,6 +326,17 @@ export function printTrendSummary(comparison: BenchmarkComparison): void {
   }
 }
 
+/** Print how the active sector pack changed the assessment versus the baseline weights. */
+function printSectorImpactSummary(impact: SectorImpact): void {
+  console.log(`\nSector impact: ${impact.summary}`);
+
+  if (impact.tierChanged) {
+    console.log(
+      `  Sector weighting moves the tier: ${impact.baselineTierLabel} -> ${impact.sectorTierLabel}.`,
+    );
+  }
+}
+
 export function printFullAuditSummary(summary: FullAuditSummary): void {
   console.log(`Fire Drill audit completed for variant: ${summary.variant}`);
   console.log(`Sector: ${summary.sectorLabel} (${summary.sector})`);
@@ -331,6 +347,7 @@ export function printFullAuditSummary(summary: FullAuditSummary): void {
   );
   console.log(`Site-drill repeats: ${summary.repeats}`);
   printReadinessSummary(summary.assessment);
+  printSectorImpactSummary(summary.sectorImpact);
   printRoadmapSummary(summary.roadmap);
   printFairnessMatrixSummary(summary.fairnessMatrix);
   printFairnessIndexSummary(summary.fairnessIndex);

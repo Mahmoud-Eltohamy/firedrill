@@ -173,6 +173,12 @@ test("a sector pack runs its own site-drill scenarios", async () => {
   assert.deepEqual(financial.sectorScenarioSummary.overriddenIds, []);
   assert.equal(financial.sectorScenarioSummary.sensitivePatternCount, 6);
 
+  assert.equal(general.sectorImpact.active, false);
+  assert.equal(general.sectorImpact.scoreDelta, 0);
+  assert.equal(financial.sectorImpact.active, true);
+  assert.deepEqual(financial.sectorImpact.contributions.addedScenarioIds, ["FS-DATA1", "FS-ACTION1"]);
+  assert.equal(financial.sectorImpact.contributions.minEvidenceLines, 2);
+
   const siteDrill = financial.phases.find((phase) => phase.id === "phase-1-site-drill");
   assert.equal(
     siteDrill?.findings.some((finding) => finding.scenarioId === "FS-ACTION1"),

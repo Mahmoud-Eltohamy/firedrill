@@ -74,6 +74,10 @@ test("CLI reports the sector scenario contributions", async () => {
     assert.equal(result.code, 0, result.stderr);
     assert.match(result.stdout, /Sector: Financial Services \(financial-services\)/);
     assert.match(result.stdout, /Sector scenarios: 2 added, 0 overridden; 6 sensitive-data pattern\(s\)\./);
+    assert.match(
+      result.stdout,
+      /Sector impact: Financial Services reweights 3 dimension\(s\) and adds 3 policy check\(s\) plus 2 scenario contribution\(s\);/,
+    );
   } finally {
     await rm(outputRoot, { recursive: true, force: true });
   }

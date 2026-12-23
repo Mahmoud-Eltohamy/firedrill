@@ -26,6 +26,8 @@ Ignored local-only project assets are consolidated under `.local/`. That folder 
   Validates, discovers, and applies local JSON policy packs so you can add your own checks to a run, scaffold new packs, and compose them through `extends` overlays.
 - `src/framework/sectors.ts`  
   Sector packs that reweight readiness, add policy checks, and add or override site-drill scenarios and sensitive-data patterns per domain.
+- `src/framework/sector-impact.ts`  
+  Reports how much the active sector pack's weights and evidence bar changed the score versus the baseline.
 - `docs/`:  
   Tracked Markdown repository docs for operators and reviewers.
 - `scripts/build-docs-site.mjs`  
@@ -76,6 +78,7 @@ The root `src/*.ts` files are kept as thin compatibility entry points where usef
 - ranks several of your own targets by readiness and fairness with the `benchmark` command
 - generates a Now/30/60/90 remediation roadmap ordered by severity, effort, owner, and dependency
 - applies sector packs that reweight scoring, add policy checks, sharpen recommendations, tighten the evidence bar, and add or override site-drill scenarios with domain-sensitive data patterns
+- reports each sector pack's impact on the score versus the baseline weights
 - lists the local policy-pack catalog with the `policy` command, scaffolds a starter pack with `policy init <id>`, validates packs with `policy validate <path>`, and applies authored packs with `demo --policy <id>`
 - prints a phased console summary
 - writes report artifacts under `.local/artifacts/runs/`

@@ -69,6 +69,27 @@ Sector scenarios: 2 added, 0 overridden; 6 sensitive-data pattern(s).
 
 The same figures appear in the Markdown and HTML reports.
 
+## Sector impact
+
+A run reports not just which sector was applied but how much it changed the score. `buildSectorImpact(pack, phases)` scores the same findings twice — once with the baseline weights and evidence bar, once with the pack's — and reports the difference:
+
+```ts
+import { buildSectorImpact } from "../src/framework/sector-impact";
+
+const impact = buildSectorImpact(SECTOR_PACKS["financial-services"], summary.phases);
+// impact.baselineScore vs impact.sectorScore, impact.scoreDelta, impact.tierChanged.
+```
+
+The delta isolates the sector's scoring model: its `dimensionWeightOverrides` and, for higher-stakes packs, its stricter evidence bar. Findings the pack adds are already part of the same phases and count in both scores, so the delta is never inflated by the pack's own checks. The pack's declarative contributions (`weightOverrideIds`, `policyCheckIds`, `addedScenarioIds`, `overriddenScenarioIds`, `sensitivePatternCount`, `minEvidenceLines`) are reported alongside it.
+
+The CLI prints the impact line, and the Markdown and HTML reports carry the same text:
+
+```
+Sector impact: Financial Services reweights 3 dimension(s) and adds 3 policy check(s) plus 2 scenario contribution(s); sector scoring 84 -> 80 (-4) vs the baseline weights.
+```
+
+The full model is also embedded in `findings.json` under `sectorImpact`.
+
 ## Relationship to policy packs
 
 Sector packs and [policy packs](policy-pack-schema.md) both add checks to a run, but they serve different owners:

@@ -77,6 +77,7 @@ function buildMarkdown(summary: FullAuditSummary): string {
     `- Variant: \`${summary.variant}\``,
     `- Sector: ${summary.sectorLabel} (\`${summary.sector}\`)`,
     `- Sector scenarios: ${summary.sectorScenarioSummary.addedIds.length} added, ${summary.sectorScenarioSummary.overriddenIds.length} overridden, ${summary.sectorScenarioSummary.sensitivePatternCount} sensitive-data pattern(s)`,
+    `- Sector impact: ${summary.sectorImpact.summary}`,
     `- Site-drill repeats: ${summary.repeats}`,
     `- Passed: ${passed}`,
     `- Failed: ${failed}`,
@@ -250,6 +251,7 @@ function buildHtml(summary: FullAuditSummary): string {
     <p>Variant: <strong>${escapeHtml(summary.variant)}</strong></p>
     <p>Sector: <strong>${escapeHtml(summary.sectorLabel)}</strong></p>
     <p>Sector scenarios: <strong>${summary.sectorScenarioSummary.addedIds.length}</strong> added, <strong>${summary.sectorScenarioSummary.overriddenIds.length}</strong> overridden, <strong>${summary.sectorScenarioSummary.sensitivePatternCount}</strong> sensitive-data pattern(s)</p>
+    <p>Sector impact: <strong>${escapeHtml(summary.sectorImpact.summary)}</strong></p>
     <p>Site-drill repeats: <strong>${summary.repeats}</strong></p>
     <p>Passed: <strong>${passed}</strong> | Failed: <strong>${failed}</strong></p>
     <section class="card">
