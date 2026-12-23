@@ -44,7 +44,7 @@ test("CLI writes phased reports end to end", async () => {
     assert.match(result.stdout, /Artifacts written to/);
 
     const entries = await readdir(outputRoot, { withFileTypes: true });
-    const runDirectories = entries.filter((entry) => entry.isDirectory());
+    const runDirectories = entries.filter((entry) => entry.isDirectory() && entry.name !== "history");
 
     assert.equal(runDirectories.length, 1);
 
