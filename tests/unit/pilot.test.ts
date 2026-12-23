@@ -10,6 +10,7 @@ import {
   type PilotSource,
 } from "../../src/framework/pilot";
 import { writePilotArtifacts } from "../../src/report-writer";
+import type { FairnessMatrix } from "../../src/framework/fairness-matrix";
 import type {
   BenchmarkComparison,
   PilotTarget,
@@ -67,6 +68,30 @@ function cleanComparison(overrides: Partial<BenchmarkComparison> = {}): Benchmar
   };
 }
 
+/** A tiny matrix so the pilot evidence bundle carries a reviewable grid. */
+function sampleMatrix(): FairnessMatrix {
+  return {
+    subjects: ["persona:baseline"],
+    dimensions: ["price", "confirmation"],
+    cells: [
+      {
+        subject: "persona:baseline",
+        dimension: "price",
+        value: "USD 89",
+        matchesBaseline: true,
+        justified: false,
+      },
+      {
+        subject: "persona:baseline",
+        dimension: "confirmation",
+        value: "true",
+        matchesBaseline: true,
+        justified: false,
+      },
+    ],
+  };
+}
+
 /** Build a pilot source with sensible defaults, overriding only what a test cares about. */
 function pilotSource(
   options: {
@@ -77,6 +102,7 @@ function pilotSource(
     roadmapItems?: RoadmapItem[];
     projectedScore?: number;
     comparison?: BenchmarkComparison;
+    matrix?: FairnessMatrix;
   } = {},
 ): PilotSource {
   const overallScore = options.overallScore ?? 100;
@@ -100,6 +126,7 @@ function pilotSource(
       buckets: [],
     },
     comparison: options.comparison,
+    matrix: options.matrix ?? sampleMatrix(),
     findings: options.findings ?? [finding("S1")],
   };
 }
@@ -244,6 +271,7 @@ test("pilot artifacts are written as JSON and HTML", async () => {
     assert.match(readyHtml, /Fire Drill Pilot Evidence/);
     assert.match(readyHtml, /Approved: <strong>yes<\/strong>/);
     assert.match(readyHtml, /demo-target/);
+    assert.match(readyHtml, /Outcome-Comparison Matrix/);
     assert.equal(readyJson.bundle.approved, true);
 
     await writePilotArtifacts(directory, blocked);

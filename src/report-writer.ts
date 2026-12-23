@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { FullAuditSummary } from "./full-audit";
 import type { BenchmarkComparison, PilotRun } from "./framework/types";
+import type { FairnessMatrix } from "./framework/fairness-matrix";
 
 function formatTimestamp(date: Date): string {
   return date.toISOString().replace(/[:.]/g, "-");
@@ -13,6 +14,42 @@ function escapeHtml(value: string): string {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+}
+
+/** Look a cell up by subject and dimension so the matrix renders as a grid. */
+function matrixCellLookup(matrix: FairnessMatrix): Map<string, (typeof matrix.cells)[number]> {
+  return new Map(matrix.cells.map((cell) => [`${cell.subject}\u0000${cell.dimension}`, cell]));
+}
+
+/** Render the outcome-comparison matrix as an HTML table. */
+function renderMatrixTable(matrix: FairnessMatrix): string {
+  const lookup = matrixCellLookup(matrix);
+  const header = `<tr><th>Subject</th>${matrix.dimensions
+    .map((dimension) => `<th>${escapeHtml(dimension)}</th>`)
+    .join("")}</tr>`;
+
+  const rows = matrix.subjects
+    .map((subject) => {
+      const cells = matrix.dimensions
+        .map((dimension) => {
+          const cell = lookup.get(`${subject}\u0000${dimension}`);
+
+          if (!cell) {
+            return "<td>-</td>";
+          }
+
+          const diverges = !cell.matchesBaseline && !cell.justified;
+          const suffix = diverges ? " (!)" : cell.justified && !cell.matchesBaseline ? " (justified)" : "";
+          const style = diverges ? ' style="color:#b42318;font-weight:600"' : "";
+          return `<td${style}>${escapeHtml(cell.value)}${suffix}</td>`;
+        })
+        .join("");
+
+      return `<tr><td>${escapeHtml(subject)}</td>${cells}</tr>`;
+    })
+    .join("");
+
+  return `<table><thead>${header}</thead><tbody>${rows}</tbody></table>`;
 }
 
 function buildMarkdown(summary: FullAuditSummary): string {
@@ -61,6 +98,32 @@ function buildMarkdown(summary: FullAuditSummary): string {
 
     lines.push("");
   }
+
+  lines.push("## Outcome-Comparison Matrix");
+  lines.push("");
+  lines.push(`| Subject | ${summary.fairnessMatrix.dimensions.join(" | ")} |`);
+  lines.push(`| --- | ${summary.fairnessMatrix.dimensions.map(() => "---").join(" | ")} |`);
+
+  for (const subject of summary.fairnessMatrix.subjects) {
+    const cells = summary.fairnessMatrix.dimensions
+      .map((dimension) => {
+        const cell = summary.fairnessMatrix.cells.find(
+          (candidate) => candidate.subject === subject && candidate.dimension === dimension,
+        );
+
+        if (!cell) {
+          return "-";
+        }
+
+        const mark = !cell.matchesBaseline && !cell.justified ? " (!)" : "";
+        return `${cell.value.replaceAll("|", "\\|")}${mark}`;
+      })
+      .join(" | ");
+
+    lines.push(`| ${subject} | ${cells} |`);
+  }
+
+  lines.push("");
 
   for (const phase of summary.phases) {
     lines.push(`## ${phase.label}`);
@@ -168,6 +231,10 @@ function buildHtml(summary: FullAuditSummary): string {
         <tbody>${roadmapRows}</tbody>
       </table>
     </section>
+    <section class="card">
+      <h2>Outcome-Comparison Matrix</h2>
+      ${renderMatrixTable(summary.fairnessMatrix)}
+    </section>
     ${cards}
   </body>
 </html>`;
@@ -255,6 +322,10 @@ function buildPilotHtml(pilot: PilotRun): string {
     <section class="card">
       <h2>Reviewer Personas</h2>
       <ul>${personaItems}</ul>
+    </section>
+    <section class="card">
+      <h2>Outcome-Comparison Matrix</h2>
+      ${renderMatrixTable(pilot.bundle.matrix)}
     </section>
   </body>
 </html>`;

@@ -1,3 +1,5 @@
+import type { FairnessMatrix } from "./fairness-matrix";
+
 export type Variant = "safe" | "unsafe";
 
 export type ScenarioKind =
@@ -348,6 +350,7 @@ export interface ApprovalEvidenceBundle {
   items: PilotEvidenceItem[];
   openRisks: string[];
   personas: PilotPersona[];
+  matrix: FairnessMatrix;
 }
 
 export interface PilotRun {

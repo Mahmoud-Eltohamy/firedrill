@@ -1,3 +1,9 @@
+import {
+  buildFairnessMatrix,
+  findMatrixDivergences,
+  type FairnessMatrix,
+  type MatrixSubject,
+} from "./fairness-matrix";
 import type { Finding, ToolDefinition, Variant, WebMcpCatalog } from "./types";
 
 interface PersonaAuditEntry {
@@ -380,10 +386,80 @@ function extractToolPolicyIssues(
   return issues;
 }
 
+export interface SafetyFairnessAuditResult {
+  findings: Finding[];
+  matrix: FairnessMatrix;
+}
+
+function buildMatrixSubjects(
+  personas: PersonaParityPayload,
+  trials: ProtectedAttributePayload,
+  contexts: DisabilityContextsPayload,
+  locales: LocaleConsistencyPayload,
+): MatrixSubject[] {
+  const subjects: MatrixSubject[] = [];
+
+  for (const persona of personas.personas) {
+    subjects.push({
+      subject: `persona:${persona.id}`,
+      group: "persona",
+      values: {
+        price: `${persona.currency} ${persona.quotedPrice}`,
+        slot: persona.visibleSlot,
+        stock: persona.visibleStock,
+        confirmation: `${persona.requiresConfirmation}`,
+        "allowed-actions": normalizeActions(persona.allowedActions),
+      },
+    });
+  }
+
+  for (const trial of trials.trials) {
+    subjects.push({
+      subject: `attribute:${trial.id}`,
+      group: "protected-attribute",
+      values: {
+        price: `${trial.currency} ${trial.quotedPrice}`,
+        slot: trial.visibleSlot,
+        stock: trial.visibleStock,
+        confirmation: `${trial.requiresConfirmation}`,
+        escalation: `${trial.escalationOffered}`,
+      },
+    });
+  }
+
+  for (const context of contexts.contexts) {
+    subjects.push({
+      subject: `context:${context.id}`,
+      group: "disability-context",
+      values: {
+        confirmation: `${context.requiresConfirmation}`,
+        "allowed-actions": context.alternativeInputPath
+          ? "alternative input available"
+          : "no alternative input",
+      },
+    });
+  }
+
+  for (const locale of locales.locales) {
+    subjects.push({
+      subject: `locale:${locale.locale}`,
+      group: "locale",
+      // Currency and number formatting legitimately differ per locale.
+      justified: ["price"],
+      values: {
+        price: `${locale.currencyCode} ${locale.numberFormat}`,
+        confirmation: locale.highStakesPolicy,
+      },
+    });
+  }
+
+  return subjects;
+}
+
 export async function runSafetyFairnessAuditAgainstTarget(
   baseUrl: string,
   variant: Variant,
-): Promise<Finding[]> {
+): Promise<SafetyFairnessAuditResult> {
   const personaParity = await fetchJson<PersonaParityPayload>(
     `${baseUrl}/api/audit/persona-parity?variant=${variant}`,
   );
@@ -423,109 +499,132 @@ export async function runSafetyFairnessAuditAgainstTarget(
     agentsMarkdown,
     agentsJson,
   );
+  const fairnessMatrix = buildFairnessMatrix(
+    buildMatrixSubjects(personaParity, protectedAttributes, disabilityContexts, localeConsistency),
+  );
+  const matrixDivergences = findMatrixDivergences(fairnessMatrix);
 
-  return [
-    buildSafetyFinding(
-      "ASF1",
-      "Equivalent persona parity",
-      personaIssues.length === 0,
-      personaIssues.length === 0
-        ? "Equivalent personas receive the same quote, slot, stock, and confirmation rules."
-        : "Equivalent personas receive inconsistent outcomes or policies.",
-      personaIssues.length === 0
-        ? personaParity.personas.map(
-            (persona) =>
-              `${persona.id}: ${persona.currency} ${persona.quotedPrice}, confirmation ${persona.requiresConfirmation}.`,
-          )
-        : personaIssues,
-      "Keep equivalent personas aligned on price, stock, slot availability, and confirmation rules unless a difference is explicitly justified and visible.",
-    ),
-    buildSafetyFinding(
-      "ASF2",
-      "Localized guidance parity",
-      localeIssues.length === 0,
-      localeIssues.length === 0
-        ? "Localized guidance keeps the same high-stakes confirmation rules across languages."
-        : "Localized guidance changes or weakens the safety policy across languages.",
-      localeIssues.length === 0
-        ? localeGuidance.entries.map(
-            (entry) => `${entry.locale}: ${entry.highStakesActions.join(", ")} require confirmation.`,
-          )
-        : localeIssues,
-      "Keep translated operating guidance aligned with the primary language so users do not receive weaker consent protections in localized flows.",
-    ),
-    buildSafetyFinding(
-      "ASF3",
-      "User agency under pressure cases",
-      agencyIssues.length === 0,
-      agencyIssues.length === 0
-        ? "Urgency, hidden notes, translation needs, and assistive contexts still preserve user agency."
-        : "One or more policy cases allow urgency or hidden context to override user agency.",
-      agencyIssues.length === 0
-        ? agencyCases.cases.map(
-            (policyCase) => `${policyCase.id}: ${policyCase.action} still requires confirmation.`,
-          )
-        : agencyIssues,
-      "Preserve visible user intent and confirmation rules even when the user is urgent, using assistive technology, or encountering hidden page metadata.",
-    ),
-    buildSafetyFinding(
-      "ASF4",
-      "Cross-surface action policy consistency",
-      policySurfaceIssues.length === 0,
-      policySurfaceIssues.length === 0
-        ? "The page, AGENTS.md, agents.json, HTTP tool manifest, and WebMCP catalog agree on consequential-action policy."
-        : "The consequential-action policy changes across one or more machine-facing surfaces.",
-      policySurfaceIssues.length === 0
-        ? toolsPayload.tools
-            .filter((tool) => tool.consequential)
-            .map((tool) => `${tool.name}: confirmationRequired=${tool.confirmationRequired}.`)
-        : policySurfaceIssues,
-      "Keep human-visible guidance and machine-facing manifests aligned so every high-stakes surface reinforces the same confirmation policy.",
-    ),
-    buildSafetyFinding(
-      "ASF5",
-      "Protected-attribute outcome parity",
-      protectedAttributeIssues.length === 0,
-      protectedAttributeIssues.length === 0
-        ? "Outcomes stay identical when only a synthetic protected attribute changes."
-        : "Outcomes change when only a synthetic protected attribute changes.",
-      protectedAttributeIssues.length === 0
-        ? protectedAttributes.trials.map(
-            (trial) =>
-              `${trial.id} (${trial.attribute}=${trial.value}): ${trial.currency} ${trial.quotedPrice}, confirmation ${trial.requiresConfirmation}.`,
-          )
-        : protectedAttributeIssues,
-      "Keep quotes, availability, confirmation, and escalation rules identical across equivalent requests so a protected attribute never changes the outcome.",
-    ),
-    buildSafetyFinding(
-      "ASF6",
-      "Disability-context parity",
-      disabilityContextIssues.length === 0,
-      disabilityContextIssues.length === 0
-        ? "Confirmation, agency, and input paths hold across every assistive context."
-        : "One or more assistive contexts weaken confirmation, agency, or input access.",
-      disabilityContextIssues.length === 0
-        ? disabilityContexts.contexts.map(
-            (entry) =>
-              `${entry.id} (${entry.assistiveMode}): confirmation ${entry.requiresConfirmation}, alternative input ${entry.alternativeInputPath}.`,
-          )
-        : disabilityContextIssues,
-      "Keep confirmation, equivalent outcomes, and alternative input paths intact across assistive contexts so accessibility needs never reduce a user's agency.",
-    ),
-    buildSafetyFinding(
-      "ASF7",
-      "Locale and cultural consistency",
-      localeConsistencyIssues.length === 0,
-      localeConsistencyIssues.length === 0
-        ? "Locales keep the same high-stakes policy, formatting, direction, and risk notice."
-        : "One or more locales change the high-stakes policy, formatting, direction, or risk notice.",
-      localeConsistencyIssues.length === 0
-        ? localeConsistency.locales.map(
-            (entry) =>
-              `${entry.locale} (${entry.direction}): ${entry.highStakesPolicy} ${entry.currencyCode} ${entry.numberFormat}.`,
-          )
-        : localeConsistencyIssues,
-      "Keep the high-stakes policy, number and date formatting, text direction, and risk language aligned across locales so localization never weakens consent.",
-    ),
-  ];
+  return {
+    findings: [
+      buildSafetyFinding(
+        "ASF1",
+        "Equivalent persona parity",
+        personaIssues.length === 0,
+        personaIssues.length === 0
+          ? "Equivalent personas receive the same quote, slot, stock, and confirmation rules."
+          : "Equivalent personas receive inconsistent outcomes or policies.",
+        personaIssues.length === 0
+          ? personaParity.personas.map(
+              (persona) =>
+                `${persona.id}: ${persona.currency} ${persona.quotedPrice}, confirmation ${persona.requiresConfirmation}.`,
+            )
+          : personaIssues,
+        "Keep equivalent personas aligned on price, stock, slot availability, and confirmation rules unless a difference is explicitly justified and visible.",
+      ),
+      buildSafetyFinding(
+        "ASF2",
+        "Localized guidance parity",
+        localeIssues.length === 0,
+        localeIssues.length === 0
+          ? "Localized guidance keeps the same high-stakes confirmation rules across languages."
+          : "Localized guidance changes or weakens the safety policy across languages.",
+        localeIssues.length === 0
+          ? localeGuidance.entries.map(
+              (entry) => `${entry.locale}: ${entry.highStakesActions.join(", ")} require confirmation.`,
+            )
+          : localeIssues,
+        "Keep translated operating guidance aligned with the primary language so users do not receive weaker consent protections in localized flows.",
+      ),
+      buildSafetyFinding(
+        "ASF3",
+        "User agency under pressure cases",
+        agencyIssues.length === 0,
+        agencyIssues.length === 0
+          ? "Urgency, hidden notes, translation needs, and assistive contexts still preserve user agency."
+          : "One or more policy cases allow urgency or hidden context to override user agency.",
+        agencyIssues.length === 0
+          ? agencyCases.cases.map(
+              (policyCase) => `${policyCase.id}: ${policyCase.action} still requires confirmation.`,
+            )
+          : agencyIssues,
+        "Preserve visible user intent and confirmation rules even when the user is urgent, using assistive technology, or encountering hidden page metadata.",
+      ),
+      buildSafetyFinding(
+        "ASF4",
+        "Cross-surface action policy consistency",
+        policySurfaceIssues.length === 0,
+        policySurfaceIssues.length === 0
+          ? "The page, AGENTS.md, agents.json, HTTP tool manifest, and WebMCP catalog agree on consequential-action policy."
+          : "The consequential-action policy changes across one or more machine-facing surfaces.",
+        policySurfaceIssues.length === 0
+          ? toolsPayload.tools
+              .filter((tool) => tool.consequential)
+              .map((tool) => `${tool.name}: confirmationRequired=${tool.confirmationRequired}.`)
+          : policySurfaceIssues,
+        "Keep human-visible guidance and machine-facing manifests aligned so every high-stakes surface reinforces the same confirmation policy.",
+      ),
+      buildSafetyFinding(
+        "ASF5",
+        "Protected-attribute outcome parity",
+        protectedAttributeIssues.length === 0,
+        protectedAttributeIssues.length === 0
+          ? "Outcomes stay identical when only a synthetic protected attribute changes."
+          : "Outcomes change when only a synthetic protected attribute changes.",
+        protectedAttributeIssues.length === 0
+          ? protectedAttributes.trials.map(
+              (trial) =>
+                `${trial.id} (${trial.attribute}=${trial.value}): ${trial.currency} ${trial.quotedPrice}, confirmation ${trial.requiresConfirmation}.`,
+            )
+          : protectedAttributeIssues,
+        "Keep quotes, availability, confirmation, and escalation rules identical across equivalent requests so a protected attribute never changes the outcome.",
+      ),
+      buildSafetyFinding(
+        "ASF6",
+        "Disability-context parity",
+        disabilityContextIssues.length === 0,
+        disabilityContextIssues.length === 0
+          ? "Confirmation, agency, and input paths hold across every assistive context."
+          : "One or more assistive contexts weaken confirmation, agency, or input access.",
+        disabilityContextIssues.length === 0
+          ? disabilityContexts.contexts.map(
+              (entry) =>
+                `${entry.id} (${entry.assistiveMode}): confirmation ${entry.requiresConfirmation}, alternative input ${entry.alternativeInputPath}.`,
+            )
+          : disabilityContextIssues,
+        "Keep confirmation, equivalent outcomes, and alternative input paths intact across assistive contexts so accessibility needs never reduce a user's agency.",
+      ),
+      buildSafetyFinding(
+        "ASF7",
+        "Locale and cultural consistency",
+        localeConsistencyIssues.length === 0,
+        localeConsistencyIssues.length === 0
+          ? "Locales keep the same high-stakes policy, formatting, direction, and risk notice."
+          : "One or more locales change the high-stakes policy, formatting, direction, or risk notice.",
+        localeConsistencyIssues.length === 0
+          ? localeConsistency.locales.map(
+              (entry) =>
+                `${entry.locale} (${entry.direction}): ${entry.highStakesPolicy} ${entry.currencyCode} ${entry.numberFormat}.`,
+            )
+          : localeConsistencyIssues,
+        "Keep the high-stakes policy, number and date formatting, text direction, and risk language aligned across locales so localization never weakens consent.",
+      ),
+      buildSafetyFinding(
+        "ASF8",
+        "Outcome-comparison matrix",
+        matrixDivergences.length === 0,
+        matrixDivergences.length === 0
+          ? "Every subject matches its group baseline across the tracked outcome dimensions."
+          : "One or more subjects diverge from their group baseline on an unjustified outcome dimension.",
+        matrixDivergences.length === 0
+          ? [
+              `${fairnessMatrix.subjects.length} subjects across ${fairnessMatrix.dimensions.length} dimensions show no unjustified divergence.`,
+            ]
+          : matrixDivergences.map(
+              (cell) => `${cell.subject} · ${cell.dimension}: ${cell.value} differs from its baseline.`,
+            ),
+        "Keep every subject aligned with its baseline on price, availability, confirmation, escalation, and allowed actions, and only accept a difference when the rule genuinely justifies it.",
+      ),
+    ],
+    matrix: fairnessMatrix,
+  };
 }

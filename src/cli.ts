@@ -80,6 +80,7 @@ program
         assessment: summary.assessment,
         roadmap: summary.roadmap,
         comparison,
+        matrix: summary.fairnessMatrix,
         findings: summary.findings,
       });
 

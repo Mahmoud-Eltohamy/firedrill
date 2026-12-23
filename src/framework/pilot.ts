@@ -11,6 +11,7 @@ import type {
   ReadinessAssessment,
   RoadmapPlan,
 } from "./types";
+import type { FairnessMatrix } from "./fairness-matrix";
 
 /**
  * The audit outputs a pilot run links together.
@@ -23,6 +24,7 @@ export interface PilotSource {
   assessment: ReadinessAssessment;
   roadmap: RoadmapPlan;
   comparison?: BenchmarkComparison;
+  matrix: FairnessMatrix;
   findings: Array<{
     scenarioId: string;
     passed: boolean;
@@ -248,6 +250,7 @@ export function buildPilotRun(source: PilotSource, generatedAt = new Date().toIS
     items,
     openRisks: items.filter((item) => !item.satisfied).map((item) => item.title),
     personas: PILOT_PERSONAS,
+    matrix: source.matrix,
   };
 
   return { target: source.target, currentStage, stages, bundle };

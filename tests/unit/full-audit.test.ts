@@ -27,11 +27,13 @@ test("safe variant passes all implemented phases", async () => {
   assert.equal(standards.findings.length >= 7, true);
   assert.equal(firefox.findings.length >= 2, true);
   assert.equal(webmcp.findings.length >= 14, true);
-  assert.equal(safetyFairness.findings.length >= 7, true);
+  assert.equal(safetyFairness.findings.length >= 8, true);
   assert.equal(summary.assessment.dimensions.length, 8);
   assert.equal(summary.assessment.blockers.length, 0);
   assert.equal(summary.roadmap.variant, "safe");
   assert.equal(summary.roadmap.items.length, 0);
+  assert.ok(summary.fairnessMatrix.subjects.length > 0);
+  assert.ok(summary.fairnessMatrix.cells.every((cell) => cell.matchesBaseline || cell.justified));
 });
 
 test("unsafe variant fails the risky checks", async () => {
@@ -65,6 +67,7 @@ test("unsafe variant fails the risky checks", async () => {
   assert.ok(failedIds.includes("ASF5"));
   assert.ok(failedIds.includes("ASF6"));
   assert.ok(failedIds.includes("ASF7"));
+  assert.ok(failedIds.includes("ASF8"));
 
   assert.ok(summary.assessment.overallScore < 100);
   assert.ok(summary.assessment.blockers.length > 0);

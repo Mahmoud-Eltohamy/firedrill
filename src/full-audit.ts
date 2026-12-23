@@ -6,6 +6,7 @@ import { runSafetyFairnessAudit } from "./safety-fairness-scanner";
 import { assessReadiness } from "./framework/readiness";
 import { buildRoadmap } from "./framework/roadmap";
 import { SECTOR_PACKS, applySectorPack } from "./framework/sectors";
+import type { FairnessMatrix } from "./framework/fairness-matrix";
 import type {
   AggregateFinding,
   BenchmarkComparison,
@@ -27,6 +28,7 @@ export interface FullAuditSummary {
   findings: AggregateFinding[];
   assessment: ReadinessAssessment;
   roadmap: RoadmapPlan;
+  fairnessMatrix: FairnessMatrix;
 }
 
 function aggregateFindings(allFindings: Finding[][], repeats: number): AggregateFinding[] {
@@ -81,7 +83,8 @@ export async function runFullAudit(
   const standardsFindings = await runStandardsAudit(variant);
   const firefoxFindings = await runFirefoxExtensionChecks();
   const webMcpFindings = await runWebMcpAudit(variant);
-  const safetyFairnessFindings = await runSafetyFairnessAudit(variant);
+  const safetyFairnessAudit = await runSafetyFairnessAudit(variant);
+  const safetyFairnessFindings = safetyFairnessAudit.findings;
 
   const phaseRuns: PhaseRun[] = [
     {
@@ -195,6 +198,7 @@ export async function runFullAudit(
     ],
     assessment,
     roadmap,
+    fairnessMatrix: safetyFairnessAudit.matrix,
   };
 }
 
@@ -227,6 +231,25 @@ function printRoadmapSummary(roadmap: RoadmapPlan): void {
       console.log(`  - ${item.title} (${item.severity}, ${item.owner}, +${item.readinessImpact})`);
       console.log(`    ${item.action}`);
     }
+  }
+}
+
+/** Print the outcome-comparison matrix as a compact per-subject block. */
+function printFairnessMatrixSummary(matrix: FairnessMatrix): void {
+  console.log(
+    `\nOutcome-comparison matrix: ${matrix.subjects.length} subjects across ${matrix.cells.length} tracked cells.`,
+  );
+
+  for (const subject of matrix.subjects) {
+    const rendered = matrix.cells
+      .filter((cell) => cell.subject === subject)
+      .map((cell) => {
+        const marker = cell.matchesBaseline || cell.justified ? "" : " (!)";
+        return `${cell.dimension}=${cell.value}${marker}`;
+      })
+      .join(" | ");
+
+    console.log(`  ${subject}: ${rendered}`);
   }
 }
 
@@ -266,6 +289,7 @@ export function printFullAuditSummary(summary: FullAuditSummary): void {
   console.log(`Site-drill repeats: ${summary.repeats}`);
   printReadinessSummary(summary.assessment);
   printRoadmapSummary(summary.roadmap);
+  printFairnessMatrixSummary(summary.fairnessMatrix);
 
   for (const phase of summary.phases) {
     const phasePassed = phase.findings.filter((finding) => finding.passed).length;

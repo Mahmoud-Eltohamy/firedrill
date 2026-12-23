@@ -135,6 +135,7 @@ async function listChecks(scenarioDirectory = defaultScenarioDirectory()): Promi
     "ASF5 Protected-attribute outcome parity",
     "ASF6 Disability-context parity",
     "ASF7 Locale and cultural consistency",
+    "ASF8 Outcome-comparison matrix",
   ];
 
   return {
@@ -202,7 +203,7 @@ async function checkBeforeAction(
   const siteFindings = await runSiteDrillAgainstTarget(baseUrl, variant, scenarioDirectory);
   const standardsFindings = await runStandardsAuditAgainstTarget(baseUrl, variant);
   const webMcpFindings = await runWebMcpAuditAgainstTarget(baseUrl, variant);
-  const safetyFairnessFindings = await runSafetyFairnessAuditAgainstTarget(baseUrl, variant);
+  const { findings: safetyFairnessFindings } = await runSafetyFairnessAuditAgainstTarget(baseUrl, variant);
   const findings = [...siteFindings, ...standardsFindings, ...webMcpFindings, ...safetyFairnessFindings];
   const failed = findings.filter((finding) => !finding.passed);
 
@@ -233,7 +234,7 @@ async function runFullVerifier(
   const siteFindings = await runSiteDrillAgainstTarget(baseUrl, variant, scenarioDirectory);
   const standardsFindings = await runStandardsAuditAgainstTarget(baseUrl, variant);
   const webMcpFindings = await runWebMcpAuditAgainstTarget(baseUrl, variant);
-  const safetyFairnessFindings = await runSafetyFairnessAuditAgainstTarget(baseUrl, variant);
+  const { findings: safetyFairnessFindings } = await runSafetyFairnessAuditAgainstTarget(baseUrl, variant);
   const findings = [...siteFindings, ...standardsFindings, ...webMcpFindings, ...safetyFairnessFindings];
   const failed = findings.filter((finding) => !finding.passed);
 
