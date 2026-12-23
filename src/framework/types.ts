@@ -293,3 +293,66 @@ export interface BenchmarkComparison {
   regressions: string[];
   unchangedFailures: string[];
 }
+
+// Pilot workflow: a metadata layer over the readiness, roadmap, and benchmark
+// outputs. It records who is running the drill, which adoption stage the target has
+// reached, and the evidence a reviewer needs before approving a pilot.
+export type PilotWorkflowStage = "intake" | "baseline" | "remediation" | "validation" | "approval";
+
+export type PilotStageStatus = "pending" | "in-progress" | "complete";
+
+export type PilotRiskProfile = "low" | "moderate" | "high" | "critical";
+
+export type PilotPersonaId =
+  "startup-founder" | "enterprise-trust-reviewer" | "engineering-owner" | "browser-reviewer";
+
+export interface PilotPersona {
+  id: PilotPersonaId;
+  label: string;
+  focus: string;
+}
+
+export interface PilotTarget {
+  name: string;
+  owner: string;
+  reviewer: string;
+  sector: SectorId;
+  riskProfile: PilotRiskProfile;
+}
+
+export interface PilotStageRecord {
+  stage: PilotWorkflowStage;
+  label: string;
+  status: PilotStageStatus;
+  summary: string;
+  requirements: string[];
+}
+
+export type PilotEvidenceCategory = "assessment" | "roadmap" | "benchmark" | "findings" | "policy";
+
+export interface PilotEvidenceItem {
+  id: string;
+  title: string;
+  category: PilotEvidenceCategory;
+  satisfied: boolean;
+  detail: string;
+}
+
+export interface ApprovalEvidenceBundle {
+  generatedAt: string;
+  target: PilotTarget;
+  currentStage: PilotWorkflowStage;
+  approved: boolean;
+  readinessScore: number;
+  readinessTier: ReadinessTier;
+  items: PilotEvidenceItem[];
+  openRisks: string[];
+  personas: PilotPersona[];
+}
+
+export interface PilotRun {
+  target: PilotTarget;
+  currentStage: PilotWorkflowStage;
+  stages: PilotStageRecord[];
+  bundle: ApprovalEvidenceBundle;
+}

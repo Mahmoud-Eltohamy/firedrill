@@ -57,6 +57,43 @@ test("CLI writes phased reports end to end", async () => {
   }
 });
 
+test("CLI pilot workflow exports an approval evidence bundle", async () => {
+  const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-pilot-e2e-"));
+
+  try {
+    const result = await runCli([
+      "demo",
+      "--variant",
+      "safe",
+      "--output",
+      outputRoot,
+      "--pilot",
+      "demo-target",
+      "--owner",
+      "team-a",
+      "--reviewer",
+      "lead",
+      "--risk-profile",
+      "low",
+    ]);
+
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /Pilot target: demo-target/);
+    assert.match(result.stdout, /Approval evidence bundle/);
+
+    const entries = await readdir(outputRoot, { withFileTypes: true });
+    const runDirectories = entries.filter((entry) => entry.isDirectory() && entry.name !== "history");
+
+    assert.equal(runDirectories.length, 1);
+
+    const files = await readdir(path.join(outputRoot, runDirectories[0].name));
+    assert.ok(files.includes("pilot.json"));
+    assert.ok(files.includes("pilot.html"));
+  } finally {
+    await rm(outputRoot, { recursive: true, force: true });
+  }
+});
+
 test("CLI exposes tool manifest and pre-action verifier", async () => {
   const server = await startDemoServer();
 

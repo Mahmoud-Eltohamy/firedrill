@@ -2,12 +2,13 @@ import { Command } from "commander";
 import path from "node:path";
 import { startDemoServer } from "./demo/site";
 import { executeVerifierTool, getVerifierTools } from "./framework/verifier-tools";
-import { printFullAuditSummary, printTrendSummary, runFullAudit } from "./full-audit";
+import { printFullAuditSummary, printPilotSummary, printTrendSummary, runFullAudit } from "./full-audit";
 import { launchHeadedVerification } from "./demo/headed-launch";
-import { writeArtifacts, writeTrendArtifact } from "./report-writer";
+import { writeArtifacts, writePilotArtifacts, writeTrendArtifact } from "./report-writer";
 import { DEFAULT_HISTORY_FILE, recordAndCompare } from "./framework/benchmark";
+import { PILOT_RISK_PROFILES, buildPilotRun } from "./framework/pilot";
 import { SECTOR_PACKS } from "./framework/sectors";
-import type { SectorId, Variant } from "./framework/types";
+import type { PilotRiskProfile, SectorId, Variant } from "./framework/types";
 
 const program = new Command();
 
@@ -32,6 +33,10 @@ program
   .option("--sector <sector>", "Sector pack to apply", "general")
   .option("--repeats <number>", "Number of site-drill repetitions", "1")
   .option("--output <directory>", "Directory where artifacts should be written")
+  .option("--pilot <name>", "Enable the pilot workflow for a named target")
+  .option("--owner <name>", "Pilot owner recorded on the evidence bundle", "unassigned")
+  .option("--reviewer <name>", "Pilot reviewer recorded on the evidence bundle", "unassigned")
+  .option("--risk-profile <profile>", "Pilot risk profile: low, moderate, high, or critical", "moderate")
   .action(async (options) => {
     const variant = options.variant as Variant;
     const sector = options.sector as SectorId;
@@ -53,6 +58,33 @@ program
     if (comparison) {
       printTrendSummary(comparison);
       await writeTrendArtifact(artifactDirectory, comparison);
+    }
+
+    if (options.pilot) {
+      const riskProfile = options.riskProfile as PilotRiskProfile;
+
+      if (!PILOT_RISK_PROFILES.includes(riskProfile)) {
+        throw new Error(
+          `Unknown risk profile "${riskProfile}". Available: ${PILOT_RISK_PROFILES.join(", ")}`,
+        );
+      }
+
+      const pilot = buildPilotRun({
+        target: {
+          name: options.pilot,
+          owner: options.owner,
+          reviewer: options.reviewer,
+          sector,
+          riskProfile,
+        },
+        assessment: summary.assessment,
+        roadmap: summary.roadmap,
+        comparison,
+        findings: summary.findings,
+      });
+
+      printPilotSummary(pilot);
+      await writePilotArtifacts(artifactDirectory, pilot);
     }
 
     console.log(`\nArtifacts written to ${artifactDirectory}`);

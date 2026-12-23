@@ -11,6 +11,7 @@ import type {
   BenchmarkComparison,
   Finding,
   PhaseRun,
+  PilotRun,
   ReadinessAssessment,
   RoadmapPlan,
   SectorId,
@@ -283,5 +284,28 @@ export function printFullAuditSummary(summary: FullAuditSummary): void {
         console.log(`  - ${line}`);
       }
     }
+  }
+}
+
+/** Print the pilot target metadata, stage progression, and approval evidence bundle. */
+export function printPilotSummary(pilot: PilotRun): void {
+  const { target } = pilot;
+  console.log(
+    `\nPilot target: ${target.name} (owner ${target.owner}, reviewer ${target.reviewer}, sector ${target.sector}, risk ${target.riskProfile})`,
+  );
+  console.log(`Current stage: ${pilot.currentStage}`);
+
+  for (const stage of pilot.stages) {
+    console.log(`  [${stage.status}] ${stage.label}: ${stage.summary}`);
+  }
+
+  console.log(`\nApproval evidence bundle (approved: ${pilot.bundle.approved ? "yes" : "no"})`);
+
+  for (const item of pilot.bundle.items) {
+    console.log(`  ${item.satisfied ? "OK" : "MISSING"} - ${item.title}: ${item.detail}`);
+  }
+
+  if (pilot.bundle.openRisks.length > 0) {
+    console.log(`  Open risks: ${pilot.bundle.openRisks.join("; ")}`);
   }
 }

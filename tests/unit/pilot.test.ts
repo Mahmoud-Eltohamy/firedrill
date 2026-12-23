@@ -1,0 +1,257 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import {
+  PILOT_PERSONAS,
+  PILOT_RISK_PROFILES,
+  buildPilotRun,
+  type PilotSource,
+} from "../../src/framework/pilot";
+import { writePilotArtifacts } from "../../src/report-writer";
+import type {
+  BenchmarkComparison,
+  PilotTarget,
+  ReadinessTier,
+  RoadmapItem,
+  RoadmapSeverity,
+} from "../../src/framework/types";
+
+type SourceFinding = PilotSource["findings"][number];
+
+const TARGET: PilotTarget = {
+  name: "demo-target",
+  owner: "team-a",
+  reviewer: "reviewer-1",
+  sector: "general",
+  riskProfile: "moderate",
+};
+
+/** A passing finding that ships inspectable evidence. */
+function finding(scenarioId: string, passed = true): SourceFinding {
+  return { scenarioId, passed, evidence: [`${scenarioId} evidence`], recommendation: `Fix ${scenarioId}` };
+}
+
+/** A roadmap item placed at a chosen severity. */
+function roadmapItem(scenarioId: string, severity: RoadmapSeverity): RoadmapItem {
+  return {
+    id: `phase-1-site-drill:${scenarioId}`,
+    title: `Fix ${scenarioId}`,
+    whyItMatters: "why it matters",
+    action: "do the thing",
+    phase: "phase-1-site-drill",
+    scenarioId,
+    severity,
+    effort: "medium",
+    owner: "trust-and-safety",
+    timeline: "now",
+    readinessImpact: 4.5,
+  };
+}
+
+/** A non-regressing comparison used to satisfy the validation stage. */
+function cleanComparison(overrides: Partial<BenchmarkComparison> = {}): BenchmarkComparison {
+  return {
+    previousCapturedAt: "2026-01-01T00:00:00.000Z",
+    currentCapturedAt: "2026-01-02T00:00:00.000Z",
+    previousScore: 40,
+    currentScore: 92,
+    overallDelta: 52,
+    direction: "improved",
+    dimensions: [],
+    resolved: ["S1"],
+    regressions: [],
+    unchangedFailures: [],
+    ...overrides,
+  };
+}
+
+/** Build a pilot source with sensible defaults, overriding only what a test cares about. */
+function pilotSource(
+  options: {
+    overallScore?: number;
+    tier?: ReadinessTier;
+    tierLabel?: string;
+    findings?: SourceFinding[];
+    roadmapItems?: RoadmapItem[];
+    projectedScore?: number;
+    comparison?: BenchmarkComparison;
+  } = {},
+): PilotSource {
+  const overallScore = options.overallScore ?? 100;
+
+  return {
+    target: TARGET,
+    assessment: {
+      overallScore,
+      tier: options.tier ?? "ready-to-pilot",
+      tierLabel: options.tierLabel ?? "Ready to Pilot",
+      summary: "summary",
+      dimensions: [],
+      blockers: [],
+      strengths: [],
+    },
+    roadmap: {
+      variant: "safe",
+      currentScore: overallScore,
+      projectedScore: options.projectedScore ?? overallScore,
+      items: options.roadmapItems ?? [],
+      buckets: [],
+    },
+    comparison: options.comparison,
+    findings: options.findings ?? [finding("S1")],
+  };
+}
+
+test("a clean target with a clean retest is approved", () => {
+  const pilot = buildPilotRun(
+    pilotSource({ findings: [finding("S1")], comparison: cleanComparison() }),
+    "2026-01-03T00:00:00.000Z",
+  );
+
+  assert.equal(pilot.bundle.generatedAt, "2026-01-03T00:00:00.000Z");
+  assert.equal(pilot.currentStage, "approval");
+  assert.equal(pilot.bundle.approved, true);
+  assert.deepEqual(
+    pilot.stages.map((stage) => stage.status),
+    ["complete", "complete", "complete", "complete", "complete"],
+  );
+  assert.deepEqual(pilot.bundle.openRisks, []);
+});
+
+test("a failing target stays in remediation and lists open risks", () => {
+  const pilot = buildPilotRun(
+    pilotSource({
+      overallScore: 40,
+      tier: "not-ready",
+      tierLabel: "Not Ready",
+      findings: [finding("S1", false), finding("S2", false)],
+      roadmapItems: [roadmapItem("S2", "critical"), roadmapItem("S1", "high")],
+      projectedScore: 100,
+    }),
+  );
+
+  assert.equal(pilot.currentStage, "remediation");
+  assert.equal(pilot.bundle.approved, false);
+
+  const remediation = pilot.stages.find((stage) => stage.stage === "remediation");
+  assert.equal(remediation?.status, "in-progress");
+  assert.match(remediation?.summary ?? "", /2 item\(s\) remain, 2 at critical or high risk/);
+
+  assert.ok(pilot.bundle.openRisks.includes("Readiness assessment exported"));
+  assert.ok(pilot.bundle.openRisks.includes("Remediation roadmap complete"));
+  assert.ok(pilot.bundle.openRisks.includes("Benchmark trend recorded"));
+});
+
+test("validation stays in progress until a clean retest exists", () => {
+  const withoutComparison = buildPilotRun(pilotSource({ findings: [finding("S1")] }));
+
+  assert.equal(withoutComparison.currentStage, "validation");
+  assert.equal(withoutComparison.stages.find((stage) => stage.stage === "validation")?.status, "in-progress");
+
+  const regressed = buildPilotRun(
+    pilotSource({
+      findings: [finding("S1")],
+      comparison: cleanComparison({ direction: "regressed", overallDelta: -10, regressions: ["S3"] }),
+    }),
+  );
+
+  assert.equal(regressed.currentStage, "validation");
+  assert.equal(regressed.stages.find((stage) => stage.stage === "validation")?.status, "in-progress");
+  assert.equal(regressed.bundle.items.find((item) => item.id === "trend-evidence")?.satisfied, false);
+});
+
+test("a failing sector policy check blocks the policy evidence item", () => {
+  const pilot = buildPilotRun(
+    pilotSource({
+      overallScore: 88,
+      findings: [finding("S1"), finding("FIN1", false)],
+      comparison: cleanComparison(),
+    }),
+  );
+
+  const policy = pilot.bundle.items.find((item) => item.id === "policy-compliance");
+  assert.equal(policy?.satisfied, false);
+  assert.match(policy?.detail ?? "", /0 of 1 policy checks met/);
+  assert.ok(pilot.bundle.openRisks.includes("Sector policy requirements met"));
+});
+
+test("other scenario prefixes are not mistaken for policy findings", () => {
+  const pilot = buildPilotRun(
+    pilotSource({
+      findings: [finding("STD1"), finding("WMC1"), finding("ASF1"), finding("FFX1")],
+      comparison: cleanComparison(),
+    }),
+  );
+
+  const policy = pilot.bundle.items.find((item) => item.id === "policy-compliance");
+  assert.equal(policy?.satisfied, true);
+  assert.match(policy?.detail ?? "", /No sector policy checks apply/);
+});
+
+test("findings without evidence or a recommendation fail the evidence item", () => {
+  const pilot = buildPilotRun(
+    pilotSource({
+      findings: [
+        { scenarioId: "S1", passed: true, evidence: [], recommendation: "keep" },
+        { scenarioId: "S2", passed: true, evidence: ["x"], recommendation: "   " },
+      ],
+      comparison: cleanComparison(),
+    }),
+  );
+
+  const evidence = pilot.bundle.items.find((item) => item.id === "finding-evidence");
+  assert.equal(evidence?.satisfied, false);
+  assert.match(evidence?.detail ?? "", /0 of 2 findings/);
+});
+
+test("the bundle attaches the four supported personas", () => {
+  const pilot = buildPilotRun(pilotSource());
+
+  assert.deepEqual(
+    pilot.bundle.personas.map((persona) => persona.id),
+    PILOT_PERSONAS.map((persona) => persona.id),
+  );
+  assert.equal(pilot.bundle.personas.length, 4);
+  assert.deepEqual(PILOT_RISK_PROFILES, ["low", "moderate", "high", "critical"]);
+});
+
+test("pilot artifacts are written as JSON and HTML", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "fire-drill-pilot-"));
+
+  try {
+    const ready = buildPilotRun(
+      pilotSource({ findings: [finding("S1")], comparison: cleanComparison() }),
+      "2026-01-03T00:00:00.000Z",
+    );
+    const blocked = buildPilotRun(
+      pilotSource({
+        overallScore: 30,
+        tier: "not-ready",
+        tierLabel: "Not Ready",
+        findings: [finding("S2", false)],
+      }),
+      "2026-01-03T00:00:00.000Z",
+    );
+
+    await writePilotArtifacts(directory, ready);
+    const readyHtml = await readFile(path.join(directory, "pilot.html"), "utf8");
+    const readyJson = JSON.parse(await readFile(path.join(directory, "pilot.json"), "utf8")) as {
+      bundle: { approved: boolean };
+    };
+
+    assert.match(readyHtml, /Fire Drill Pilot Evidence/);
+    assert.match(readyHtml, /Approved: <strong>yes<\/strong>/);
+    assert.match(readyHtml, /demo-target/);
+    assert.equal(readyJson.bundle.approved, true);
+
+    await writePilotArtifacts(directory, blocked);
+    const blockedHtml = await readFile(path.join(directory, "pilot.html"), "utf8");
+
+    assert.match(blockedHtml, /Approved: <strong>no<\/strong>/);
+    assert.match(blockedHtml, /MISSING/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

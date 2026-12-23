@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { FullAuditSummary } from "./full-audit";
-import type { BenchmarkComparison } from "./framework/types";
+import type { BenchmarkComparison, PilotRun } from "./framework/types";
 
 function formatTimestamp(date: Date): string {
   return date.toISOString().replace(/[:.]/g, "-");
@@ -197,4 +197,71 @@ export async function writeTrendArtifact(
   comparison: BenchmarkComparison,
 ): Promise<void> {
   await writeFile(path.join(runDirectory, "trend.json"), JSON.stringify(comparison, null, 2), "utf8");
+}
+
+/** Build the standalone pilot workflow report shown to an approving reviewer. */
+function buildPilotHtml(pilot: PilotRun): string {
+  const stageRows = pilot.stages
+    .map(
+      (stage) =>
+        `<tr><td>${escapeHtml(stage.label)}</td><td>${stage.status}</td><td>${escapeHtml(stage.summary)}</td></tr>`,
+    )
+    .join("");
+
+  const evidenceRows = pilot.bundle.items
+    .map(
+      (item) =>
+        `<tr><td>${escapeHtml(item.category)}</td><td>${escapeHtml(item.title)}</td><td>${item.satisfied ? "OK" : "MISSING"}</td><td>${escapeHtml(item.detail)}</td></tr>`,
+    )
+    .join("");
+
+  const personaItems = pilot.bundle.personas
+    .map((persona) => `<li><strong>${escapeHtml(persona.label)}</strong> - ${escapeHtml(persona.focus)}</li>`)
+    .join("");
+
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fire Drill Pilot Evidence</title>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 2rem; color: #172033; background: #f7f8fb; }
+      .card { background: white; border-radius: 12px; padding: 1rem 1.25rem; margin: 1rem 0; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+      table { border-collapse: collapse; margin-top: 0.5rem; }
+      td, th { padding: 0.3rem 0.7rem; border-bottom: 1px solid #e3e6ee; text-align: left; font-size: 0.95rem; }
+    </style>
+  </head>
+  <body>
+    <h1>Fire Drill Pilot Evidence</h1>
+    <p>Target: <strong>${escapeHtml(pilot.target.name)}</strong></p>
+    <p>Owner: <strong>${escapeHtml(pilot.target.owner)}</strong> | Reviewer: <strong>${escapeHtml(pilot.target.reviewer)}</strong></p>
+    <p>Sector: <strong>${escapeHtml(pilot.target.sector)}</strong> | Risk profile: <strong>${escapeHtml(pilot.target.riskProfile)}</strong></p>
+    <p>Current stage: <strong>${pilot.currentStage}</strong> | Approved: <strong>${pilot.bundle.approved ? "yes" : "no"}</strong></p>
+    <p>Readiness: <strong>${pilot.bundle.readinessScore}/100</strong> (${escapeHtml(pilot.bundle.readinessTier)})</p>
+    <section class="card">
+      <h2>Workflow Stages</h2>
+      <table>
+        <thead><tr><th>Stage</th><th>Status</th><th>Summary</th></tr></thead>
+        <tbody>${stageRows}</tbody>
+      </table>
+    </section>
+    <section class="card">
+      <h2>Approval Evidence Bundle</h2>
+      <table>
+        <thead><tr><th>Category</th><th>Item</th><th>Status</th><th>Detail</th></tr></thead>
+        <tbody>${evidenceRows}</tbody>
+      </table>
+    </section>
+    <section class="card">
+      <h2>Reviewer Personas</h2>
+      <ul>${personaItems}</ul>
+    </section>
+  </body>
+</html>`;
+}
+
+/** Write the pilot workflow JSON and HTML beside the run artifacts. */
+export async function writePilotArtifacts(runDirectory: string, pilot: PilotRun): Promise<void> {
+  await writeFile(path.join(runDirectory, "pilot.json"), JSON.stringify(pilot, null, 2), "utf8");
+  await writeFile(path.join(runDirectory, "pilot.html"), buildPilotHtml(pilot), "utf8");
 }
