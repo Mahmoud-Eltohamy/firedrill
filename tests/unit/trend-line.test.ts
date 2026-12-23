@@ -4,7 +4,7 @@ import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { buildTrendLine, renderSparkline } from "../../src/framework/trend-line";
-import { writeTrendLineArtifact } from "../../src/report-writer";
+import { writeTrendLineArtifact, writeTrendLineArtifacts } from "../../src/report-writer";
 import type {
   ReadinessDimensionId,
   ReadinessTier,
@@ -226,5 +226,38 @@ test("writeTrendLineArtifact writes the trend line to trend-line.json and trend-
     assert.match(html, /agent-safety/);
   } finally {
     await rm(outputRoot, { recursive: true, force: true });
+  }
+});
+
+test("writeTrendLineArtifacts writes the trend line into an existing run directory", async () => {
+  const runDirectory = await mkdtemp(path.join(os.tmpdir(), "fire-drill-run-"));
+
+  try {
+    const history = [
+      snapshot({
+        capturedAt: "2026-01-01T00:00:00.000Z",
+        overallScore: 40,
+        scores: { "agent-safety": 40 },
+      }),
+      snapshot({
+        capturedAt: "2026-01-02T00:00:00.000Z",
+        overallScore: 70,
+        scores: { "agent-safety": 70 },
+      }),
+    ];
+
+    const trend = buildTrendLine(history, "unsafe", "general");
+    await writeTrendLineArtifacts(runDirectory, trend);
+
+    const json = JSON.parse(await readFile(path.join(runDirectory, "trend-line.json"), "utf8")) as {
+      count: number;
+    };
+    const html = await readFile(path.join(runDirectory, "trend-line.html"), "utf8");
+
+    assert.equal(json.count, 2);
+    assert.match(html, /Fire Drill Readiness Trend Line/);
+    assert.match(html, /agent-safety/);
+  } finally {
+    await rm(runDirectory, { recursive: true, force: true });
   }
 });

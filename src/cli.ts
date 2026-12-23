@@ -23,6 +23,7 @@ import {
   writePolicyScaffold,
   writeTrendArtifact,
   writeTrendLineArtifact,
+  writeTrendLineArtifacts,
 } from "./report-writer";
 import {
   DEFAULT_HISTORY_FILE,
@@ -125,6 +126,16 @@ program
       }
     }
 
+    // Record the multi-run readiness line beside the run's other reports so a plain run
+    // shows the shape of readiness, not only the delta against the previous run.
+    const history = await readSnapshots(historyFile);
+    const trendLine = buildTrendLine(history, variant, sector);
+    await writeTrendLineArtifacts(artifactDirectory, trendLine);
+
+    if (!options.pilot && trendLine.count >= 2) {
+      printTrendLineSummary(trendLine);
+    }
+
     if (options.pilot) {
       const riskProfile = options.riskProfile as PilotRiskProfile;
 
@@ -133,9 +144,6 @@ program
           `Unknown risk profile "${riskProfile}". Available: ${PILOT_RISK_PROFILES.join(", ")}`,
         );
       }
-
-      const history = await readSnapshots(historyFile);
-      const trendLine = buildTrendLine(history, variant, sector);
 
       const pilot = buildPilotRun({
         target: {

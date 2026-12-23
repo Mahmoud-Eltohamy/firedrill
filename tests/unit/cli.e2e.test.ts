@@ -335,6 +335,33 @@ test("CLI reports an empty trend line when no runs are recorded yet", async () =
   }
 });
 
+test("CLI records the trend line beside every demo run once two runs exist", async () => {
+  const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-trendline-run-e2e-"));
+
+  try {
+    const first = await runCli(["demo", "--variant", "safe", "--output", outputRoot]);
+    assert.equal(first.code, 0, first.stderr);
+    assert.doesNotMatch(first.stdout, /Trend line for safe\/general/);
+
+    const second = await runCli(["demo", "--variant", "safe", "--output", outputRoot]);
+    assert.equal(second.code, 0, second.stderr);
+    assert.match(second.stdout, /Trend line for safe\/general over 2 run\(s\): \d+ -> \d+/);
+
+    const entries = await readdir(outputRoot, { withFileTypes: true });
+    const runDirectories = entries.filter((entry) => entry.isDirectory() && entry.name !== "history");
+
+    assert.equal(runDirectories.length, 2);
+
+    for (const directory of runDirectories) {
+      const files = await readdir(path.join(outputRoot, directory.name));
+      assert.ok(files.includes("trend-line.json"));
+      assert.ok(files.includes("trend-line.html"));
+    }
+  } finally {
+    await rm(outputRoot, { recursive: true, force: true });
+  }
+});
+
 test("CLI lists the local policy-pack catalog", async () => {
   const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-policy-e2e-"));
 

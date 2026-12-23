@@ -514,6 +514,12 @@ function buildTrendLineHtml(trend: TrendLine): string {
 </html>`;
 }
 
+/** Write the multi-run trend line as JSON and HTML into an existing directory. */
+export async function writeTrendLineArtifacts(runDirectory: string, trend: TrendLine): Promise<void> {
+  await writeFile(path.join(runDirectory, "trend-line.json"), JSON.stringify(trend, null, 2), "utf8");
+  await writeFile(path.join(runDirectory, "trend-line.html"), buildTrendLineHtml(trend), "utf8");
+}
+
 /** Write the multi-run trend line and its HTML report into a fresh timestamped directory. */
 export async function writeTrendLineArtifact(
   trend: TrendLine,
@@ -522,8 +528,7 @@ export async function writeTrendLineArtifact(
   const runDirectory = path.join(outputRoot, `${formatTimestamp(new Date())}-trend-line`);
   await mkdir(runDirectory, { recursive: true });
 
-  await writeFile(path.join(runDirectory, "trend-line.json"), JSON.stringify(trend, null, 2), "utf8");
-  await writeFile(path.join(runDirectory, "trend-line.html"), buildTrendLineHtml(trend), "utf8");
+  await writeTrendLineArtifacts(runDirectory, trend);
 
   return runDirectory;
 }
