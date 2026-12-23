@@ -1,9 +1,11 @@
 import { Command } from "commander";
+import path from "node:path";
 import { startDemoServer } from "./demo/site";
 import { executeVerifierTool, getVerifierTools } from "./framework/verifier-tools";
-import { printFullAuditSummary, runFullAudit } from "./full-audit";
+import { printFullAuditSummary, printTrendSummary, runFullAudit } from "./full-audit";
 import { launchHeadedVerification } from "./demo/headed-launch";
-import { writeArtifacts } from "./report-writer";
+import { writeArtifacts, writeTrendArtifact } from "./report-writer";
+import { DEFAULT_HISTORY_FILE, recordAndCompare } from "./framework/benchmark";
 import { SECTOR_PACKS } from "./framework/sectors";
 import type { SectorId, Variant } from "./framework/types";
 
@@ -42,6 +44,17 @@ program
     const summary = await runFullAudit(variant, repeats, sector);
     printFullAuditSummary(summary);
     const artifactDirectory = await writeArtifacts(summary, options.output);
+
+    const historyFile = options.output
+      ? path.join(options.output, "history", "snapshots.json")
+      : DEFAULT_HISTORY_FILE;
+    const comparison = await recordAndCompare(historyFile, summary);
+
+    if (comparison) {
+      printTrendSummary(comparison);
+      await writeTrendArtifact(artifactDirectory, comparison);
+    }
+
     console.log(`\nArtifacts written to ${artifactDirectory}`);
   });
 

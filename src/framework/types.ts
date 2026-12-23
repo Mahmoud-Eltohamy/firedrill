@@ -252,3 +252,44 @@ export interface SectorPack {
   policyChecks: SectorPolicyCheck[];
   recommendationOverrides: Record<string, string>;
 }
+
+// Benchmarking: each run records a compact snapshot so a later run can be compared
+// against it and report what improved, regressed, or stayed the same.
+export interface SnapshotDimension {
+  id: ReadinessDimensionId;
+  label: string;
+  score: number;
+}
+
+export interface RunSnapshot {
+  capturedAt: string;
+  variant: Variant;
+  sector: SectorId;
+  overallScore: number;
+  tier: ReadinessTier;
+  dimensions: SnapshotDimension[];
+  failedScenarioIds: string[];
+}
+
+export interface DimensionDelta {
+  id: ReadinessDimensionId;
+  label: string;
+  previous: number;
+  current: number;
+  delta: number;
+}
+
+export type TrendDirection = "improved" | "regressed" | "unchanged";
+
+export interface BenchmarkComparison {
+  previousCapturedAt: string;
+  currentCapturedAt: string;
+  previousScore: number;
+  currentScore: number;
+  overallDelta: number;
+  direction: TrendDirection;
+  dimensions: DimensionDelta[];
+  resolved: string[];
+  regressions: string[];
+  unchangedFailures: string[];
+}

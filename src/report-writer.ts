@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { FullAuditSummary } from "./full-audit";
+import type { BenchmarkComparison } from "./framework/types";
 
 function formatTimestamp(date: Date): string {
   return date.toISOString().replace(/[:.]/g, "-");
@@ -188,4 +189,12 @@ export async function writeArtifacts(
   await writeFile(path.join(runDirectory, "findings.json"), json, "utf8");
 
   return runDirectory;
+}
+
+/** Write the benchmark comparison beside the run artifacts. */
+export async function writeTrendArtifact(
+  runDirectory: string,
+  comparison: BenchmarkComparison,
+): Promise<void> {
+  await writeFile(path.join(runDirectory, "trend.json"), JSON.stringify(comparison, null, 2), "utf8");
 }

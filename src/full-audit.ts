@@ -8,6 +8,7 @@ import { buildRoadmap } from "./framework/roadmap";
 import { SECTOR_PACKS, applySectorPack } from "./framework/sectors";
 import type {
   AggregateFinding,
+  BenchmarkComparison,
   Finding,
   PhaseRun,
   ReadinessAssessment,
@@ -225,6 +226,36 @@ function printRoadmapSummary(roadmap: RoadmapPlan): void {
       console.log(`  - ${item.title} (${item.severity}, ${item.owner}, +${item.readinessImpact})`);
       console.log(`    ${item.action}`);
     }
+  }
+}
+
+/** Render a signed delta so improvements and regressions read clearly. */
+function formatDelta(delta: number): string {
+  return delta >= 0 ? `+${delta}` : `${delta}`;
+}
+
+/** Print how the current run compares with the previous run of the same variant and sector. */
+export function printTrendSummary(comparison: BenchmarkComparison): void {
+  const overall = `${comparison.previousScore}/100 -> ${comparison.currentScore}/100`;
+  console.log(
+    `\nTrend vs previous run: ${overall} (${comparison.direction}, ${formatDelta(comparison.overallDelta)})`,
+  );
+
+  for (const dimension of comparison.dimensions) {
+    const scores = `${dimension.previous} -> ${dimension.current}`;
+    console.log(`  ${dimension.label}: ${scores} (${formatDelta(dimension.delta)})`);
+  }
+
+  if (comparison.resolved.length > 0) {
+    console.log(`  Resolved: ${comparison.resolved.join("; ")}`);
+  }
+
+  if (comparison.regressions.length > 0) {
+    console.log(`  Regressions: ${comparison.regressions.join("; ")}`);
+  }
+
+  if (comparison.unchangedFailures.length > 0) {
+    console.log(`  Unchanged failures: ${comparison.unchangedFailures.join("; ")}`);
   }
 }
 
