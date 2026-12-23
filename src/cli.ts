@@ -115,6 +115,7 @@ program
         comparison,
         matrix: summary.fairnessMatrix,
         fairnessIndex: summary.fairnessIndex,
+        disparateImpact: summary.disparateImpact,
         sectorScenarioSummary: summary.sectorScenarioSummary,
         sectorImpact: summary.sectorImpact,
         findings: summary.findings,

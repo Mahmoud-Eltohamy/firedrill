@@ -13,6 +13,7 @@ import { applyPolicyPacks } from "./framework/policy-packs";
 import type { PolicyCatalogEntry, PolicyPack, PolicyValidationReport } from "./framework/policy-packs";
 import { buildFairnessIndex } from "./framework/fairness-index";
 import type { FairnessIndex } from "./framework/fairness-index";
+import type { DisparateImpact } from "./framework/disparate-impact";
 import { describeTrajectory } from "./framework/benchmark";
 import type { TargetBenchmark } from "./framework/target-benchmark";
 import type { FairnessMatrix } from "./framework/fairness-matrix";
@@ -41,6 +42,7 @@ export interface FullAuditSummary {
   roadmap: RoadmapPlan;
   fairnessMatrix: FairnessMatrix;
   fairnessIndex: FairnessIndex;
+  disparateImpact: DisparateImpact;
 }
 
 function aggregateFindings(allFindings: Finding[][], repeats: number): AggregateFinding[] {
@@ -232,6 +234,7 @@ export async function runFullAudit(
     roadmap,
     fairnessMatrix: safetyFairnessAudit.matrix,
     fairnessIndex,
+    disparateImpact: safetyFairnessAudit.disparateImpact,
   };
 }
 
@@ -294,6 +297,22 @@ function printFairnessIndexSummary(index: FairnessIndex): void {
     const ratio = `${Math.round(dimension.parityRatio * 100)}% parity`;
     const detail = `${dimension.diverging} diverging, ${dimension.justified} justified of ${dimension.comparable}`;
     console.log(`  ${dimension.dimension}: ${ratio} (${detail})`);
+  }
+}
+
+/** Print the simulated disparate-impact statistics as a score plus a per-group ratio table. */
+function printDisparateImpactSummary(impact: DisparateImpact): void {
+  const verdict = impact.passes ? "passes" : "fails";
+  const least = impact.leastFavorable
+    ? `; least favorable ${impact.leastFavorable.id} (${impact.leastFavorable.group})`
+    : "";
+  console.log(
+    `\nSimulated disparate impact: ${impact.score}/100, ratio ${impact.overallRatio.toFixed(2)} ${verdict} the ${impact.threshold} four-fifths rule${least}`,
+  );
+
+  for (const entry of impact.groups) {
+    const ratio = `${Math.round(entry.impactRatio * 100)}% of the most favorable group`;
+    console.log(`  ${entry.id} (${entry.group}): favorable rate ${entry.favorableRate} (${ratio})`);
   }
 }
 
@@ -363,6 +382,7 @@ export function printFullAuditSummary(summary: FullAuditSummary): void {
   printRoadmapSummary(summary.roadmap);
   printFairnessMatrixSummary(summary.fairnessMatrix);
   printFairnessIndexSummary(summary.fairnessIndex);
+  printDisparateImpactSummary(summary.disparateImpact);
 
   for (const phase of summary.phases) {
     const phasePassed = phase.findings.filter((finding) => finding.passed).length;

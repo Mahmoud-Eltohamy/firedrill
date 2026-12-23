@@ -12,6 +12,7 @@ import type {
   RoadmapPlan,
 } from "./types";
 import type { FairnessIndex } from "./fairness-index";
+import type { DisparateImpact } from "./disparate-impact";
 import type { FairnessMatrix } from "./fairness-matrix";
 import type { SectorImpact } from "./sector-impact";
 import type { SectorScenarioSummary } from "./sectors";
@@ -30,6 +31,7 @@ export interface PilotSource {
   comparison?: BenchmarkComparison;
   matrix: FairnessMatrix;
   fairnessIndex: FairnessIndex;
+  disparateImpact: DisparateImpact;
   sectorScenarioSummary: SectorScenarioSummary;
   sectorImpact: SectorImpact;
   findings: Array<{
@@ -101,6 +103,17 @@ function sectorContextDetail(source: PilotSource): string {
     `${scenarios.addedIds.length} added scenario(s), ${scenarios.overriddenIds.length} override(s), ` +
     `and ${scenarios.sensitivePatternCount} sensitive-data pattern(s).`
   );
+}
+
+/** Render the simulated disparate-impact result so a reviewer sees the four-fifths verdict. */
+function disparateImpactDetail(impact: DisparateImpact): string {
+  const least = impact.leastFavorable
+    ? `${impact.leastFavorable.id} (${impact.leastFavorable.group})`
+    : "no group";
+  const verdict = impact.passes
+    ? `every simulated group clears the ${impact.threshold} four-fifths threshold`
+    : `${least} falls below the ${impact.threshold} four-fifths threshold`;
+  return `Simulated impact ratio ${impact.overallRatio.toFixed(2)} (score ${impact.score}/100); ${verdict}.`;
 }
 
 /**
@@ -221,6 +234,15 @@ function buildEvidenceItems(source: PilotSource): PilotEvidenceItem[] {
       detail: `${withEvidence.length} of ${source.findings.length} findings include evidence and a recommendation.`,
     },
     {
+      id: "fairness-impact",
+      title: "Simulated disparate impact within the four-fifths rule",
+      category: "fairness",
+      // Simulated groups only: the ratio is the four-fifths statistic over the modeled
+      // outcome rates, a review signal rather than measured population bias.
+      satisfied: source.disparateImpact.passes,
+      detail: disparateImpactDetail(source.disparateImpact),
+    },
+    {
       id: "policy-compliance",
       title: "Sector policy requirements met",
       category: "policy",
@@ -263,6 +285,7 @@ function buildEvidenceItems(source: PilotSource): PilotEvidenceItem[] {
  *   findings: summary.findings,
  *   matrix: summary.fairnessMatrix,
  *   fairnessIndex: summary.fairnessIndex,
+ *   disparateImpact: summary.disparateImpact,
  *   sectorScenarioSummary: summary.sectorScenarioSummary,
  *   sectorImpact: summary.sectorImpact,
  * });
@@ -286,6 +309,7 @@ export function buildPilotRun(source: PilotSource, generatedAt = new Date().toIS
     personas: PILOT_PERSONAS,
     matrix: source.matrix,
     fairnessIndex: source.fairnessIndex,
+    disparateImpact: source.disparateImpact,
   };
 
   return { target: source.target, currentStage, stages, bundle };

@@ -1,4 +1,5 @@
 import type { FairnessIndex } from "./fairness-index";
+import type { DisparateImpact } from "./disparate-impact";
 import type { FairnessMatrix } from "./fairness-matrix";
 
 export type Variant = "safe" | "unsafe";
@@ -371,7 +372,8 @@ export interface PilotStageRecord {
   requirements: string[];
 }
 
-export type PilotEvidenceCategory = "assessment" | "roadmap" | "benchmark" | "findings" | "policy" | "sector";
+export type PilotEvidenceCategory =
+  "assessment" | "roadmap" | "benchmark" | "findings" | "fairness" | "policy" | "sector";
 
 export interface PilotEvidenceItem {
   id: string;
@@ -393,6 +395,7 @@ export interface ApprovalEvidenceBundle {
   personas: PilotPersona[];
   matrix: FairnessMatrix;
   fairnessIndex: FairnessIndex;
+  disparateImpact: DisparateImpact;
 }
 
 export interface PilotRun {

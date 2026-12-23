@@ -57,7 +57,7 @@ These checks live in [`src/framework/safety-fairness-audit.ts`](../src/framework
 - locale and cultural consistency across language, text direction, number format, and currency
 - an outcome-comparison matrix that flags cells where a subject diverges from its group baseline without justification
 - a fairness index that reduces the matrix to per-dimension parity ratios and an overall 0-100 score with a strong/moderate/weak band, surfaced in the CLI summary, the evidence reports, and the pilot evidence bundle
-- a four-fifths-style impact ratio over the simulated groups, flagged when a group's favorable rate falls below four-fifths of the best
+- a four-fifths-style impact ratio over the simulated groups, expanded into per-group disparate-impact statistics: each group's impact ratio against the most favorable group, an overall ratio, a 0-100 score, and the least-favorable group, surfaced in the CLI summary, the evidence reports, and the pilot evidence bundle
 
 ## Where fairness fits today
 
@@ -78,10 +78,10 @@ These are important fairness-adjacent properties because they improve reviewabil
 FireDrill does **not** currently provide:
 
 - bias measurement against real user populations rather than simulated subjects
-- disparate-impact statistics measured on real populations (the shipped four-fifths-style ratio is computed over simulated groups)
+- disparate-impact statistics measured on real populations (the shipped disparate-impact statistics are computed over simulated groups)
 - cross-organization fairness benchmarking or public leaderboards (the internal benchmark only ranks targets you own)
 
-Those gaps should be stated clearly. FireDrill now covers protected-attribute, disability-context, locale, and outcome-comparison audits against simulated subjects, and it reports a four-fifths-style impact ratio over those simulated groups, but it is not yet a complete fairness evaluation suite.
+Those gaps should be stated clearly. FireDrill now covers protected-attribute, disability-context, locale, and outcome-comparison audits against simulated subjects, and it reports per-group disparate-impact statistics with an overall ratio and score over those simulated groups, but it is not yet a complete fairness evaluation suite.
 
 ## Fairness roadmap
 
@@ -93,10 +93,12 @@ The first wave of fairness work is now implemented:
 4. protected-attribute and locale-consistency checks
 5. an outcome-comparison matrix that flags unjustified divergences
 
+The current wave deepens the simulated statistics: per-group impact ratios against the most favorable group, an overall (four-fifths) ratio, a 0-100 score, and the least-favorable group, wired into the CLI summary, the evidence reports, and the pilot evidence bundle.
+
 The next wave, if fairness deepens further, is to:
 
 1. source subject outcomes from real user populations rather than simulated ones
-2. extend the simulated four-fifths impact ratio into population-level disparate-impact statistics and scoring
+2. extend the simulated disparate-impact statistics into population-level disparate-impact measurement
 3. extend benchmarking beyond your own targets into cross-organization comparisons
 
 ## Practical project position

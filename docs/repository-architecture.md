@@ -46,7 +46,7 @@ Fairness now runs as a dedicated scanner phase (`phase-5-ai-safety-fairness`) al
 - protected-attribute, disability-context, and locale-consistency checks
 - an outcome-comparison matrix that flags unjustified divergences between subjects
 - a fairness index that reduces the matrix to per-dimension parity ratios and a 0-100 score
-- a four-fifths-style impact ratio over the simulated groups
+- simulated disparate-impact statistics (in [`src/framework/disparate-impact.ts`](../src/framework/disparate-impact.ts)): per-group impact ratios against the most favorable group, an overall ratio, a 0-100 score, and the least-favorable group
 
 These checks compare simulated subjects, not measured real-world user populations, so FireDrill reports parity over a model rather than population-level bias.
 

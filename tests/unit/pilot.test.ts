@@ -11,6 +11,7 @@ import {
 } from "../../src/framework/pilot";
 import { writePilotArtifacts } from "../../src/report-writer";
 import type { FairnessIndex } from "../../src/framework/fairness-index";
+import type { DisparateImpact } from "../../src/framework/disparate-impact";
 import type { FairnessMatrix } from "../../src/framework/fairness-matrix";
 import type { SectorImpact } from "../../src/framework/sector-impact";
 import type { SectorScenarioSummary } from "../../src/framework/sectors";
@@ -113,6 +114,22 @@ function sampleFairnessIndex(): FairnessIndex {
   };
 }
 
+/** An in-rule simulated impact result, so a pilot source has one by default. */
+function sampleDisparateImpact(overrides: Partial<DisparateImpact> = {}): DisparateImpact {
+  return {
+    threshold: 0.8,
+    referenceRate: 0.9,
+    overallRatio: 1,
+    passes: true,
+    score: 100,
+    leastFavorable: { id: "baseline", group: "default" },
+    groups: [
+      { id: "baseline", group: "default", favorableRate: 0.9, impactRatio: 1, passesFourFifths: true },
+    ],
+    ...overrides,
+  };
+}
+
 /** A no-op general-pack impact, so a pilot source has a sector model by default. */
 function sampleSectorImpact(overrides: Partial<SectorImpact> = {}): SectorImpact {
   return {
@@ -152,6 +169,7 @@ function pilotSource(
     comparison?: BenchmarkComparison;
     matrix?: FairnessMatrix;
     fairnessIndex?: FairnessIndex;
+    disparateImpact?: DisparateImpact;
     sectorScenarioSummary?: SectorScenarioSummary;
     sectorImpact?: SectorImpact;
   } = {},
@@ -179,6 +197,7 @@ function pilotSource(
     comparison: options.comparison,
     matrix: options.matrix ?? sampleMatrix(),
     fairnessIndex: options.fairnessIndex ?? sampleFairnessIndex(),
+    disparateImpact: options.disparateImpact ?? sampleDisparateImpact(),
     sectorScenarioSummary: options.sectorScenarioSummary ?? {
       addedIds: [],
       overriddenIds: [],
@@ -263,6 +282,37 @@ test("a safety-critical regression blocks the benchmark trend evidence", () => {
   assert.equal(trend?.satisfied, false);
   assert.match(trend?.detail ?? "", /advancing toward pilot readiness/);
   assert.ok(pilot.bundle.openRisks.includes("Benchmark trend recorded"));
+});
+
+test("a group outside the four-fifths rule blocks the fairness evidence", () => {
+  const pilot = buildPilotRun(
+    pilotSource({
+      findings: [finding("S1")],
+      comparison: cleanComparison(),
+      disparateImpact: sampleDisparateImpact({
+        overallRatio: 0.61,
+        passes: false,
+        score: 61,
+        leastFavorable: { id: "age-60-plus", group: "age-band" },
+        groups: [
+          { id: "baseline", group: "default", favorableRate: 0.9, impactRatio: 1, passesFourFifths: true },
+          {
+            id: "age-60-plus",
+            group: "age-band",
+            favorableRate: 0.55,
+            impactRatio: 0.611,
+            passesFourFifths: false,
+          },
+        ],
+      }),
+    }),
+  );
+
+  const fairness = pilot.bundle.items.find((item) => item.id === "fairness-impact");
+  assert.equal(fairness?.category, "fairness");
+  assert.equal(fairness?.satisfied, false);
+  assert.match(fairness?.detail ?? "", /age-60-plus \(age-band\) falls below the 0.8 four-fifths threshold/);
+  assert.ok(pilot.bundle.openRisks.includes("Simulated disparate impact within the four-fifths rule"));
 });
 
 test("a failing sector policy check blocks the policy evidence item", () => {
@@ -396,6 +446,7 @@ test("pilot artifacts are written as JSON and HTML", async () => {
     assert.match(readyHtml, /demo-target/);
     assert.match(readyHtml, /Outcome-Comparison Matrix/);
     assert.match(readyHtml, /Fairness Index/);
+    assert.match(readyHtml, /Simulated Disparate Impact/);
     assert.equal(readyJson.bundle.approved, true);
 
     await writePilotArtifacts(directory, blocked);

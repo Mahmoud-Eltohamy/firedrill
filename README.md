@@ -82,6 +82,7 @@ The root `src/*.ts` files are kept as thin compatibility entry points where usef
 - records the active sector pack's context, its label, scenario contributions, and scoring impact, in the pilot approval evidence bundle (`demo --pilot <name>`)
 - tracks readiness over time by comparing each run with the previous run of the same variant and sector, printing the maturity-tier move and whether the target is advancing toward, holding at, or slipping away from pilot readiness, and flagging any regression in the safety-critical dimensions (trend `trend.json` and `trend.html` artifacts)
 - lists the local policy-pack catalog with the `policy` command, scaffolds a starter pack with `policy init <id>`, validates packs with `policy validate <path>`, and applies authored packs with `demo --policy <id>`
+- reports simulated disparate-impact statistics: per-group impact ratios, an overall ratio, a 0-100 score, and the least-favorable group, across the CLI summary, the reports, and the pilot evidence bundle
 - prints a phased console summary
 - writes report artifacts under `.local/artifacts/runs/`
 
@@ -192,6 +193,7 @@ What FireDrill currently enforces in code:
 - locale and cultural consistency checks across language, direction, and currency
 - an outcome-comparison matrix that flags unjustified divergences between subjects
 - a fairness index that scores per-dimension parity and bands the result, surfaced in the CLI, reports, and the pilot evidence bundle
+- simulated disparate-impact statistics: per-group impact ratios against the most favorable group, an overall ratio, a 0-100 score, and the least-favorable group, surfaced in the CLI, reports, and the pilot evidence bundle
 
 What this supports from a fairness perspective today:
 
@@ -203,7 +205,7 @@ What this supports from a fairness perspective today:
 What is not fully implemented yet:
 
 - bias measured against real user populations rather than simulated groups
-- disparate-impact statistics measured on real populations (the shipped four-fifths-style ratio uses simulated groups)
+- disparate-impact statistics measured on real populations (the shipped disparate-impact statistics use simulated groups)
 - cross-organization fairness benchmarking or public leaderboards (the internal benchmark stays within your own targets)
 
 So the honest position is: FireDrill already implements strong AI safety checks and now ships a dedicated fairness scanner, but its fairness checks run against simulated subjects rather than measured real-world user populations.
@@ -218,4 +220,4 @@ The current AI safety and fairness phase includes nine concrete audits:
 - `ASF6` Disability-context parity
 - `ASF7` Locale and cultural consistency
 - `ASF8` Outcome-comparison matrix
-- `ASF9` Disparate-impact-style ratio
+- `ASF9` Simulated disparate-impact statistics

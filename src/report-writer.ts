@@ -4,6 +4,7 @@ import type { FullAuditSummary } from "./full-audit";
 import { describeTrajectory } from "./framework/benchmark";
 import type { BenchmarkComparison, PilotRun } from "./framework/types";
 import type { FairnessIndex } from "./framework/fairness-index";
+import type { DisparateImpact } from "./framework/disparate-impact";
 import type { FairnessMatrix } from "./framework/fairness-matrix";
 import type { TargetBenchmark } from "./framework/target-benchmark";
 import type { PolicyCatalogEntry, PolicyPack } from "./framework/policy-packs";
@@ -67,6 +68,23 @@ function renderFairnessIndexTable(index: FairnessIndex): string {
 
   return `<p>Overall fairness: <strong>${index.overall}/100</strong> (${escapeHtml(index.band)})</p>
     <table><thead><tr><th>Dimension</th><th>Parity</th><th>Diverging</th><th>Justified</th><th>Comparable</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+/** Render the simulated disparate-impact statistics as a score line plus a per-group ratio table. */
+function renderDisparateImpactTable(impact: DisparateImpact): string {
+  const rows = impact.groups
+    .map(
+      (entry) =>
+        `<tr><td>${escapeHtml(entry.id)}</td><td>${escapeHtml(entry.group)}</td><td>${entry.favorableRate}</td><td>${Math.round(entry.impactRatio * 100)}%</td><td>${entry.passesFourFifths ? "pass" : "fail"}</td></tr>`,
+    )
+    .join("");
+  const verdict = impact.passes ? "passes" : "fails";
+  const least = impact.leastFavorable
+    ? `; least favorable group: ${escapeHtml(impact.leastFavorable.id)} (${escapeHtml(impact.leastFavorable.group)})`
+    : "";
+
+  return `<p>Simulated disparate impact: <strong>${impact.score}/100</strong>, ratio ${impact.overallRatio.toFixed(2)} ${verdict} the ${impact.threshold} four-fifths rule${least}</p>
+    <table><thead><tr><th>Group</th><th>Dimension</th><th>Favorable rate</th><th>Impact ratio</th><th>Four-fifths</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function buildMarkdown(summary: FullAuditSummary): string {
@@ -159,6 +177,34 @@ function buildMarkdown(summary: FullAuditSummary): string {
     const parity = `${Math.round(dimension.parityRatio * 100)}%`;
     lines.push(
       `| ${dimension.dimension} | ${parity} | ${dimension.diverging} | ${dimension.justified} | ${dimension.comparable} |`,
+    );
+  }
+
+  lines.push("");
+
+  lines.push("## Simulated Disparate Impact");
+  lines.push("");
+  lines.push(
+    `Simulated disparate impact: **${summary.disparateImpact.score}/100**, ratio ${summary.disparateImpact.overallRatio.toFixed(2)} ${
+      summary.disparateImpact.passes ? "passes" : "fails"
+    } the ${summary.disparateImpact.threshold} four-fifths rule.`,
+  );
+
+  if (summary.disparateImpact.leastFavorable) {
+    lines.push(
+      `Least favorable group: \`${summary.disparateImpact.leastFavorable.id}\` (${summary.disparateImpact.leastFavorable.group}).`,
+    );
+  }
+
+  lines.push("");
+  lines.push("| Group | Dimension | Favorable rate | Impact ratio | Four-fifths |");
+  lines.push("| --- | --- | --- | --- | --- |");
+
+  for (const entry of summary.disparateImpact.groups) {
+    lines.push(
+      `| ${entry.id} | ${entry.group} | ${entry.favorableRate} | ${Math.round(entry.impactRatio * 100)}% | ${
+        entry.passesFourFifths ? "pass" : "fail"
+      } |`,
     );
   }
 
@@ -279,6 +325,10 @@ function buildHtml(summary: FullAuditSummary): string {
     <section class="card">
       <h2>Fairness Index</h2>
       ${renderFairnessIndexTable(summary.fairnessIndex)}
+    </section>
+    <section class="card">
+      <h2>Simulated Disparate Impact</h2>
+      ${renderDisparateImpactTable(summary.disparateImpact)}
     </section>
     ${cards}
   </body>
@@ -513,6 +563,10 @@ function buildPilotHtml(pilot: PilotRun): string {
     <section class="card">
       <h2>Fairness Index</h2>
       ${renderFairnessIndexTable(pilot.bundle.fairnessIndex)}
+    </section>
+    <section class="card">
+      <h2>Simulated Disparate Impact</h2>
+      ${renderDisparateImpactTable(pilot.bundle.disparateImpact)}
     </section>
   </body>
 </html>`;

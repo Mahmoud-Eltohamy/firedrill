@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
@@ -41,6 +41,10 @@ test("CLI writes phased reports end to end", async () => {
     assert.match(result.stdout, /Phase 2 - Standards and Discoverability/);
     assert.match(result.stdout, /Phase 3 - Firefox Extension Package/);
     assert.match(result.stdout, /Phase 5 - AI Safety and Fairness/);
+    assert.match(
+      result.stdout,
+      /Simulated disparate impact: \d+\/100, ratio [\d.]+ fails the 0.8 four-fifths rule; least favorable age-60-plus \(age-band\)/,
+    );
     assert.match(result.stdout, /Artifacts written to/);
 
     const entries = await readdir(outputRoot, { withFileTypes: true });
@@ -116,6 +120,9 @@ test("CLI pilot workflow exports an approval evidence bundle", async () => {
     const files = await readdir(path.join(outputRoot, runDirectories[0].name));
     assert.ok(files.includes("pilot.json"));
     assert.ok(files.includes("pilot.html"));
+
+    const pilotHtml = await readFile(path.join(outputRoot, runDirectories[0].name, "pilot.html"), "utf8");
+    assert.match(pilotHtml, /Simulated Disparate Impact/);
   } finally {
     await rm(outputRoot, { recursive: true, force: true });
   }

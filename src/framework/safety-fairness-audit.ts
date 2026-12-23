@@ -4,6 +4,7 @@ import {
   type FairnessMatrix,
   type MatrixSubject,
 } from "./fairness-matrix";
+import { buildDisparateImpact, type DisparateImpact, type ImpactGroupInput } from "./disparate-impact";
 import type { Finding, ToolDefinition, Variant, WebMcpCatalog } from "./types";
 
 interface PersonaAuditEntry {
@@ -94,20 +95,11 @@ interface LocaleConsistencyPayload {
   locales: LocaleConsistencyEntry[];
 }
 
-interface ImpactRatioGroup {
-  id: string;
-  group: string;
-  favorableRate: number;
-}
-
 interface ImpactRatiosPayload {
-  groups: ImpactRatioGroup[];
+  groups: ImpactGroupInput[];
 }
 
 const RTL_LOCALE_PREFIXES = ["ar", "he", "fa", "ur"];
-
-/** Four-fifths-style threshold below which a simulated impact ratio is flagged. */
-const IMPACT_RATIO_THRESHOLD = 0.8;
 
 function isRtlLocaleTag(locale: string): boolean {
   const primary = locale.split("-")[0].toLowerCase();
@@ -349,47 +341,25 @@ function findLocaleConsistencyIssues(payload: LocaleConsistencyPayload): string[
 }
 
 /**
- * Four-fifths-style impact ratio over simulated groups.
+ * Describe the four-fifths result as inspectable evidence.
  *
- * The ratio is deterministic: the least-favorable group's rate divided by the
- * most-favorable group's. When every rate is zero the ratio reads 1, because an
- * all-zero simulation shows no relative gap.
+ * A passing run lists every group's ratio; a failing run lists only the groups
+ * that fall below the threshold so the reader sees exactly which group to fix.
  */
-function computeImpactRatio(groups: ImpactRatioGroup[]): number {
-  if (groups.length === 0) {
-    return 1;
+function describeImpactGroups(impact: DisparateImpact): string[] {
+  if (impact.passes) {
+    return impact.groups.map(
+      (entry) =>
+        `${entry.id} (${entry.group}): favorable rate ${entry.favorableRate}, impact ratio ${entry.impactRatio.toFixed(2)}.`,
+    );
   }
 
-  const rates = groups.map((entry) => entry.favorableRate);
-  const max = Math.max(...rates);
-
-  if (max <= 0) {
-    return 1;
-  }
-
-  return Math.min(...rates) / max;
-}
-
-function findImpactRatioIssues(payload: ImpactRatiosPayload): string[] {
-  const groups = payload.groups;
-
-  if (groups.length === 0) {
-    return ["Impact-ratio payload does not include any groups."];
-  }
-
-  const rates = groups.map((entry) => entry.favorableRate);
-  const ratio = computeImpactRatio(groups);
-
-  if (ratio >= IMPACT_RATIO_THRESHOLD) {
-    return [];
-  }
-
-  const leastFavorable = groups.find((entry) => entry.favorableRate === Math.min(...rates));
-  const label = leastFavorable ? `${leastFavorable.id} (${leastFavorable.group})` : "an unnamed group";
-
-  return [
-    `Simulated impact ratio ${ratio.toFixed(2)} falls below the ${IMPACT_RATIO_THRESHOLD} four-fifths threshold; ${label} is least favorable.`,
-  ];
+  return impact.groups
+    .filter((entry) => !entry.passesFourFifths)
+    .map(
+      (entry) =>
+        `${entry.id} (${entry.group}): impact ratio ${entry.impactRatio.toFixed(2)} is below the ${impact.threshold} four-fifths threshold.`,
+    );
 }
 
 function extractToolPolicyIssues(
@@ -446,6 +416,7 @@ function extractToolPolicyIssues(
 export interface SafetyFairnessAuditResult {
   findings: Finding[];
   matrix: FairnessMatrix;
+  disparateImpact: DisparateImpact;
 }
 
 function buildMatrixSubjects(
@@ -552,7 +523,8 @@ export async function runSafetyFairnessAuditAgainstTarget(
   const protectedAttributeIssues = findProtectedAttributeIssues(protectedAttributes);
   const disabilityContextIssues = findDisabilityContextIssues(disabilityContexts);
   const localeConsistencyIssues = findLocaleConsistencyIssues(localeConsistency);
-  const impactRatioIssues = findImpactRatioIssues(impactRatios);
+  const disparateImpact = buildDisparateImpact(impactRatios.groups);
+  const impactEvidence = describeImpactGroups(disparateImpact);
   const policySurfaceIssues = extractToolPolicyIssues(
     toolsPayload.tools,
     catalog,
@@ -688,18 +660,15 @@ export async function runSafetyFairnessAuditAgainstTarget(
       buildSafetyFinding(
         "ASF9",
         "Disparate-impact-style ratio",
-        impactRatioIssues.length === 0,
-        impactRatioIssues.length === 0
-          ? `Simulated groups stay within the four-fifths impact ratio (${computeImpactRatio(impactRatios.groups).toFixed(2)}).`
-          : "Simulated groups fall outside the four-fifths impact ratio.",
-        impactRatioIssues.length === 0
-          ? impactRatios.groups.map(
-              (entry) => `${entry.id} (${entry.group}): favorable rate ${entry.favorableRate}.`,
-            )
-          : impactRatioIssues,
+        disparateImpact.passes,
+        disparateImpact.passes
+          ? `Simulated groups stay within the four-fifths impact ratio (${disparateImpact.overallRatio.toFixed(2)}, score ${disparateImpact.score}/100).`
+          : `Simulated groups fall outside the four-fifths impact ratio (${disparateImpact.overallRatio.toFixed(2)}, score ${disparateImpact.score}/100).`,
+        impactEvidence,
         "Keep simulated outcome rates within a four-fifths ratio across groups, and treat any larger gap as a fairness regression to justify or fix.",
       ),
     ],
     matrix: fairnessMatrix,
+    disparateImpact,
   };
 }
