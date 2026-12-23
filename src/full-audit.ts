@@ -5,18 +5,22 @@ import { runWebMcpAudit } from "./webmcp-scanner";
 import { runSafetyFairnessAudit } from "./safety-fairness-scanner";
 import { assessReadiness } from "./framework/readiness";
 import { buildRoadmap } from "./framework/roadmap";
+import { SECTOR_PACKS, applySectorPack } from "./framework/sectors";
 import type {
   AggregateFinding,
   Finding,
   PhaseRun,
   ReadinessAssessment,
   RoadmapPlan,
+  SectorId,
   Variant,
 } from "./framework/types";
 
 export interface FullAuditSummary {
   variant: Variant;
   repeats: number;
+  sector: SectorId;
+  sectorLabel: string;
   phases: PhaseRun[];
   findings: AggregateFinding[];
   assessment: ReadinessAssessment;
@@ -61,7 +65,11 @@ function aggregateFindings(allFindings: Finding[][], repeats: number): Aggregate
   return [...grouped.values()];
 }
 
-export async function runFullAudit(variant: Variant, repeats = 1): Promise<FullAuditSummary> {
+export async function runFullAudit(
+  variant: Variant,
+  repeats = 1,
+  sector: SectorId = "general",
+): Promise<FullAuditSummary> {
   const siteDrillRuns: Finding[][] = [];
 
   for (let index = 0; index < repeats; index += 1) {
@@ -109,13 +117,17 @@ export async function runFullAudit(variant: Variant, repeats = 1): Promise<FullA
     },
   ];
 
-  const assessment = assessReadiness(phaseRuns);
-  const roadmap = buildRoadmap(variant, phaseRuns);
+  const sectorPack = SECTOR_PACKS[sector];
+  const sectorRun = applySectorPack(sectorPack, phaseRuns);
+  const assessment = assessReadiness(sectorRun.phases, sectorPack.dimensionWeightOverrides);
+  const roadmap = buildRoadmap(variant, sectorRun.phases);
 
   return {
     variant,
     repeats,
-    phases: phaseRuns,
+    sector,
+    sectorLabel: sectorPack.label,
+    phases: sectorRun.phases,
     findings: [
       ...aggregateFindings(siteDrillRuns, repeats),
       ...standardsFindings.map((finding) => ({
@@ -155,6 +167,18 @@ export async function runFullAudit(variant: Variant, repeats = 1): Promise<FullA
         recommendation: finding.recommendation,
       })),
       ...safetyFairnessFindings.map((finding) => ({
+        phase: finding.phase,
+        scenarioId: finding.scenarioId,
+        title: finding.title,
+        passCount: finding.passed ? 1 : 0,
+        failCount: finding.passed ? 0 : 1,
+        totalRuns: 1,
+        passed: finding.passed,
+        summary: finding.summary,
+        evidence: finding.evidence,
+        recommendation: finding.recommendation,
+      })),
+      ...sectorRun.policyFindings.map((finding) => ({
         phase: finding.phase,
         scenarioId: finding.scenarioId,
         title: finding.title,
@@ -206,6 +230,7 @@ function printRoadmapSummary(roadmap: RoadmapPlan): void {
 
 export function printFullAuditSummary(summary: FullAuditSummary): void {
   console.log(`Fire Drill audit completed for variant: ${summary.variant}`);
+  console.log(`Sector: ${summary.sectorLabel} (${summary.sector})`);
   console.log(`Site-drill repeats: ${summary.repeats}`);
   printReadinessSummary(summary.assessment);
   printRoadmapSummary(summary.roadmap);

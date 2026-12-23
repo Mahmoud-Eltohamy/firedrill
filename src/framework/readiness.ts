@@ -162,10 +162,12 @@ function buildSummary(
 /**
  * Compute the readiness assessment for a completed audit run.
  *
- * The assessment is deterministic: the same phases always produce the same score, which
- * keeps exported reports comparable across runs and repeatable in tests.
+ * The assessment is deterministic: the same phases and weights always produce the same
+ * score, which keeps exported reports comparable across runs and repeatable in tests.
  *
  * @param phases - The audit phases produced by a full audit run.
+ * @param weightOverrides - Optional per-dimension weights, used by sector packs. The
+ * score is normalised by the resulting total, so overrides need not sum to 100.
  * @returns The overall score, dimension scores, maturity tier, blockers, and strengths.
  *
  * @example
@@ -174,7 +176,10 @@ function buildSummary(
  * const { overallScore, tier } = assessReadiness(summary.phases);
  * ```
  */
-export function assessReadiness(phases: PhaseRun[]): ReadinessAssessment {
+export function assessReadiness(
+  phases: PhaseRun[],
+  weightOverrides: Partial<Record<ReadinessDimensionId, number>> = {},
+): ReadinessAssessment {
   const allFindings = phases.flatMap((phase) => phase.findings);
 
   const dimensions: ReadinessDimensionScore[] = DIMENSION_DEFINITIONS.map((definition) => {
@@ -183,7 +188,7 @@ export function assessReadiness(phases: PhaseRun[]): ReadinessAssessment {
     return {
       id: definition.id,
       label: definition.label,
-      weight: definition.weight,
+      weight: weightOverrides[definition.id] ?? definition.weight,
       score: percentage(outcome.passedChecks, outcome.passedChecks + outcome.failedFindings.length),
       passedChecks: outcome.passedChecks,
       failedChecks: outcome.failedFindings.length,
@@ -195,7 +200,8 @@ export function assessReadiness(phases: PhaseRun[]): ReadinessAssessment {
     (total, dimension) => total + dimension.score * dimension.weight,
     0,
   );
-  const overallScore = Math.round(weightedTotal / 100);
+  const totalWeight = dimensions.reduce((total, dimension) => total + dimension.weight, 0);
+  const overallScore = Math.round(weightedTotal / totalWeight);
   const tier = resolveTier(overallScore);
   const blockers = allFindings.filter((finding) => !finding.passed).map((finding) => finding.title);
   const strengths = dimensions

@@ -227,3 +227,28 @@ export interface RoadmapPlan {
   items: RoadmapItem[];
   buckets: RoadmapBucket[];
 }
+
+// Sector packs adapt one audit run to a regulated or high-stakes context without
+// adding new demo variants: they reweight the readiness dimensions, add policy
+// checks, and override recommendations for the scenarios that sector cares about.
+export type SectorId =
+  "general" | "financial-services" | "public-sector" | "healthcare" | "startup-readiness";
+
+export interface SectorPolicyCheck {
+  id: string;
+  title: string;
+  phase: AuditPhase;
+  /** The scenario whose outcome decides whether this policy requirement is met. */
+  scenarioId: string;
+  requirement: string;
+  recommendation: string;
+}
+
+export interface SectorPack {
+  id: SectorId;
+  label: string;
+  summary: string;
+  dimensionWeightOverrides: Partial<Record<ReadinessDimensionId, number>>;
+  policyChecks: SectorPolicyCheck[];
+  recommendationOverrides: Record<string, string>;
+}

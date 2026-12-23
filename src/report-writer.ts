@@ -21,6 +21,7 @@ function buildMarkdown(summary: FullAuditSummary): string {
     "# Fire Drill Report",
     "",
     `- Variant: \`${summary.variant}\``,
+    `- Sector: ${summary.sectorLabel} (\`${summary.sector}\`)`,
     `- Site-drill repeats: ${summary.repeats}`,
     `- Passed: ${passed}`,
     `- Failed: ${failed}`,
@@ -146,6 +147,7 @@ function buildHtml(summary: FullAuditSummary): string {
   <body>
     <h1>Fire Drill Report</h1>
     <p>Variant: <strong>${escapeHtml(summary.variant)}</strong></p>
+    <p>Sector: <strong>${escapeHtml(summary.sectorLabel)}</strong></p>
     <p>Site-drill repeats: <strong>${summary.repeats}</strong></p>
     <p>Passed: <strong>${passed}</strong> | Failed: <strong>${failed}</strong></p>
     <section class="card">

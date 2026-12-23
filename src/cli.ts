@@ -4,7 +4,8 @@ import { executeVerifierTool, getVerifierTools } from "./framework/verifier-tool
 import { printFullAuditSummary, runFullAudit } from "./full-audit";
 import { launchHeadedVerification } from "./demo/headed-launch";
 import { writeArtifacts } from "./report-writer";
-import type { Variant } from "./framework/types";
+import { SECTOR_PACKS } from "./framework/sectors";
+import type { SectorId, Variant } from "./framework/types";
 
 const program = new Command();
 
@@ -26,12 +27,19 @@ program
   .command("demo")
   .description("Run the local demo flow")
   .option("--variant <variant>", "Variant to run: safe or unsafe", "unsafe")
+  .option("--sector <sector>", "Sector pack to apply", "general")
   .option("--repeats <number>", "Number of site-drill repetitions", "1")
   .option("--output <directory>", "Directory where artifacts should be written")
   .action(async (options) => {
     const variant = options.variant as Variant;
+    const sector = options.sector as SectorId;
+
+    if (!(sector in SECTOR_PACKS)) {
+      throw new Error(`Unknown sector "${sector}". Available: ${Object.keys(SECTOR_PACKS).join(", ")}`);
+    }
+
     const repeats = Number.parseInt(options.repeats, 10);
-    const summary = await runFullAudit(variant, repeats);
+    const summary = await runFullAudit(variant, repeats, sector);
     printFullAuditSummary(summary);
     const artifactDirectory = await writeArtifacts(summary, options.output);
     console.log(`\nArtifacts written to ${artifactDirectory}`);

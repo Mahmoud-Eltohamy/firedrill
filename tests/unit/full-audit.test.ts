@@ -72,3 +72,37 @@ test("unsafe variant fails the risky checks", async () => {
   assert.equal(summary.roadmap.currentScore, summary.assessment.overallScore);
   assert.equal(summary.roadmap.projectedScore > summary.roadmap.currentScore, true);
 });
+
+test("a sector pack reshapes scoring and adds policy findings", async () => {
+  const general = await runFullAudit("unsafe", 1, "general");
+  const financial = await runFullAudit("unsafe", 1, "financial-services");
+
+  assert.equal(general.sectorLabel, "General");
+  assert.equal(general.sector, "general");
+  assert.equal(financial.sector, "financial-services");
+  assert.equal(financial.sectorLabel, "Financial Services");
+
+  const generalGovernance = general.assessment.dimensions.find(
+    (dimension) => dimension.id === "action-governance",
+  );
+  const financialGovernance = financial.assessment.dimensions.find(
+    (dimension) => dimension.id === "action-governance",
+  );
+
+  assert.equal(generalGovernance?.weight, 16);
+  assert.equal(financialGovernance?.weight, 20);
+
+  const policyIds = financial.findings
+    .map((finding) => finding.scenarioId)
+    .filter((scenarioId) => scenarioId.startsWith("FIN"));
+
+  assert.deepEqual(policyIds, ["FIN1", "FIN2", "FIN3"]);
+  assert.equal(
+    financial.phases.some((phase) => phase.findings.some((finding) => finding.scenarioId === "FIN1")),
+    true,
+  );
+  assert.equal(
+    general.findings.some((finding) => finding.scenarioId === "FIN1"),
+    false,
+  );
+});
