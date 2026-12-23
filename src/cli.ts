@@ -134,6 +134,9 @@ program
         );
       }
 
+      const history = await readSnapshots(historyFile);
+      const trendLine = buildTrendLine(history, variant, sector);
+
       const pilot = buildPilotRun({
         target: {
           name: options.pilot,
@@ -150,6 +153,7 @@ program
         disparateImpact: summary.disparateImpact,
         sectorScenarioSummary: summary.sectorScenarioSummary,
         sectorImpact: summary.sectorImpact,
+        trendLine,
         findings: summary.findings,
       });
 

@@ -512,6 +512,10 @@ export function printPilotSummary(pilot: PilotRun): void {
     console.log(`  ${item.satisfied ? "OK" : "MISSING"} - ${item.title}: ${item.detail}`);
   }
 
+  if (pilot.bundle.trendLine) {
+    printTrendLineSummary(pilot.bundle.trendLine);
+  }
+
   if (pilot.bundle.openRisks.length > 0) {
     console.log(`  Open risks: ${pilot.bundle.openRisks.join("; ")}`);
   }

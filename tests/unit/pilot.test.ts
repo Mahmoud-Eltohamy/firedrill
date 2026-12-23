@@ -15,6 +15,7 @@ import type { DisparateImpact } from "../../src/framework/disparate-impact";
 import type { FairnessMatrix } from "../../src/framework/fairness-matrix";
 import type { SectorImpact } from "../../src/framework/sector-impact";
 import type { SectorScenarioSummary } from "../../src/framework/sectors";
+import type { TrendLine } from "../../src/framework/trend-line";
 import type {
   BenchmarkComparison,
   PilotTarget,
@@ -157,6 +158,35 @@ function sampleSectorImpact(overrides: Partial<SectorImpact> = {}): SectorImpact
   };
 }
 
+/** A two-run improved line, so a pilot source has a multi-run trend by default. */
+function sampleTrendLine(overrides: Partial<TrendLine> = {}): TrendLine {
+  return {
+    variant: "safe",
+    sector: "general",
+    count: 2,
+    points: [
+      { capturedAt: "2026-01-01T00:00:00.000Z", overallScore: 40, tier: "not-ready" },
+      { capturedAt: "2026-01-02T00:00:00.000Z", overallScore: 92, tier: "ready-to-pilot" },
+    ],
+    overall: { first: 40, last: 92, delta: 52, direction: "improved", min: 40, max: 92, sparkline: "▁█" },
+    dimensions: [
+      {
+        id: "agent-safety",
+        label: "Agent Safety",
+        points: [40, 92],
+        first: 40,
+        last: 92,
+        delta: 52,
+        direction: "improved",
+        min: 40,
+        max: 92,
+        sparkline: "▁█",
+      },
+    ],
+    ...overrides,
+  };
+}
+
 /** Build a pilot source with sensible defaults, overriding only what a test cares about. */
 function pilotSource(
   options: {
@@ -172,6 +202,7 @@ function pilotSource(
     disparateImpact?: DisparateImpact;
     sectorScenarioSummary?: SectorScenarioSummary;
     sectorImpact?: SectorImpact;
+    trendLine?: TrendLine;
   } = {},
 ): PilotSource {
   const overallScore = options.overallScore ?? 100;
@@ -204,6 +235,7 @@ function pilotSource(
       sensitivePatternCount: 0,
     },
     sectorImpact: options.sectorImpact ?? sampleSectorImpact(),
+    trendLine: options.trendLine,
     findings: options.findings ?? [finding("S1")],
   };
 }
@@ -390,6 +422,47 @@ test("the bundle records the active sector pack's context", () => {
   assert.ok(demoted.bundle.openRisks.includes("Sector pack context recorded"));
 });
 
+test("the bundle records the multi-run trend line when two runs exist", () => {
+  const pilot = buildPilotRun(pilotSource({ trendLine: sampleTrendLine() }));
+
+  assert.ok(pilot.bundle.trendLine);
+  const item = pilot.bundle.items.find((candidate) => candidate.id === "trend-line");
+  assert.equal(item?.category, "benchmark");
+  assert.equal(item?.satisfied, true);
+  assert.match(item?.detail ?? "", /2 recorded run\(s\); 40 -> 92 \(improved, \+52\)/);
+});
+
+test("a regressed multi-run trend line is flagged as an open risk", () => {
+  const pilot = buildPilotRun(
+    pilotSource({
+      trendLine: sampleTrendLine({
+        overall: {
+          first: 92,
+          last: 40,
+          delta: -52,
+          direction: "regressed",
+          min: 40,
+          max: 92,
+          sparkline: "█▁",
+        },
+      }),
+    }),
+  );
+
+  const item = pilot.bundle.items.find((candidate) => candidate.id === "trend-line");
+  assert.equal(item?.satisfied, false);
+  assert.ok(pilot.bundle.openRisks.includes("Multi-run readiness trend recorded"));
+});
+
+test("a single recorded run does not add a trend-line evidence item", () => {
+  const pilot = buildPilotRun(pilotSource({ trendLine: sampleTrendLine({ count: 1 }) }));
+
+  assert.equal(
+    pilot.bundle.items.some((candidate) => candidate.id === "trend-line"),
+    false,
+  );
+});
+
 test("findings without evidence or a recommendation fail the evidence item", () => {
   const pilot = buildPilotRun(
     pilotSource({
@@ -422,7 +495,11 @@ test("pilot artifacts are written as JSON and HTML", async () => {
 
   try {
     const ready = buildPilotRun(
-      pilotSource({ findings: [finding("S1")], comparison: cleanComparison() }),
+      pilotSource({
+        findings: [finding("S1")],
+        comparison: cleanComparison(),
+        trendLine: sampleTrendLine(),
+      }),
       "2026-01-03T00:00:00.000Z",
     );
     const blocked = buildPilotRun(
@@ -447,6 +524,7 @@ test("pilot artifacts are written as JSON and HTML", async () => {
     assert.match(readyHtml, /Outcome-Comparison Matrix/);
     assert.match(readyHtml, /Fairness Index/);
     assert.match(readyHtml, /Simulated Disparate Impact/);
+    assert.match(readyHtml, /Readiness Trend Line/);
     assert.equal(readyJson.bundle.approved, true);
 
     await writePilotArtifacts(directory, blocked);

@@ -16,6 +16,7 @@ import type { DisparateImpact } from "./disparate-impact";
 import type { FairnessMatrix } from "./fairness-matrix";
 import type { SectorImpact } from "./sector-impact";
 import type { SectorScenarioSummary } from "./sectors";
+import type { TrendLine } from "./trend-line";
 import { describeTrajectory } from "./benchmark";
 
 /**
@@ -34,6 +35,8 @@ export interface PilotSource {
   disparateImpact: DisparateImpact;
   sectorScenarioSummary: SectorScenarioSummary;
   sectorImpact: SectorImpact;
+  /** The recorded multi-run readiness line, when the caller has two or more runs. */
+  trendLine?: TrendLine;
   findings: Array<{
     scenarioId: string;
     passed: boolean;
@@ -103,6 +106,12 @@ function sectorContextDetail(source: PilotSource): string {
     `${scenarios.addedIds.length} added scenario(s), ${scenarios.overriddenIds.length} override(s), ` +
     `and ${scenarios.sensitivePatternCount} sensitive-data pattern(s).`
   );
+}
+
+/** Render the multi-run readiness line so a reviewer sees the shape across recorded runs. */
+function trendLineDetail(line: TrendLine): string {
+  const overall = line.overall;
+  return `${line.count} recorded run(s); ${overall.first} -> ${overall.last} (${overall.direction}, ${formatDelta(overall.delta)}).`;
 }
 
 /** Render the simulated disparate-impact result so a reviewer sees the four-fifths verdict. */
@@ -198,7 +207,7 @@ function buildEvidenceItems(source: PilotSource): PilotEvidenceItem[] {
     ? `${source.comparison.direction} (${formatDelta(source.comparison.overallDelta)}) against the previous run; ${describeTrajectory(source.comparison)}.`
     : "No previous comparable run recorded yet.";
 
-  return [
+  const items: PilotEvidenceItem[] = [
     {
       id: "readiness-score",
       title: "Readiness assessment exported",
@@ -262,6 +271,20 @@ function buildEvidenceItems(source: PilotSource): PilotEvidenceItem[] {
       detail: sectorContextDetail(source),
     },
   ];
+
+  // The multi-run line only adds evidence once there are at least two runs to compare,
+  // so a first run never shows a misleading one-point "trend".
+  if (source.trendLine && source.trendLine.count >= 2) {
+    items.push({
+      id: "trend-line",
+      title: "Multi-run readiness trend recorded",
+      category: "benchmark",
+      satisfied: source.trendLine.overall.direction !== "regressed",
+      detail: trendLineDetail(source.trendLine),
+    });
+  }
+
+  return items;
 }
 
 /**
@@ -310,6 +333,7 @@ export function buildPilotRun(source: PilotSource, generatedAt = new Date().toIS
     matrix: source.matrix,
     fairnessIndex: source.fairnessIndex,
     disparateImpact: source.disparateImpact,
+    ...(source.trendLine ? { trendLine: source.trendLine } : {}),
   };
 
   return { target: source.target, currentStage, stages, bundle };

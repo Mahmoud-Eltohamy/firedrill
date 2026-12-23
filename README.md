@@ -81,10 +81,10 @@ The root `src/*.ts` files are kept as thin compatibility entry points where usef
 - generates a Now/30/60/90 remediation roadmap ordered by severity, effort, owner, and dependency
 - applies sector packs that reweight scoring, add policy checks, sharpen recommendations, tighten the evidence bar, and add or override site-drill scenarios with domain-sensitive data patterns
 - reports each sector pack's impact on the score versus the baseline weights
-- records the active sector pack's context, its label, scenario contributions, and scoring impact, in the pilot approval evidence bundle (`demo --pilot <name>`)
+- records the active sector pack's context, its label, scenario contributions, and scoring impact, plus, once two runs are recorded, the multi-run readiness trend line, in the pilot approval evidence bundle (`demo --pilot <name>`)
 - tracks readiness over time by comparing each run with the previous run of the same variant and sector, printing the maturity-tier move and whether the target is advancing toward, holding at, or slipping away from pilot readiness, and flagging any regression in the safety-critical dimensions (trend `trend.json` and `trend.html` artifacts)
 - tags a run with a branch/ref label (`demo --ref <name>`) and compares the current ref against a named baseline ref (`demo --baseline <name>`), highlighting the dimensions and findings that regressed against that baseline (baseline `baseline.json` and `baseline.html` artifacts)
-- reads the recorded run history with the `trend` command to render a multi-run readiness trend line: an overall sparkline plus one first-to-last line per dimension, ordered oldest to newest, written as `trend-line.json` and `trend-line.html`
+- reads the recorded run history with the `trend` command to render a multi-run readiness trend line: an overall sparkline plus one first-to-last line per dimension, ordered oldest to newest, written as `trend-line.json` and `trend-line.html`; the same line is folded into the pilot approval evidence bundle and its `pilot.html` once two runs are recorded
 - lists the local policy-pack catalog with the `policy` command, scaffolds a starter pack with `policy init <id>`, validates packs with `policy validate <path>`, and applies authored packs with `demo --policy <id>`
 - reports simulated disparate-impact statistics: per-group impact ratios, an overall ratio, a 0-100 score, and the least-favorable group, across the CLI summary, the reports, and the pilot evidence bundle
 - prints a phased console summary

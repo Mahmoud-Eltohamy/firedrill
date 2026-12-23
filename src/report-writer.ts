@@ -634,6 +634,28 @@ function buildPilotHtml(pilot: PilotRun): string {
     .map((persona) => `<li><strong>${escapeHtml(persona.label)}</strong> - ${escapeHtml(persona.focus)}</li>`)
     .join("");
 
+  const trendLine = pilot.bundle.trendLine;
+  const signed = (value: number) => (value >= 0 ? `+${value}` : `${value}`);
+  const trendLineSection = trendLine
+    ? `
+    <section class="card">
+      <h2>Readiness Trend Line</h2>
+      <p>Overall: <strong>${trendLine.overall.first}/100 -> ${trendLine.overall.last}/100</strong> (${escapeHtml(trendLine.overall.direction)}, ${signed(trendLine.overall.delta)}) over ${trendLine.count} run(s)</p>
+      <table>
+        <thead><tr><th>Series</th><th>Line</th><th>First</th><th>Last</th><th>Delta</th></tr></thead>
+        <tbody>
+          <tr><td>Overall</td><td class="spark">${escapeHtml(trendLine.overall.sparkline)}</td><td>${trendLine.overall.first}</td><td>${trendLine.overall.last}</td><td>${signed(trendLine.overall.delta)}</td></tr>
+          ${trendLine.dimensions
+            .map(
+              (dimension) =>
+                `<tr><td>${escapeHtml(dimension.label)}</td><td class="spark">${escapeHtml(dimension.sparkline)}</td><td>${dimension.first}</td><td>${dimension.last}</td><td>${signed(dimension.delta)}</td></tr>`,
+            )
+            .join("")}
+        </tbody>
+      </table>
+    </section>`
+    : "";
+
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -644,6 +666,7 @@ function buildPilotHtml(pilot: PilotRun): string {
       .card { background: white; border-radius: 12px; padding: 1rem 1.25rem; margin: 1rem 0; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
       table { border-collapse: collapse; margin-top: 0.5rem; }
       td, th { padding: 0.3rem 0.7rem; border-bottom: 1px solid #e3e6ee; text-align: left; font-size: 0.95rem; }
+      .spark { font-family: monospace; letter-spacing: 0.1em; }
     </style>
   </head>
   <body>
@@ -682,7 +705,7 @@ function buildPilotHtml(pilot: PilotRun): string {
     <section class="card">
       <h2>Simulated Disparate Impact</h2>
       ${renderDisparateImpactTable(pilot.bundle.disparateImpact)}
-    </section>
+    </section>${trendLineSection}
   </body>
 </html>`;
 }

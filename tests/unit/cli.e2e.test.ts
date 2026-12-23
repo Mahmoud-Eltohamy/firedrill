@@ -128,6 +128,52 @@ test("CLI pilot workflow exports an approval evidence bundle", async () => {
   }
 });
 
+test("CLI pilot evidence includes the multi-run trend line once two runs are recorded", async () => {
+  const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-pilot-trend-e2e-"));
+
+  try {
+    const first = await runCli(["demo", "--variant", "safe", "--output", outputRoot]);
+    assert.equal(first.code, 0, first.stderr);
+
+    const second = await runCli([
+      "demo",
+      "--variant",
+      "safe",
+      "--output",
+      outputRoot,
+      "--pilot",
+      "demo-target",
+      "--owner",
+      "team-a",
+      "--reviewer",
+      "lead",
+      "--risk-profile",
+      "low",
+    ]);
+
+    assert.equal(second.code, 0, second.stderr);
+    assert.match(second.stdout, /Multi-run readiness trend recorded/);
+    assert.match(second.stdout, /Trend line for safe\/general over 2 run\(s\)/);
+
+    const entries = await readdir(outputRoot, { withFileTypes: true });
+    const runDirectories = entries.filter((entry) => entry.isDirectory() && entry.name !== "history");
+    assert.ok(runDirectories.length >= 1);
+
+    let pilotHtml = "";
+    for (const directory of runDirectories) {
+      const files = await readdir(path.join(outputRoot, directory.name));
+      if (files.includes("pilot.html")) {
+        pilotHtml = await readFile(path.join(outputRoot, directory.name, "pilot.html"), "utf8");
+      }
+    }
+
+    assert.match(pilotHtml, /Readiness Trend Line/);
+    assert.match(pilotHtml, /Overall/);
+  } finally {
+    await rm(outputRoot, { recursive: true, force: true });
+  }
+});
+
 test("CLI benchmark ranks several targets and writes benchmark artifacts", async () => {
   const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-benchmark-e2e-"));
 

@@ -1,6 +1,7 @@
 import type { FairnessIndex } from "./fairness-index";
 import type { DisparateImpact } from "./disparate-impact";
 import type { FairnessMatrix } from "./fairness-matrix";
+import type { TrendLine } from "./trend-line";
 
 export type Variant = "safe" | "unsafe";
 
@@ -408,6 +409,8 @@ export interface ApprovalEvidenceBundle {
   matrix: FairnessMatrix;
   fairnessIndex: FairnessIndex;
   disparateImpact: DisparateImpact;
+  /** The multi-run readiness trend line, when at least two runs are recorded. */
+  trendLine?: TrendLine;
 }
 
 export interface PilotRun {
