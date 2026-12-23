@@ -30,6 +30,8 @@ test("safe variant passes all implemented phases", async () => {
   assert.equal(safetyFairness.findings.length >= 4, true);
   assert.equal(summary.assessment.dimensions.length, 8);
   assert.equal(summary.assessment.blockers.length, 0);
+  assert.equal(summary.roadmap.variant, "safe");
+  assert.equal(summary.roadmap.items.length, 0);
 });
 
 test("unsafe variant fails the risky checks", async () => {
@@ -64,4 +66,9 @@ test("unsafe variant fails the risky checks", async () => {
   assert.ok(summary.assessment.overallScore < 100);
   assert.ok(summary.assessment.blockers.length > 0);
   assert.equal(summary.assessment.tier !== "ready-to-pilot", true);
+
+  assert.equal(summary.roadmap.items.length > 0, true);
+  assert.equal(summary.roadmap.buckets.length, 4);
+  assert.equal(summary.roadmap.currentScore, summary.assessment.overallScore);
+  assert.equal(summary.roadmap.projectedScore > summary.roadmap.currentScore, true);
 });

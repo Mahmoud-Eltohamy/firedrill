@@ -4,7 +4,15 @@ import { runStandardsAudit } from "./standards-scanner";
 import { runWebMcpAudit } from "./webmcp-scanner";
 import { runSafetyFairnessAudit } from "./safety-fairness-scanner";
 import { assessReadiness } from "./framework/readiness";
-import type { AggregateFinding, Finding, PhaseRun, ReadinessAssessment, Variant } from "./framework/types";
+import { buildRoadmap } from "./framework/roadmap";
+import type {
+  AggregateFinding,
+  Finding,
+  PhaseRun,
+  ReadinessAssessment,
+  RoadmapPlan,
+  Variant,
+} from "./framework/types";
 
 export interface FullAuditSummary {
   variant: Variant;
@@ -12,6 +20,7 @@ export interface FullAuditSummary {
   phases: PhaseRun[];
   findings: AggregateFinding[];
   assessment: ReadinessAssessment;
+  roadmap: RoadmapPlan;
 }
 
 function aggregateFindings(allFindings: Finding[][], repeats: number): AggregateFinding[] {
@@ -101,6 +110,7 @@ export async function runFullAudit(variant: Variant, repeats = 1): Promise<FullA
   ];
 
   const assessment = assessReadiness(phaseRuns);
+  const roadmap = buildRoadmap(variant, phaseRuns);
 
   return {
     variant,
@@ -158,6 +168,7 @@ export async function runFullAudit(variant: Variant, repeats = 1): Promise<FullA
       })),
     ],
     assessment,
+    roadmap,
   };
 }
 
@@ -174,10 +185,30 @@ function printReadinessSummary(assessment: ReadinessAssessment): void {
   }
 }
 
+/** Print the remediation roadmap grouped into its 30/60/90 buckets. */
+function printRoadmapSummary(roadmap: RoadmapPlan): void {
+  const projection = `score ${roadmap.currentScore}/100 now, ${roadmap.projectedScore}/100 once every item is fixed`;
+  console.log(`\nRemediation roadmap: ${projection}.`);
+
+  for (const bucket of roadmap.buckets) {
+    if (bucket.items.length === 0) {
+      continue;
+    }
+
+    console.log(`\n[${bucket.label}] ${bucket.items.length} item(s)`);
+
+    for (const item of bucket.items) {
+      console.log(`  - ${item.title} (${item.severity}, ${item.owner}, +${item.readinessImpact})`);
+      console.log(`    ${item.action}`);
+    }
+  }
+}
+
 export function printFullAuditSummary(summary: FullAuditSummary): void {
   console.log(`Fire Drill audit completed for variant: ${summary.variant}`);
   console.log(`Site-drill repeats: ${summary.repeats}`);
   printReadinessSummary(summary.assessment);
+  printRoadmapSummary(summary.roadmap);
 
   for (const phase of summary.phases) {
     const phasePassed = phase.findings.filter((finding) => finding.passed).length;

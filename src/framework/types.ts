@@ -182,3 +182,48 @@ export interface ReadinessAssessment {
   blockers: string[];
   strengths: string[];
 }
+
+// Remediation roadmap: turns failed findings into a prioritized, owner-tagged
+// action plan. Classification is derived from the audit phase plus scenario id
+// because a Finding carries no severity field of its own.
+export type RoadmapSeverity = "critical" | "high" | "medium" | "low";
+
+export type RoadmapEffort = "small" | "medium" | "large";
+
+export type RoadmapTimeline = "now" | "30-days" | "60-days" | "90-days";
+
+export type RoadmapOwner =
+  | "web-engineering"
+  | "trust-and-safety"
+  | "security"
+  | "platform"
+  | "product-operations"
+  | "localization-accessibility";
+
+export interface RoadmapItem {
+  id: string;
+  title: string;
+  whyItMatters: string;
+  action: string;
+  phase: AuditPhase;
+  scenarioId: string;
+  severity: RoadmapSeverity;
+  effort: RoadmapEffort;
+  owner: RoadmapOwner;
+  timeline: RoadmapTimeline;
+  readinessImpact: number;
+}
+
+export interface RoadmapBucket {
+  timeline: RoadmapTimeline;
+  label: string;
+  items: RoadmapItem[];
+}
+
+export interface RoadmapPlan {
+  variant: Variant;
+  currentScore: number;
+  projectedScore: number;
+  items: RoadmapItem[];
+  buckets: RoadmapBucket[];
+}

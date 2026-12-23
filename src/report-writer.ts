@@ -41,6 +41,25 @@ function buildMarkdown(summary: FullAuditSummary): string {
 
   lines.push("");
 
+  lines.push("## Remediation Roadmap");
+  lines.push("");
+  lines.push(`Current score: **${summary.roadmap.currentScore}/100**.`);
+  lines.push(`Projected score once every item is fixed: **${summary.roadmap.projectedScore}/100**.`);
+  lines.push("");
+
+  for (const bucket of summary.roadmap.buckets) {
+    lines.push(`### ${bucket.label} (${bucket.items.length})`);
+    lines.push("");
+
+    for (const item of bucket.items) {
+      const meta = `severity ${item.severity}, effort ${item.effort}, owner ${item.owner}`;
+      lines.push(`- **${item.title}** - ${meta}, impact +${item.readinessImpact}`);
+      lines.push(`  - Action: ${item.action}`);
+    }
+
+    lines.push("");
+  }
+
   for (const phase of summary.phases) {
     lines.push(`## ${phase.label}`);
     lines.push("");
@@ -76,6 +95,15 @@ function buildHtml(summary: FullAuditSummary): string {
     .map(
       (dimension) =>
         `<tr><td>${escapeHtml(dimension.label)}</td><td>${dimension.weight}</td><td>${dimension.score}/100</td></tr>`,
+    )
+    .join("");
+
+  const roadmapRows = summary.roadmap.buckets
+    .flatMap((bucket) =>
+      bucket.items.map(
+        (item) =>
+          `<tr><td>${escapeHtml(bucket.label)}</td><td>${escapeHtml(item.title)}</td><td>${item.severity}</td><td>${item.effort}</td><td>${escapeHtml(item.owner)}</td><td>+${item.readinessImpact}</td></tr>`,
+      ),
     )
     .join("");
 
@@ -127,6 +155,14 @@ function buildHtml(summary: FullAuditSummary): string {
       <table>
         <thead><tr><th>Dimension</th><th>Weight</th><th>Score</th></tr></thead>
         <tbody>${dimensionRows}</tbody>
+      </table>
+    </section>
+    <section class="card">
+      <h2>Remediation Roadmap</h2>
+      <p>Current score: <strong>${summary.roadmap.currentScore}/100</strong>; projected after remediation: <strong>${summary.roadmap.projectedScore}/100</strong></p>
+      <table>
+        <thead><tr><th>When</th><th>Item</th><th>Severity</th><th>Effort</th><th>Owner</th><th>Impact</th></tr></thead>
+        <tbody>${roadmapRows}</tbody>
       </table>
     </section>
     ${cards}
