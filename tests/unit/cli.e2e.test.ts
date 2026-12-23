@@ -153,6 +153,33 @@ test("CLI benchmark ranks several targets and writes benchmark artifacts", async
   }
 });
 
+test("CLI reports the readiness trajectory against the previous run", async () => {
+  const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-trend-e2e-"));
+
+  try {
+    const first = await runCli(["demo", "--variant", "safe", "--output", outputRoot]);
+    assert.equal(first.code, 0, first.stderr);
+    assert.doesNotMatch(first.stdout, /Trend vs previous run:/);
+
+    const second = await runCli(["demo", "--variant", "safe", "--output", outputRoot]);
+    assert.equal(second.code, 0, second.stderr);
+    assert.match(second.stdout, /Trend vs previous run: \d+\/100 -> \d+\/100/);
+    assert.match(second.stdout, /Readiness trajectory: /);
+
+    const entries = await readdir(outputRoot, { withFileTypes: true });
+    const runDirectories = entries.filter((entry) => entry.isDirectory() && entry.name !== "history");
+
+    assert.equal(runDirectories.length, 2);
+
+    const latestRun = runDirectories.sort((a, b) => a.name.localeCompare(b.name))[1];
+    const files = await readdir(path.join(outputRoot, latestRun.name));
+    assert.ok(files.includes("trend.json"));
+    assert.ok(files.includes("trend.html"));
+  } finally {
+    await rm(outputRoot, { recursive: true, force: true });
+  }
+});
+
 test("CLI lists the local policy-pack catalog", async () => {
   const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-policy-e2e-"));
 

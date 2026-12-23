@@ -80,6 +80,7 @@ The root `src/*.ts` files are kept as thin compatibility entry points where usef
 - applies sector packs that reweight scoring, add policy checks, sharpen recommendations, tighten the evidence bar, and add or override site-drill scenarios with domain-sensitive data patterns
 - reports each sector pack's impact on the score versus the baseline weights
 - records the active sector pack's context, its label, scenario contributions, and scoring impact, in the pilot approval evidence bundle (`demo --pilot <name>`)
+- tracks readiness over time by comparing each run with the previous run of the same variant and sector, printing the maturity-tier move and whether the target is advancing toward, holding at, or slipping away from pilot readiness, and flagging any regression in the safety-critical dimensions (trend `trend.json` and `trend.html` artifacts)
 - lists the local policy-pack catalog with the `policy` command, scaffolds a starter pack with `policy init <id>`, validates packs with `policy validate <path>`, and applies authored packs with `demo --policy <id>`
 - prints a phased console summary
 - writes report artifacts under `.local/artifacts/runs/`

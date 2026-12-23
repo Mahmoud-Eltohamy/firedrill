@@ -309,6 +309,12 @@ export interface DimensionDelta {
 
 export type TrendDirection = "improved" | "regressed" | "unchanged";
 
+/** Which way the maturity tier moved between two comparable runs. */
+export type TierMovement = "improved" | "regressed" | "unchanged";
+
+/** Whether a run is moving toward or away from pilot readiness, read off its tier. */
+export type ReadinessTrajectory = "advancing" | "slipping" | "holding";
+
 export interface BenchmarkComparison {
   previousCapturedAt: string;
   currentCapturedAt: string;
@@ -316,7 +322,16 @@ export interface BenchmarkComparison {
   currentScore: number;
   overallDelta: number;
   direction: TrendDirection;
+  previousTier: ReadinessTier;
+  currentTier: ReadinessTier;
+  tierMovement: TierMovement;
+  trajectory: ReadinessTrajectory;
   dimensions: DimensionDelta[];
+  /**
+   * The regressed dimensions that belong to the safety-critical set, so a trend
+   * report flags a safety regression even when the overall score barely moves.
+   */
+  safetyRegressions: DimensionDelta[];
   resolved: string[];
   regressions: string[];
   unchangedFailures: string[];

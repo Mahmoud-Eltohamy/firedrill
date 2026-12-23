@@ -15,6 +15,7 @@ import type { FairnessIndex } from "./fairness-index";
 import type { FairnessMatrix } from "./fairness-matrix";
 import type { SectorImpact } from "./sector-impact";
 import type { SectorScenarioSummary } from "./sectors";
+import { describeTrajectory } from "./benchmark";
 
 /**
  * The audit outputs a pilot run links together.
@@ -181,7 +182,7 @@ function buildEvidenceItems(source: PilotSource): PilotEvidenceItem[] {
   );
 
   const trendDetail = source.comparison
-    ? `${source.comparison.direction} (${formatDelta(source.comparison.overallDelta)}) against the previous run.`
+    ? `${source.comparison.direction} (${formatDelta(source.comparison.overallDelta)}) against the previous run; ${describeTrajectory(source.comparison)}.`
     : "No previous comparable run recorded yet.";
 
   return [
@@ -206,7 +207,10 @@ function buildEvidenceItems(source: PilotSource): PilotEvidenceItem[] {
       id: "trend-evidence",
       title: "Benchmark trend recorded",
       category: "benchmark",
-      satisfied: source.comparison !== undefined && source.comparison.direction !== "regressed",
+      satisfied:
+        source.comparison !== undefined &&
+        source.comparison.direction !== "regressed" &&
+        source.comparison.safetyRegressions.length === 0,
       detail: trendDetail,
     },
     {

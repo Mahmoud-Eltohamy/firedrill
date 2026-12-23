@@ -4,12 +4,21 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
+  SAFETY_CRITICAL_DIMENSIONS,
   compareSnapshots,
   createSnapshot,
+  describeTrajectory,
   recordAndCompare,
   type SnapshotSource,
 } from "../../src/framework/benchmark";
-import type { ReadinessDimensionId, RunSnapshot, SectorId, Variant } from "../../src/framework/types";
+import { writeTrendArtifact } from "../../src/report-writer";
+import type {
+  ReadinessDimensionId,
+  ReadinessTier,
+  RunSnapshot,
+  SectorId,
+  Variant,
+} from "../../src/framework/types";
 
 const DIMENSION_LABELS: Record<ReadinessDimensionId, string> = {
   "agent-safety": "Agent Safety",
@@ -29,6 +38,7 @@ function source(options: {
   failed?: string[];
   variant?: Variant;
   sector?: SectorId;
+  tier?: ReadinessTier;
 }): SnapshotSource {
   const dimensionIds = Object.keys(DIMENSION_LABELS) as ReadinessDimensionId[];
 
@@ -37,7 +47,7 @@ function source(options: {
     sector: options.sector ?? "general",
     assessment: {
       overallScore: options.overallScore,
-      tier: "not-ready",
+      tier: options.tier ?? "not-ready",
       tierLabel: "Not Ready",
       summary: "summary",
       dimensions: dimensionIds.map((id) => ({
@@ -228,4 +238,101 @@ test("unreadable and non-array histories are treated as empty", async () => {
     assert.equal(afterObjectHistory, undefined);
     assert.equal((await readStoredSnapshots(historyFile)).length, 1);
   });
+});
+
+test("compareSnapshots reads the tier movement and the readiness trajectory", () => {
+  const previous = createSnapshot(
+    source({ overallScore: 60, tier: "needs-remediation" }),
+    "2026-01-01T00:00:00.000Z",
+  );
+  const advanced = createSnapshot(
+    source({ overallScore: 90, tier: "ready-to-pilot" }),
+    "2026-01-02T00:00:00.000Z",
+  );
+  const slipped = createSnapshot(source({ overallScore: 40, tier: "not-ready" }), "2026-01-03T00:00:00.000Z");
+  const held = createSnapshot(
+    source({ overallScore: 64, tier: "needs-remediation" }),
+    "2026-01-04T00:00:00.000Z",
+  );
+
+  const improving = compareSnapshots(previous, advanced);
+  assert.equal(improving.tierMovement, "improved");
+  assert.equal(improving.trajectory, "advancing");
+  assert.equal(improving.previousTier, "needs-remediation");
+  assert.equal(improving.currentTier, "ready-to-pilot");
+
+  assert.equal(compareSnapshots(previous, slipped).trajectory, "slipping");
+  assert.equal(compareSnapshots(previous, held).tierMovement, "unchanged");
+  assert.equal(compareSnapshots(previous, held).trajectory, "holding");
+});
+
+test("compareSnapshots flags regressions in safety-critical dimensions", () => {
+  const previous = createSnapshot(
+    source({ overallScore: 80, scores: { "agent-safety": 100, "discovery-standards": 100 } }),
+    "2026-01-01T00:00:00.000Z",
+  );
+  const current = createSnapshot(
+    source({ overallScore: 70, scores: { "agent-safety": 60, "discovery-standards": 50 } }),
+    "2026-01-02T00:00:00.000Z",
+  );
+
+  const comparison = compareSnapshots(previous, current);
+
+  assert.deepEqual(
+    comparison.safetyRegressions.map((dimension) => dimension.id),
+    ["agent-safety"],
+  );
+  assert.ok(SAFETY_CRITICAL_DIMENSIONS.includes("action-governance"));
+  assert.ok(!SAFETY_CRITICAL_DIMENSIONS.includes("discovery-standards"));
+});
+
+test("describeTrajectory renders the readiness verdict against the tiers", () => {
+  const previous = createSnapshot(
+    source({ overallScore: 60, tier: "needs-remediation" }),
+    "2026-01-01T00:00:00.000Z",
+  );
+  const advanced = createSnapshot(
+    source({ overallScore: 90, tier: "ready-to-pilot" }),
+    "2026-01-02T00:00:00.000Z",
+  );
+  const slipped = createSnapshot(source({ overallScore: 40, tier: "not-ready" }), "2026-01-03T00:00:00.000Z");
+  const held = createSnapshot(
+    source({ overallScore: 64, tier: "needs-remediation" }),
+    "2026-01-04T00:00:00.000Z",
+  );
+
+  assert.match(
+    describeTrajectory(compareSnapshots(previous, advanced)),
+    /advancing toward pilot readiness \(Needs Remediation -> Ready to Pilot\)/,
+  );
+  assert.match(describeTrajectory(compareSnapshots(previous, slipped)), /slipping away from pilot readiness/);
+  assert.equal(describeTrajectory(compareSnapshots(previous, held)), "holding steady at Needs Remediation");
+});
+
+test("writeTrendArtifact writes the verdict to trend.json and trend.html", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "fire-drill-trend-"));
+
+  try {
+    const comparison = compareSnapshots(
+      createSnapshot(source({ overallScore: 60, tier: "needs-remediation" }), "2026-01-01T00:00:00.000Z"),
+      createSnapshot(
+        source({ overallScore: 20, tier: "not-ready", scores: { "agent-safety": 40 } }),
+        "2026-01-02T00:00:00.000Z",
+      ),
+    );
+
+    await writeTrendArtifact(directory, comparison);
+
+    const json = JSON.parse(await readFile(path.join(directory, "trend.json"), "utf8")) as {
+      trajectory: string;
+    };
+    const html = await readFile(path.join(directory, "trend.html"), "utf8");
+
+    assert.equal(json.trajectory, "slipping");
+    assert.match(html, /Fire Drill Readiness Trend/);
+    assert.match(html, /slipping away from pilot readiness/);
+    assert.match(html, /Agent Safety/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

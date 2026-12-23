@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { FullAuditSummary } from "./full-audit";
+import { describeTrajectory } from "./framework/benchmark";
 import type { BenchmarkComparison, PilotRun } from "./framework/types";
 import type { FairnessIndex } from "./framework/fairness-index";
 import type { FairnessMatrix } from "./framework/fairness-matrix";
@@ -302,12 +303,64 @@ export async function writeArtifacts(
   return runDirectory;
 }
 
-/** Write the benchmark comparison beside the run artifacts. */
+/** Build the standalone readiness-trend report: verdict, safety alerts, and dimension deltas. */
+function buildTrendHtml(comparison: BenchmarkComparison): string {
+  const rows = comparison.dimensions
+    .map((dimension) => {
+      const regressed = dimension.delta < 0;
+      const sign = dimension.delta > 0 ? `+${dimension.delta}` : `${dimension.delta}`;
+      const style = regressed ? ' style="color:#b42318;font-weight:600"' : "";
+      return `<tr><td>${escapeHtml(dimension.label)}</td><td>${dimension.previous}</td><td>${dimension.current}</td><td${style}>${sign}</td></tr>`;
+    })
+    .join("");
+
+  const safetyAlert =
+    comparison.safetyRegressions.length > 0
+      ? `<p style="color:#b42318;font-weight:600">Safety regressions: ${escapeHtml(
+          comparison.safetyRegressions
+            .map((dimension) => `${dimension.label} ${dimension.previous} -> ${dimension.current}`)
+            .join("; "),
+        )}</p>`
+      : "<p>No safety-critical dimension regressed.</p>";
+  const resolved = comparison.resolved.length > 0 ? comparison.resolved.join(", ") : "none";
+  const regressions = comparison.regressions.length > 0 ? comparison.regressions.join(", ") : "none";
+
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fire Drill Readiness Trend</title>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 2rem; color: #172033; background: #f7f8fb; }
+      .card { background: white; border-radius: 12px; padding: 1rem 1.25rem; margin: 1rem 0; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+      table { border-collapse: collapse; margin-top: 0.5rem; }
+      td, th { padding: 0.3rem 0.7rem; border-bottom: 1px solid #e3e6ee; text-align: left; font-size: 0.95rem; }
+    </style>
+  </head>
+  <body>
+    <h1>Fire Drill Readiness Trend</h1>
+    <p>Previous run: <strong>${escapeHtml(comparison.previousCapturedAt)}</strong> | Current run: <strong>${escapeHtml(comparison.currentCapturedAt)}</strong></p>
+    <p>Score: <strong>${comparison.previousScore}/100 -> ${comparison.currentScore}/100</strong> (${escapeHtml(comparison.direction)})</p>
+    <p>Readiness trajectory: <strong>${escapeHtml(describeTrajectory(comparison))}</strong></p>
+    <section class="card">
+      ${safetyAlert}
+      <p>Resolved findings: <strong>${escapeHtml(resolved)}</strong> | Newly failing: <strong>${escapeHtml(regressions)}</strong></p>
+      <table>
+        <thead><tr><th>Dimension</th><th>Previous</th><th>Current</th><th>Delta</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </section>
+  </body>
+</html>`;
+}
+
+/** Write the benchmark comparison and its HTML report beside the run artifacts. */
 export async function writeTrendArtifact(
   runDirectory: string,
   comparison: BenchmarkComparison,
 ): Promise<void> {
   await writeFile(path.join(runDirectory, "trend.json"), JSON.stringify(comparison, null, 2), "utf8");
+  await writeFile(path.join(runDirectory, "trend.html"), buildTrendHtml(comparison), "utf8");
 }
 
 /** Build the standalone cross-target benchmark table. */

@@ -13,6 +13,7 @@ import { applyPolicyPacks } from "./framework/policy-packs";
 import type { PolicyCatalogEntry, PolicyPack, PolicyValidationReport } from "./framework/policy-packs";
 import { buildFairnessIndex } from "./framework/fairness-index";
 import type { FairnessIndex } from "./framework/fairness-index";
+import { describeTrajectory } from "./framework/benchmark";
 import type { TargetBenchmark } from "./framework/target-benchmark";
 import type { FairnessMatrix } from "./framework/fairness-matrix";
 import type {
@@ -307,6 +308,17 @@ export function printTrendSummary(comparison: BenchmarkComparison): void {
   console.log(
     `\nTrend vs previous run: ${overall} (${comparison.direction}, ${formatDelta(comparison.overallDelta)})`,
   );
+  console.log(`  Readiness trajectory: ${describeTrajectory(comparison)}`);
+
+  if (comparison.safetyRegressions.length > 0) {
+    const alerts = comparison.safetyRegressions
+      .map(
+        (dimension) =>
+          `${dimension.label} ${dimension.previous} -> ${dimension.current} (${formatDelta(dimension.delta)})`,
+      )
+      .join("; ");
+    console.log(`  Safety regressions: ${alerts}`);
+  }
 
   for (const dimension of comparison.dimensions) {
     const scores = `${dimension.previous} -> ${dimension.current}`;

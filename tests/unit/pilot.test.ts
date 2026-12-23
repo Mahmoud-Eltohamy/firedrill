@@ -64,7 +64,12 @@ function cleanComparison(overrides: Partial<BenchmarkComparison> = {}): Benchmar
     currentScore: 92,
     overallDelta: 52,
     direction: "improved",
+    previousTier: "not-ready",
+    currentTier: "ready-to-pilot",
+    tierMovement: "improved",
+    trajectory: "advancing",
     dimensions: [],
+    safetyRegressions: [],
     resolved: ["S1"],
     regressions: [],
     unchangedFailures: [],
@@ -240,6 +245,24 @@ test("validation stays in progress until a clean retest exists", () => {
   assert.equal(regressed.currentStage, "validation");
   assert.equal(regressed.stages.find((stage) => stage.stage === "validation")?.status, "in-progress");
   assert.equal(regressed.bundle.items.find((item) => item.id === "trend-evidence")?.satisfied, false);
+});
+
+test("a safety-critical regression blocks the benchmark trend evidence", () => {
+  const pilot = buildPilotRun(
+    pilotSource({
+      findings: [finding("S1")],
+      comparison: cleanComparison({
+        safetyRegressions: [
+          { id: "agent-safety", label: "Agent Safety", previous: 100, current: 82, delta: -18 },
+        ],
+      }),
+    }),
+  );
+
+  const trend = pilot.bundle.items.find((item) => item.id === "trend-evidence");
+  assert.equal(trend?.satisfied, false);
+  assert.match(trend?.detail ?? "", /advancing toward pilot readiness/);
+  assert.ok(pilot.bundle.openRisks.includes("Benchmark trend recorded"));
 });
 
 test("a failing sector policy check blocks the policy evidence item", () => {
