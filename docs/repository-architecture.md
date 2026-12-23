@@ -67,8 +67,10 @@ These integration points are intended to help an agent run discovery and pre-act
 
 ## Policy authoring
 
-Policy packs are plain JSON files under `policy-packs/`; each declares checks with a phase and a source scenario, reusing the same evaluation and evidence as sector packs. The catalogue stays local and single-organization: there is no publishing, account, or third-party hosting.
+Policy packs are plain JSON files under `policy-packs/`; each declares checks with a phase and a source scenario, reusing the same evaluation and evidence as sector packs. A pack can also declare `extends` to overlay a base pack in the same directory, inheriting its checks and overriding or adding checks by id. The catalogue stays local and single-organization: there is no publishing, account, or third-party hosting. The full field reference is in [Policy pack schema](policy-pack-schema.md).
 
 - `npx tsx src/cli.ts policy` lists the local catalog and each pack's validity and check count.
 - `npx tsx src/cli.ts policy --output <directory>` also writes `catalog.json`.
+- `npx tsx src/cli.ts policy init <id>` scaffolds a valid starter pack (with `--author`, `--extends`, `--directory`, and `--force`).
+- `npx tsx src/cli.ts policy validate <path>` validates a pack file or a directory and exits non-zero when anything is invalid.
 - `npx tsx src/cli.ts demo --policy <id>` (repeatable) applies authored packs to a run.

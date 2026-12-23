@@ -7,7 +7,7 @@ import { assessReadiness } from "./framework/readiness";
 import { buildRoadmap } from "./framework/roadmap";
 import { SECTOR_PACKS, applySectorPack } from "./framework/sectors";
 import { applyPolicyPacks } from "./framework/policy-packs";
-import type { PolicyCatalogEntry, PolicyPack } from "./framework/policy-packs";
+import type { PolicyCatalogEntry, PolicyPack, PolicyValidationReport } from "./framework/policy-packs";
 import { buildFairnessIndex } from "./framework/fairness-index";
 import type { FairnessIndex } from "./framework/fairness-index";
 import type { TargetBenchmark } from "./framework/target-benchmark";
@@ -356,6 +356,22 @@ export function printPolicyCatalogSummary(catalog: PolicyCatalogEntry[]): void {
       `  ${entry.id} (${entry.label} v${entry.version} by ${entry.author}): ${entry.checks} check(s) - ${status}`,
     );
   }
+}
+
+/** Print the result of validating a policy pack file or directory. */
+export function printPolicyValidationSummary(report: PolicyValidationReport): void {
+  console.log(`\nPolicy validation (${report.kind}): ${report.target}`);
+
+  for (const entry of report.entries) {
+    const status = entry.valid ? "valid" : `invalid: ${entry.issues.join("; ")}`;
+    console.log(`  ${entry.id} (${entry.label} v${entry.version}): ${entry.checks} check(s) - ${status}`);
+  }
+
+  for (const issue of report.compositionIssues) {
+    console.log(`  composition: ${issue}`);
+  }
+
+  console.log(report.valid ? "Result: valid" : "Result: invalid");
 }
 
 /** Print the ranked cross-target benchmark table. */

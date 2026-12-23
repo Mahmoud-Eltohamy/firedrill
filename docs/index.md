@@ -19,7 +19,8 @@ FireDrill is more than a sample site. It is an open-source verification layer fo
 2. [AI safety and fairness](ai-safety-and-fairness.md)
 3. [Repository architecture](repository-architecture.md)
 4. [WebMCP readiness](webmcp-readiness.md)
-5. [Repository README](../README.md)
+5. [Policy pack schema](policy-pack-schema.md)
+6. [Repository README](../README.md)
 
 ## Recommended path
 

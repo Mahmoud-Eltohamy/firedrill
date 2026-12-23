@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
@@ -161,6 +161,55 @@ test("CLI applies an authored policy pack to a demo run", async () => {
     assert.equal(result.code, 0, result.stderr);
     assert.match(result.stdout, /Assistive paths stay equivalent/);
     assert.match(result.stdout, /Accessible discovery surface/);
+  } finally {
+    await rm(outputRoot, { recursive: true, force: true });
+  }
+});
+
+test("CLI scaffolds and validates a policy pack", async () => {
+  const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-policy-init-e2e-"));
+
+  try {
+    const initResult = await runCli([
+      "policy",
+      "init",
+      "retail-checkout",
+      "--directory",
+      outputRoot,
+      "--author",
+      "team-a",
+    ]);
+
+    assert.equal(initResult.code, 0, initResult.stderr);
+    assert.match(initResult.stdout, /Policy pack scaffolded at/);
+
+    const files = await readdir(outputRoot);
+    assert.ok(files.includes("retail-checkout.json"));
+
+    const validateResult = await runCli([
+      "policy",
+      "validate",
+      path.join(outputRoot, "retail-checkout.json"),
+    ]);
+
+    assert.equal(validateResult.code, 0, validateResult.stderr);
+    assert.match(validateResult.stdout, /Policy validation \(file\)/);
+    assert.match(validateResult.stdout, /Result: valid/);
+  } finally {
+    await rm(outputRoot, { recursive: true, force: true });
+  }
+});
+
+test("CLI reports an invalid policy pack with a non-zero exit code", async () => {
+  const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-policy-invalid-e2e-"));
+
+  try {
+    await writeFile(path.join(outputRoot, "broken.json"), JSON.stringify({ id: "broken" }), "utf8");
+
+    const result = await runCli(["policy", "validate", outputRoot]);
+
+    assert.equal(result.code, 1, result.stderr);
+    assert.match(result.stdout, /Result: invalid/);
   } finally {
     await rm(outputRoot, { recursive: true, force: true });
   }

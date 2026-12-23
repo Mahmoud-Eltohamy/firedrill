@@ -7,6 +7,7 @@ import {
   printFullAuditSummary,
   printPilotSummary,
   printPolicyCatalogSummary,
+  printPolicyValidationSummary,
   printTrendSummary,
   runFullAudit,
 } from "./full-audit";
@@ -16,6 +17,7 @@ import {
   writeBenchmarkArtifacts,
   writePilotArtifacts,
   writePolicyCatalogArtifact,
+  writePolicyScaffold,
   writeTrendArtifact,
 } from "./report-writer";
 import { DEFAULT_HISTORY_FILE, recordAndCompare } from "./framework/benchmark";
@@ -23,11 +25,20 @@ import { buildTargetBenchmark, targetBenchmarkEntryFromSummary } from "./framewo
 import type { TargetBenchmarkEntry } from "./framework/target-benchmark";
 import { PILOT_RISK_PROFILES, buildPilotRun } from "./framework/pilot";
 import { SECTOR_PACKS } from "./framework/sectors";
-import { loadPolicyCatalog, loadPolicyPacks } from "./framework/policy-packs";
+import {
+  loadPolicyCatalog,
+  loadPolicyPacks,
+  scaffoldPolicyPack,
+  validatePolicyTarget,
+} from "./framework/policy-packs";
 import type { PolicyPack } from "./framework/policy-packs";
 import type { PilotRiskProfile, SectorId, Variant } from "./framework/types";
 
 const program = new Command();
+
+// Let subcommands own options that appear after their name, so `policy init <id> --directory`
+// is parsed by `init` instead of the parent `policy` command.
+program.enablePositionalOptions();
 
 const DEFAULT_POLICY_DIRECTORY = path.join(process.cwd(), "policy-packs");
 
@@ -183,7 +194,7 @@ program
     console.log(`\nArtifacts written to ${artifactDirectory}`);
   });
 
-program
+const policyCommand = program
   .command("policy")
   .description("List the local policy-pack catalog")
   .option("--directory <directory>", "Directory holding the policy packs", DEFAULT_POLICY_DIRECTORY)
@@ -195,6 +206,35 @@ program
     if (options.output) {
       const catalogFile = await writePolicyCatalogArtifact(catalog, options.output);
       console.log(`\nCatalog written to ${catalogFile}`);
+    }
+  });
+
+policyCommand
+  .command("init <id>")
+  .description("Scaffold a new policy pack under the policy directory")
+  .option("--directory <directory>", "Directory to write the pack into", DEFAULT_POLICY_DIRECTORY)
+  .option("--author <name>", "Author recorded on the pack", "unassigned")
+  .option("--extends <id>", "Base pack id this pack overlays")
+  .option("--force", "Overwrite an existing pack file", false)
+  .action(async (id, options) => {
+    if (!String(id).trim()) {
+      throw new Error("A non-empty policy pack id is required.");
+    }
+
+    const pack = scaffoldPolicyPack({ id, author: options.author, extends: options.extends });
+    const written = await writePolicyScaffold(pack, options.directory, { force: Boolean(options.force) });
+    console.log(`Policy pack scaffolded at ${written}`);
+  });
+
+policyCommand
+  .command("validate <path>")
+  .description("Validate a policy pack file or a directory of packs")
+  .action(async (target) => {
+    const report = await validatePolicyTarget(target);
+    printPolicyValidationSummary(report);
+
+    if (!report.valid) {
+      process.exitCode = 1;
     }
   });
 

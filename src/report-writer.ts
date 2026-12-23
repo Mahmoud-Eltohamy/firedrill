@@ -5,7 +5,7 @@ import type { BenchmarkComparison, PilotRun } from "./framework/types";
 import type { FairnessIndex } from "./framework/fairness-index";
 import type { FairnessMatrix } from "./framework/fairness-matrix";
 import type { TargetBenchmark } from "./framework/target-benchmark";
-import type { PolicyCatalogEntry } from "./framework/policy-packs";
+import type { PolicyCatalogEntry, PolicyPack } from "./framework/policy-packs";
 
 function formatTimestamp(date: Date): string {
   return date.toISOString().replace(/[:.]/g, "-");
@@ -364,6 +364,31 @@ export async function writePolicyCatalogArtifact(
   const filePath = path.join(outputDirectory, "catalog.json");
   const payload = { generatedAt: new Date().toISOString(), entries: catalog };
   await writeFile(filePath, JSON.stringify(payload, null, 2), "utf8");
+  return filePath;
+}
+
+/** Write a scaffolded pack to `<directory>/<id>.json`, refusing to clobber unless forced. */
+export async function writePolicyScaffold(
+  pack: PolicyPack,
+  directory = path.join(process.cwd(), "policy-packs"),
+  options: { force?: boolean } = {},
+): Promise<string> {
+  await mkdir(directory, { recursive: true });
+  const filePath = path.join(directory, `${pack.id}.json`);
+
+  try {
+    await writeFile(filePath, `${JSON.stringify(pack, null, 2)}\n`, {
+      encoding: "utf8",
+      flag: options.force ? "w" : "wx",
+    });
+  } catch (error) {
+    if (!options.force && (error as NodeJS.ErrnoException).code === "EEXIST") {
+      throw new Error(`Policy pack already exists at ${filePath}. Re-run with --force to overwrite.`);
+    }
+
+    throw error;
+  }
+
   return filePath;
 }
 
