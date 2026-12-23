@@ -206,7 +206,7 @@ export function compareSnapshots(previous: RunSnapshot, current: RunSnapshot): B
 }
 
 /** Read recorded snapshots, treating a missing or unreadable file as an empty history. */
-async function readSnapshots(historyFile: string): Promise<RunSnapshot[]> {
+export async function readSnapshots(historyFile: string): Promise<RunSnapshot[]> {
   try {
     const raw = await readFile(historyFile, "utf8");
     const parsed: unknown = JSON.parse(raw);

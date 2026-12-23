@@ -22,6 +22,8 @@ Ignored local-only project assets are consolidated under `.local/`. That folder 
   Writes Markdown, HTML, and JSON artifacts for each run.
 - `src/framework/target-benchmark.ts`  
   Ranks several of your own targets by readiness and fairness in one comparable table.
+- `src/framework/trend-line.ts`  
+  Projects the recorded run history for one variant and sector into a multi-run readiness trend line with sparklines.
 - `src/framework/policy-packs.ts`  
   Validates, discovers, and applies local JSON policy packs so you can add your own checks to a run, scaffold new packs, and compose them through `extends` overlays.
 - `src/framework/sectors.ts`  
@@ -82,6 +84,7 @@ The root `src/*.ts` files are kept as thin compatibility entry points where usef
 - records the active sector pack's context, its label, scenario contributions, and scoring impact, in the pilot approval evidence bundle (`demo --pilot <name>`)
 - tracks readiness over time by comparing each run with the previous run of the same variant and sector, printing the maturity-tier move and whether the target is advancing toward, holding at, or slipping away from pilot readiness, and flagging any regression in the safety-critical dimensions (trend `trend.json` and `trend.html` artifacts)
 - tags a run with a branch/ref label (`demo --ref <name>`) and compares the current ref against a named baseline ref (`demo --baseline <name>`), highlighting the dimensions and findings that regressed against that baseline (baseline `baseline.json` and `baseline.html` artifacts)
+- reads the recorded run history with the `trend` command to render a multi-run readiness trend line: an overall sparkline plus one first-to-last line per dimension, ordered oldest to newest, written as `trend-line.json` and `trend-line.html`
 - lists the local policy-pack catalog with the `policy` command, scaffolds a starter pack with `policy init <id>`, validates packs with `policy validate <path>`, and applies authored packs with `demo --policy <id>`
 - reports simulated disparate-impact statistics: per-group impact ratios, an overall ratio, a 0-100 score, and the least-favorable group, across the CLI summary, the reports, and the pilot evidence bundle
 - prints a phased console summary

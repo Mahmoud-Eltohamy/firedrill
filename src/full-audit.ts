@@ -14,6 +14,7 @@ import type { PolicyCatalogEntry, PolicyPack, PolicyValidationReport } from "./f
 import { buildFairnessIndex } from "./framework/fairness-index";
 import type { FairnessIndex } from "./framework/fairness-index";
 import type { DisparateImpact } from "./framework/disparate-impact";
+import type { TrendLine } from "./framework/trend-line";
 import { describeTrajectory } from "./framework/benchmark";
 import type { TargetBenchmark } from "./framework/target-benchmark";
 import type { FairnessMatrix } from "./framework/fairness-matrix";
@@ -381,6 +382,26 @@ export function printBaselineComparisonSummary(result: BaselineComparison): void
 
   if (comparison.resolved.length > 0) {
     console.log(`  Resolved vs baseline: ${comparison.resolved.join("; ")}`);
+  }
+}
+
+/** Print the multi-run readiness trend line: overall series, then one line per dimension. */
+export function printTrendLineSummary(trend: TrendLine): void {
+  if (trend.count === 0) {
+    console.log(`\nNo recorded runs yet for variant "${trend.variant}" in sector "${trend.sector}".`);
+    return;
+  }
+
+  const overall = trend.overall;
+  console.log(
+    `\nTrend line for ${trend.variant}/${trend.sector} over ${trend.count} run(s): ${overall.first} -> ${overall.last} (${overall.direction}, ${formatDelta(overall.delta)})`,
+  );
+  console.log(`  Overall: ${overall.sparkline} (min ${overall.min}, max ${overall.max})`);
+
+  for (const dimension of trend.dimensions) {
+    console.log(
+      `  ${dimension.label}: ${dimension.sparkline} ${dimension.first} -> ${dimension.last} (${formatDelta(dimension.delta)})`,
+    );
   }
 }
 

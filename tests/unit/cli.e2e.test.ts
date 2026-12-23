@@ -225,6 +225,70 @@ test("CLI compares the current ref against a tagged baseline", async () => {
   }
 });
 
+test("CLI renders a multi-run trend line from recorded history", async () => {
+  const runRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-trendline-e2e-"));
+  const trendRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-trendline-out-"));
+
+  try {
+    const first = await runCli(["demo", "--variant", "safe", "--output", runRoot]);
+    assert.equal(first.code, 0, first.stderr);
+
+    const second = await runCli(["demo", "--variant", "safe", "--output", runRoot]);
+    assert.equal(second.code, 0, second.stderr);
+
+    const history = path.join(runRoot, "history", "snapshots.json");
+    const result = await runCli([
+      "trend",
+      "--variant",
+      "safe",
+      "--sector",
+      "general",
+      "--history",
+      history,
+      "--output",
+      trendRoot,
+    ]);
+
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /Trend line for safe\/general over 2 run\(s\): \d+ -> \d+/);
+    assert.match(result.stdout, /Overall: /);
+    assert.match(result.stdout, /Trend-line artifact written to/);
+
+    const entries = await readdir(trendRoot, { withFileTypes: true });
+    const trendDirectories = entries.filter((entry) => entry.isDirectory());
+
+    assert.equal(trendDirectories.length, 1);
+
+    const files = await readdir(path.join(trendRoot, trendDirectories[0].name));
+    assert.ok(files.includes("trend-line.json"));
+    assert.ok(files.includes("trend-line.html"));
+  } finally {
+    await rm(runRoot, { recursive: true, force: true });
+    await rm(trendRoot, { recursive: true, force: true });
+  }
+});
+
+test("CLI reports an empty trend line when no runs are recorded yet", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "fire-drill-trendline-empty-"));
+
+  try {
+    const result = await runCli([
+      "trend",
+      "--variant",
+      "safe",
+      "--sector",
+      "general",
+      "--history",
+      path.join(root, "missing.json"),
+    ]);
+
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /No recorded runs yet for variant "safe" in sector "general"\./);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("CLI lists the local policy-pack catalog", async () => {
   const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-policy-e2e-"));
 

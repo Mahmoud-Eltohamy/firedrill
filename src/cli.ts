@@ -9,6 +9,7 @@ import {
   printPilotSummary,
   printPolicyCatalogSummary,
   printPolicyValidationSummary,
+  printTrendLineSummary,
   printTrendSummary,
   runFullAudit,
 } from "./full-audit";
@@ -21,8 +22,15 @@ import {
   writePolicyCatalogArtifact,
   writePolicyScaffold,
   writeTrendArtifact,
+  writeTrendLineArtifact,
 } from "./report-writer";
-import { DEFAULT_HISTORY_FILE, recordAndCompare, recordAndCompareToBaseline } from "./framework/benchmark";
+import {
+  DEFAULT_HISTORY_FILE,
+  readSnapshots,
+  recordAndCompare,
+  recordAndCompareToBaseline,
+} from "./framework/benchmark";
+import { buildTrendLine } from "./framework/trend-line";
 import { buildTargetBenchmark, targetBenchmarkEntryFromSummary } from "./framework/target-benchmark";
 import type { TargetBenchmarkEntry } from "./framework/target-benchmark";
 import { PILOT_RISK_PROFILES, buildPilotRun } from "./framework/pilot";
@@ -219,6 +227,35 @@ program
     printBenchmarkSummary(benchmark);
     const artifactDirectory = await writeBenchmarkArtifacts(benchmark, options.output);
     console.log(`\nArtifacts written to ${artifactDirectory}`);
+  });
+
+program
+  .command("trend")
+  .description("Show the multi-run readiness trend line for a variant and sector")
+  .option("--variant <variant>", "Variant to read: safe or unsafe", "unsafe")
+  .option("--sector <sector>", "Sector to read", "general")
+  .option("--history <file>", "Snapshot history file to read", DEFAULT_HISTORY_FILE)
+  .option("--output <directory>", "Directory where the trend-line artifact should be written")
+  .action(async (options) => {
+    const variant = options.variant as Variant;
+    const sector = options.sector as SectorId;
+
+    if (variant !== "safe" && variant !== "unsafe") {
+      throw new Error(`Unknown variant "${variant}". Expected "safe" or "unsafe".`);
+    }
+
+    if (!(sector in SECTOR_PACKS)) {
+      throw new Error(`Unknown sector "${sector}". Available: ${Object.keys(SECTOR_PACKS).join(", ")}`);
+    }
+
+    const history = await readSnapshots(options.history);
+    const trend = buildTrendLine(history, variant, sector);
+    printTrendLineSummary(trend);
+
+    if (options.output) {
+      const directory = await writeTrendLineArtifact(trend, options.output);
+      console.log(`\nTrend-line artifact written to ${directory}`);
+    }
   });
 
 const policyCommand = program

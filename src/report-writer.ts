@@ -5,6 +5,7 @@ import { describeTrajectory } from "./framework/benchmark";
 import type { BenchmarkComparison, BaselineComparison, PilotRun } from "./framework/types";
 import type { FairnessIndex } from "./framework/fairness-index";
 import type { DisparateImpact } from "./framework/disparate-impact";
+import type { TrendLine } from "./framework/trend-line";
 import type { FairnessMatrix } from "./framework/fairness-matrix";
 import type { TargetBenchmark } from "./framework/target-benchmark";
 import type { PolicyCatalogEntry, PolicyPack } from "./framework/policy-packs";
@@ -470,6 +471,61 @@ function buildBaselineHtml(result: BaselineComparison): string {
 export async function writeBaselineArtifact(runDirectory: string, result: BaselineComparison): Promise<void> {
   await writeFile(path.join(runDirectory, "baseline.json"), JSON.stringify(result, null, 2), "utf8");
   await writeFile(path.join(runDirectory, "baseline.html"), buildBaselineHtml(result), "utf8");
+}
+
+/** Build the standalone multi-run trend-line report: the overall line plus one line per dimension. */
+function buildTrendLineHtml(trend: TrendLine): string {
+  const rows = trend.dimensions
+    .map((dimension) => {
+      const regressed = dimension.delta < 0;
+      const sign = dimension.delta > 0 ? `+${dimension.delta}` : `${dimension.delta}`;
+      const style = regressed ? ' style="color:#b42318;font-weight:600"' : "";
+      return `<tr><td>${escapeHtml(dimension.label)}</td><td class="spark">${escapeHtml(dimension.sparkline)}</td><td>${dimension.first}</td><td>${dimension.last}</td><td${style}>${sign}</td></tr>`;
+    })
+    .join("");
+
+  const overall = trend.overall;
+
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fire Drill Readiness Trend Line</title>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 2rem; color: #172033; background: #f7f8fb; }
+      .card { background: white; border-radius: 12px; padding: 1rem 1.25rem; margin: 1rem 0; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+      table { border-collapse: collapse; margin-top: 0.5rem; }
+      td, th { padding: 0.3rem 0.7rem; border-bottom: 1px solid #e3e6ee; text-align: left; font-size: 0.95rem; }
+      .spark { font-family: monospace; letter-spacing: 0.1em; }
+    </style>
+  </head>
+  <body>
+    <h1>Fire Drill Readiness Trend Line</h1>
+    <p>Variant: <strong>${escapeHtml(trend.variant)}</strong> | Sector: <strong>${escapeHtml(trend.sector)}</strong> | Runs: <strong>${trend.count}</strong></p>
+    <p>Overall: <strong>${overall.first}/100 -> ${overall.last}/100</strong> (${escapeHtml(overall.direction)}, ${overall.delta >= 0 ? `+${overall.delta}` : `${overall.delta}`})</p>
+    <p class="spark">${escapeHtml(overall.sparkline)} (min ${overall.min}, max ${overall.max})</p>
+    <section class="card">
+      <table>
+        <thead><tr><th>Dimension</th><th>Line</th><th>First</th><th>Last</th><th>Delta</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </section>
+  </body>
+</html>`;
+}
+
+/** Write the multi-run trend line and its HTML report into a fresh timestamped directory. */
+export async function writeTrendLineArtifact(
+  trend: TrendLine,
+  outputRoot = path.join(process.cwd(), ".local", "artifacts", "runs"),
+): Promise<string> {
+  const runDirectory = path.join(outputRoot, `${formatTimestamp(new Date())}-trend-line`);
+  await mkdir(runDirectory, { recursive: true });
+
+  await writeFile(path.join(runDirectory, "trend-line.json"), JSON.stringify(trend, null, 2), "utf8");
+  await writeFile(path.join(runDirectory, "trend-line.html"), buildTrendLineHtml(trend), "utf8");
+
+  return runDirectory;
 }
 
 /** Build the standalone cross-target benchmark table. */

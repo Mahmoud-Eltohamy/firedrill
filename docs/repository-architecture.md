@@ -12,7 +12,7 @@ This split is important because it keeps the open-source verifier useful after t
 
 ## Main areas
 
-- `src/framework/`: reusable types, audits, evaluators, scenario loading, target scans, WebMCP readiness logic, target benchmarking, local policy packs, and agent-callable verifier tools
+- `src/framework/`: reusable types, audits, evaluators, scenario loading, target scans, WebMCP readiness logic, target benchmarking, multi-run trend lines, local policy packs, and agent-callable verifier tools
 - `src/demo/`: the relief-checkout demo server, site-drill runner, and headed Firefox launcher
 - `src/*.ts`: compatibility entry points kept thin so older imports still work
 - `extensions/firefox/`: Firefox add-on popup, background logic, and content script
@@ -70,6 +70,7 @@ These integration points are intended to help an agent run discovery and pre-act
 - `src/framework/sector-impact.ts` scores a run under the baseline weights and under the active pack's weights and evidence bar, so a report shows the sector's scoring impact rather than only naming the sector.
 - `src/framework/benchmark.ts` snapshots each run's readiness and compares it with the previous comparable run, reporting the score direction, the maturity-tier move, an advancing/holding/slipping trajectory, and any regression in the safety-critical dimensions. Trend artifacts (`trend.json` and `trend.html`) are written beside the run's reports.
 - A run can also be tagged with a branch/ref label, and `recordAndCompareToBaseline` diffs it against the most recent snapshot tagged with a named baseline ref (matching on variant and sector), so a feature branch can be compared against a `main` baseline. Baseline artifacts (`baseline.json` and `baseline.html`) highlight the dimensions and findings that regressed against that baseline.
+- `src/framework/trend-line.ts` project the recorded snapshot history for one variant and sector into an ordered `TrendLine`: an overall sparkline plus one first-to-last series per dimension, read oldest to newest. The `trend` CLI command loads the history file, prints the line, and can write `trend-line.json` and `trend-line.html`.
 
 ## Policy authoring
 
