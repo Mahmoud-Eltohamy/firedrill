@@ -206,6 +206,68 @@ test("CLI benchmark ranks several targets and writes benchmark artifacts", async
   }
 });
 
+test("CLI benchmark merges an external organization and tags local targets", async () => {
+  const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-benchmark-org-e2e-"));
+
+  try {
+    const externalFile = path.join(outputRoot, "globex-benchmark.json");
+    await writeFile(
+      externalFile,
+      JSON.stringify({
+        generatedAt: "2026-01-01T00:00:00.000Z",
+        entries: [
+          {
+            rank: 1,
+            name: "remote",
+            organization: "globex",
+            sector: "general",
+            sectorLabel: "General",
+            variant: "unsafe",
+            overallScore: 1,
+            tier: "not-ready",
+            tierLabel: "Not Ready",
+            fairnessOverall: 1,
+            fairnessBand: "weak",
+            failedScenarioIds: ["S1"],
+          },
+        ],
+      }),
+    );
+
+    const result = await runCli([
+      "benchmark",
+      "--target",
+      "local:safe:general",
+      "--org",
+      "acme",
+      "--external",
+      externalFile,
+      "--output",
+      outputRoot,
+    ]);
+
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /Cross-target benchmark: 2 target\(s\)/);
+    assert.match(result.stdout, /Organizations: acme, globex/);
+    assert.match(result.stdout, /#1 local \(acme,/);
+    assert.match(result.stdout, /#2 remote \(globex,/);
+
+    const entries = await readdir(outputRoot, { withFileTypes: true });
+    const runDirectories = entries.filter((entry) => entry.isDirectory());
+
+    assert.equal(runDirectories.length, 1);
+
+    const payload = JSON.parse(
+      await readFile(path.join(outputRoot, runDirectories[0].name, "benchmark.json"), "utf8"),
+    ) as { entries: Array<{ name: string; organization?: string }>; organizations: string[] };
+
+    assert.deepEqual(payload.organizations, ["acme", "globex"]);
+    assert.equal(payload.entries.find((entry) => entry.name === "remote")?.organization, "globex");
+  } finally {
+    await rm(outputRoot, { recursive: true, force: true });
+  }
+});
+
 test("CLI reports the readiness trajectory against the previous run", async () => {
   const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-trend-e2e-"));
 

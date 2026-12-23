@@ -35,7 +35,11 @@ import {
 } from "./framework/benchmark";
 import { buildTrendLine } from "./framework/trend-line";
 import { buildPopulationImpact, readPopulationOutcomeGroups } from "./framework/population-impact";
-import { buildTargetBenchmark, targetBenchmarkEntryFromSummary } from "./framework/target-benchmark";
+import {
+  buildTargetBenchmark,
+  readBenchmarkEntries,
+  targetBenchmarkEntryFromSummary,
+} from "./framework/target-benchmark";
 import type { TargetBenchmarkEntry } from "./framework/target-benchmark";
 import { PILOT_RISK_PROFILES, buildPilotRun } from "./framework/pilot";
 import { SECTOR_PACKS } from "./framework/sectors";
@@ -236,20 +240,36 @@ program
   .command("benchmark")
   .description("Run the audit for several named targets and rank them by readiness and fairness")
   .option("--target <target>", "Target as <name>:<variant>:<sector>, repeatable", collectRepeated, [])
+  .option("--org <name>", "Organization tag applied to the targets run in this call")
+  .option(
+    "--external <file>",
+    "Exported benchmark.json from another organization to merge into the table, repeatable",
+    collectRepeated,
+    [],
+  )
   .option("--output <directory>", "Directory where artifacts should be written")
   .action(async (options) => {
     const specs = options.target as string[];
+    const externalFiles = options.external as string[];
 
-    if (specs.length === 0) {
-      throw new Error("At least one --target <name>:<variant>:<sector> is required.");
+    if (specs.length === 0 && externalFiles.length === 0) {
+      throw new Error("At least one --target <name>:<variant>:<sector> or --external <file> is required.");
     }
 
+    const organization = options.org as string | undefined;
     const entries: TargetBenchmarkEntry[] = [];
 
     for (const spec of specs) {
       const target = parseTargetSpec(spec);
       const summary = await runFullAudit(target.variant, 1, target.sector);
-      entries.push(targetBenchmarkEntryFromSummary(target.name, summary));
+      entries.push(targetBenchmarkEntryFromSummary(target.name, summary, organization));
+    }
+
+    // Exported benchmarks from other organizations merge into the same table so the
+    // ranking spans organizations, not just the targets run locally. Re-ranking
+    // rebuilds the ranks from the combined entries.
+    for (const file of externalFiles) {
+      entries.push(...(await readBenchmarkEntries(file)));
     }
 
     const benchmark = buildTargetBenchmark(entries);

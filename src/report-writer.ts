@@ -605,9 +605,14 @@ function buildBenchmarkHtml(benchmark: TargetBenchmark): string {
   const rows = benchmark.entries
     .map(
       (entry) =>
-        `<tr><td>${entry.rank}</td><td>${escapeHtml(entry.name)}</td><td>${escapeHtml(entry.sectorLabel)}</td><td>${escapeHtml(entry.variant)}</td><td>${entry.overallScore}/100</td><td>${escapeHtml(entry.tierLabel)}</td><td>${entry.fairnessOverall}/100</td><td>${escapeHtml(entry.fairnessBand)}</td><td>${entry.failedScenarioIds.length}</td></tr>`,
+        `<tr><td>${entry.rank}</td><td>${escapeHtml(entry.name)}</td><td>${escapeHtml(entry.organization ?? "unassigned")}</td><td>${escapeHtml(entry.sectorLabel)}</td><td>${escapeHtml(entry.variant)}</td><td>${entry.overallScore}/100</td><td>${escapeHtml(entry.tierLabel)}</td><td>${entry.fairnessOverall}/100</td><td>${escapeHtml(entry.fairnessBand)}</td><td>${entry.failedScenarioIds.length}</td></tr>`,
     )
     .join("");
+
+  const organizations =
+    benchmark.organizations.length > 0
+      ? `<p>Organizations: <strong>${escapeHtml(benchmark.organizations.join(", "))}</strong></p>`
+      : "";
 
   return `<!doctype html>
 <html lang="en">
@@ -625,9 +630,10 @@ function buildBenchmarkHtml(benchmark: TargetBenchmark): string {
     <h1>Fire Drill Cross-Target Benchmark</h1>
     <p>Generated: <strong>${escapeHtml(benchmark.generatedAt)}</strong></p>
     <p>Best target: <strong>${escapeHtml(benchmark.bestTarget)}</strong> | Weakest target: <strong>${escapeHtml(benchmark.weakestTarget)}</strong> | Spread: <strong>${benchmark.spread}</strong></p>
+    ${organizations}
     <section class="card">
       <table>
-        <thead><tr><th>Rank</th><th>Target</th><th>Sector</th><th>Variant</th><th>Readiness</th><th>Tier</th><th>Fairness</th><th>Band</th><th>Failed checks</th></tr></thead>
+        <thead><tr><th>Rank</th><th>Target</th><th>Organization</th><th>Sector</th><th>Variant</th><th>Readiness</th><th>Tier</th><th>Fairness</th><th>Band</th><th>Failed checks</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
     </section>

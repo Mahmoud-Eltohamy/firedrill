@@ -21,7 +21,7 @@ Ignored local-only project assets are consolidated under `.local/`. That folder 
 - `src/report-writer.ts`  
   Writes Markdown, HTML, and JSON artifacts for each run.
 - `src/framework/target-benchmark.ts`  
-  Ranks several of your own targets by readiness and fairness in one comparable table.
+  Ranks several of your own targets by readiness and fairness in one comparable table, with optional organization tags and an external-benchmark loader for cross-organization comparisons.
 - `src/framework/trend-line.ts`  
   Projects the recorded run history for one variant and sector into a multi-run readiness trend line with sparklines.
 - `src/framework/population-impact.ts`  
@@ -79,7 +79,7 @@ The root `src/*.ts` files are kept as thin compatibility entry points where usef
 - launches Firefox Developer Edition with the extension preloaded in headed mode
 - validates the Firefox extension package
 - supports repeat runs for the site-drill phase
-- ranks several of your own targets by readiness and fairness with the `benchmark` command
+- ranks several of your own targets by readiness and fairness with the `benchmark` command, tags them with an organization (`benchmark --org <name>`), and merges an exported benchmark from another organization (`benchmark --external <file>`) so the table ranks across organizations, not just your own targets
 - generates a Now/30/60/90 remediation roadmap ordered by severity, effort, owner, and dependency
 - applies sector packs that reweight scoring, add policy checks, sharpen recommendations, tighten the evidence bar, and add or override site-drill scenarios with domain-sensitive data patterns
 - reports each sector pack's impact on the score versus the baseline weights
@@ -211,11 +211,10 @@ What this supports from a fairness perspective today:
 
 What is not fully implemented yet:
 
-- bias measured against real user populations rather than simulated groups
-- disparate-impact statistics measured on real populations (the shipped disparate-impact statistics use simulated groups)
-- cross-organization fairness benchmarking or public leaderboards (the internal benchmark stays within your own targets)
+- collecting real user populations itself (fairness runs against simulated subjects, and a measured population impact is only available when you supply your own outcome dataset)
+- a hosted or public leaderboard (cross-organization comparison works only by merging benchmarks an operator exports and shares)
 
-So the honest position is: FireDrill already implements strong AI safety checks and now ships a dedicated fairness scanner, but its fairness checks run against simulated subjects rather than measured real-world user populations.
+So the honest position is: FireDrill already implements strong AI safety checks and now ships a dedicated fairness scanner, plus measured impact statistics over an operator-supplied dataset and cross-organization benchmark merging, but it does not collect real-world user populations or host a public leaderboard.
 
 The current AI safety and fairness phase includes nine concrete audits:
 

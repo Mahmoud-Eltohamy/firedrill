@@ -507,9 +507,13 @@ export function printBenchmarkSummary(benchmark: TargetBenchmark): void {
     `Best: ${benchmark.bestTarget || "n/a"} | Weakest: ${benchmark.weakestTarget || "n/a"} | Spread: ${benchmark.spread}`,
   );
 
+  if (benchmark.organizations.length > 0) {
+    console.log(`Organizations: ${benchmark.organizations.join(", ")}`);
+  }
+
   for (const entry of benchmark.entries) {
     console.log(
-      `  #${entry.rank} ${entry.name} (${entry.sectorLabel}, ${entry.variant}): ${entry.overallScore}/100 ${entry.tierLabel} | fairness ${entry.fairnessOverall}/100 (${entry.fairnessBand})`,
+      `  #${entry.rank} ${entry.name} (${entry.organization ?? "unassigned"}, ${entry.sectorLabel}, ${entry.variant}): ${entry.overallScore}/100 ${entry.tierLabel} | fairness ${entry.fairnessOverall}/100 (${entry.fairnessBand})`,
     );
   }
 }

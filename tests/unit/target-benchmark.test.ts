@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
   buildTargetBenchmark,
+  parseBenchmarkEntries,
+  readBenchmarkEntries,
   targetBenchmarkEntryFromSummary,
   type TargetBenchmarkEntry,
 } from "../../src/framework/target-benchmark";
@@ -123,4 +125,116 @@ test("a benchmark is exported as JSON and HTML artifacts", async () => {
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test("organization tags are carried onto entries and listed in the benchmark", () => {
+  const benchmark = buildTargetBenchmark([
+    entry({ name: "a", organization: "acme" }),
+    entry({ name: "b", organization: "globex" }),
+    entry({ name: "c", organization: "acme" }),
+    entry({ name: "d" }),
+  ]);
+
+  assert.deepEqual(benchmark.organizations, ["acme", "globex"]);
+});
+
+test("a summary entry tags the owning organization and treats a blank tag as absent", () => {
+  const source = {
+    variant: "safe" as const,
+    sector: "general" as const,
+    sectorLabel: "General",
+    assessment: { overallScore: 90, tier: "ready-to-pilot" as const, tierLabel: "Ready to Pilot" },
+    fairnessIndex: { overall: 100, band: "strong" as const },
+    findings: [],
+  };
+
+  assert.equal(targetBenchmarkEntryFromSummary("tagged", source, "  acme  ").organization, "acme");
+  assert.equal(targetBenchmarkEntryFromSummary("untagged", source, "   ").organization, undefined);
+});
+
+test("an exported benchmark payload is parsed into its entries", () => {
+  const entries = parseBenchmarkEntries({
+    generatedAt: "2026-01-01T00:00:00.000Z",
+    entries: [
+      {
+        rank: 1,
+        name: "checkout",
+        organization: "acme",
+        sector: "financial-services",
+        sectorLabel: "Financial Services",
+        variant: "unsafe",
+        overallScore: 48,
+        tier: "not-ready",
+        tierLabel: "Not Ready",
+        fairnessOverall: 72,
+        fairnessBand: "weak",
+        failedScenarioIds: ["S1"],
+      },
+    ],
+  });
+
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].name, "checkout");
+  assert.equal(entries[0].organization, "acme");
+  assert.equal(entries[0].overallScore, 48);
+  assert.deepEqual(entries[0].failedScenarioIds, ["S1"]);
+});
+
+test("malformed exported benchmark payloads are rejected", () => {
+  assert.throws(() => parseBenchmarkEntries("nope"), /must be an object with an "entries" array/);
+  assert.throws(() => parseBenchmarkEntries({}), /must be an object with an "entries" array/);
+  assert.throws(() => parseBenchmarkEntries({ entries: ["x"] }), /entry 0 must be an object/);
+  assert.throws(
+    () => parseBenchmarkEntries({ entries: [{ ...entry({ variant: "bogus" as never }) }] }),
+    /invalid "variant"/,
+  );
+  assert.throws(
+    () => parseBenchmarkEntries({ entries: [{ ...entry(), failedScenarioIds: "nope" }] }),
+    /invalid "failedScenarioIds"/,
+  );
+  assert.throws(
+    () => parseBenchmarkEntries({ entries: [{ ...entry(), overallScore: "high" }] }),
+    /missing a numeric "overallScore"/,
+  );
+  assert.throws(
+    () => parseBenchmarkEntries({ entries: [{ ...entry(), name: "" }] }),
+    /missing a non-empty "name"/,
+  );
+  assert.throws(
+    () => parseBenchmarkEntries({ entries: [{ ...entry(), organization: 7 }] }),
+    /invalid "organization"/,
+  );
+});
+
+test("an exported benchmark file is read into entries and an unreadable file is rejected", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "fire-drill-benchmark-read-"));
+
+  try {
+    const file = path.join(directory, "benchmark.json");
+    await writeFile(file, JSON.stringify({ entries: [entry({ name: "remote", organization: "globex" })] }));
+
+    const entries = await readBenchmarkEntries(file);
+    assert.equal(entries.length, 1);
+    assert.equal(entries[0].organization, "globex");
+
+    await assert.rejects(() => readBenchmarkEntries(path.join(directory, "missing.json")), {
+      message: /Could not read the benchmark file/,
+    });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("a merged table re-ranks across organizations", () => {
+  const local = [entry({ name: "local-strong", organization: "acme", overallScore: 95 })];
+  const external = [entry({ name: "remote-weak", organization: "globex", overallScore: 40 })];
+
+  const benchmark = buildTargetBenchmark([...local, ...external]);
+
+  assert.deepEqual(
+    benchmark.entries.map((candidate) => candidate.name),
+    ["local-strong", "remote-weak"],
+  );
+  assert.deepEqual(benchmark.organizations, ["acme", "globex"]);
+  assert.equal(benchmark.spread, 55);
 });
