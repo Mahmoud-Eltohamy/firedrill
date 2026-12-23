@@ -67,6 +67,7 @@ The root `src/*.ts` files are kept as thin compatibility entry points where usef
 - launches Firefox Developer Edition with the extension preloaded in headed mode
 - validates the Firefox extension package
 - supports repeat runs for the site-drill phase
+- ranks several of your own targets by readiness and fairness with the `benchmark` command
 - prints a phased console summary
 - writes report artifacts under `.local/artifacts/runs/`
 

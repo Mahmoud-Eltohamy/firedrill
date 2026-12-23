@@ -1,10 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import {
   buildTargetBenchmark,
   targetBenchmarkEntryFromSummary,
   type TargetBenchmarkEntry,
 } from "../../src/framework/target-benchmark";
+import { writeBenchmarkArtifacts } from "../../src/report-writer";
 
 /** A target entry with sensible defaults, overriding only what a test cares about. */
 function entry(overrides: Partial<TargetBenchmarkEntry> = {}): TargetBenchmarkEntry {
@@ -98,4 +102,25 @@ test("a completed audit summary is reduced to a benchmark entry", () => {
   assert.equal(result.fairnessOverall, 72);
   assert.equal(result.fairnessBand, "weak");
   assert.deepEqual(result.failedScenarioIds, ["S1", "ASF9"]);
+});
+
+test("a benchmark is exported as JSON and HTML artifacts", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "fire-drill-benchmark-"));
+
+  try {
+    const benchmark = buildTargetBenchmark([
+      entry({ name: "clean", overallScore: 95 }),
+      entry({ name: "risky", overallScore: 40, fairnessOverall: 60, fairnessBand: "weak" }),
+    ]);
+
+    const runDirectory = await writeBenchmarkArtifacts(benchmark, directory);
+
+    assert.equal(path.dirname(runDirectory), directory);
+
+    const files = await readdir(runDirectory);
+    assert.ok(files.includes("benchmark.json"));
+    assert.ok(files.includes("benchmark.html"));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

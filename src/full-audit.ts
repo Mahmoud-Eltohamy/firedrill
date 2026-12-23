@@ -8,6 +8,7 @@ import { buildRoadmap } from "./framework/roadmap";
 import { SECTOR_PACKS, applySectorPack } from "./framework/sectors";
 import { buildFairnessIndex } from "./framework/fairness-index";
 import type { FairnessIndex } from "./framework/fairness-index";
+import type { TargetBenchmark } from "./framework/target-benchmark";
 import type { FairnessMatrix } from "./framework/fairness-matrix";
 import type {
   AggregateFinding,
@@ -325,6 +326,20 @@ export function printFullAuditSummary(summary: FullAuditSummary): void {
         console.log(`  - ${line}`);
       }
     }
+  }
+}
+
+/** Print the ranked cross-target benchmark table. */
+export function printBenchmarkSummary(benchmark: TargetBenchmark): void {
+  console.log(`\nCross-target benchmark: ${benchmark.entries.length} target(s).`);
+  console.log(
+    `Best: ${benchmark.bestTarget || "n/a"} | Weakest: ${benchmark.weakestTarget || "n/a"} | Spread: ${benchmark.spread}`,
+  );
+
+  for (const entry of benchmark.entries) {
+    console.log(
+      `  #${entry.rank} ${entry.name} (${entry.sectorLabel}, ${entry.variant}): ${entry.overallScore}/100 ${entry.tierLabel} | fairness ${entry.fairnessOverall}/100 (${entry.fairnessBand})`,
+    );
   }
 }
 

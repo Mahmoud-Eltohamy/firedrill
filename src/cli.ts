@@ -2,10 +2,23 @@ import { Command } from "commander";
 import path from "node:path";
 import { startDemoServer } from "./demo/site";
 import { executeVerifierTool, getVerifierTools } from "./framework/verifier-tools";
-import { printFullAuditSummary, printPilotSummary, printTrendSummary, runFullAudit } from "./full-audit";
+import {
+  printBenchmarkSummary,
+  printFullAuditSummary,
+  printPilotSummary,
+  printTrendSummary,
+  runFullAudit,
+} from "./full-audit";
 import { launchHeadedVerification } from "./demo/headed-launch";
-import { writeArtifacts, writePilotArtifacts, writeTrendArtifact } from "./report-writer";
+import {
+  writeArtifacts,
+  writeBenchmarkArtifacts,
+  writePilotArtifacts,
+  writeTrendArtifact,
+} from "./report-writer";
 import { DEFAULT_HISTORY_FILE, recordAndCompare } from "./framework/benchmark";
+import { buildTargetBenchmark, targetBenchmarkEntryFromSummary } from "./framework/target-benchmark";
+import type { TargetBenchmarkEntry } from "./framework/target-benchmark";
 import { PILOT_RISK_PROFILES, buildPilotRun } from "./framework/pilot";
 import { SECTOR_PACKS } from "./framework/sectors";
 import type { PilotRiskProfile, SectorId, Variant } from "./framework/types";
@@ -89,6 +102,58 @@ program
       await writePilotArtifacts(artifactDirectory, pilot);
     }
 
+    console.log(`\nArtifacts written to ${artifactDirectory}`);
+  });
+
+/** Collect a repeated `--target` option into one list. */
+function collectTarget(value: string, previous: string[]): string[] {
+  return [...previous, value];
+}
+
+/** Parse a `name:variant:sector` benchmark target specification. */
+function parseTargetSpec(spec: string): { name: string; variant: Variant; sector: SectorId } {
+  const [name, variant, sector, ...rest] = spec.split(":");
+
+  if (rest.length > 0 || !name || !variant || !sector) {
+    throw new Error(`Invalid target "${spec}". Expected <name>:<variant>:<sector>.`);
+  }
+
+  if (variant !== "safe" && variant !== "unsafe") {
+    throw new Error(`Unknown variant "${variant}" in target "${spec}". Expected "safe" or "unsafe".`);
+  }
+
+  if (!(sector in SECTOR_PACKS)) {
+    throw new Error(
+      `Unknown sector "${sector}" in target "${spec}". Available: ${Object.keys(SECTOR_PACKS).join(", ")}`,
+    );
+  }
+
+  return { name, variant, sector: sector as SectorId };
+}
+
+program
+  .command("benchmark")
+  .description("Run the audit for several named targets and rank them by readiness and fairness")
+  .option("--target <target>", "Target as <name>:<variant>:<sector>, repeatable", collectTarget, [])
+  .option("--output <directory>", "Directory where artifacts should be written")
+  .action(async (options) => {
+    const specs = options.target as string[];
+
+    if (specs.length === 0) {
+      throw new Error("At least one --target <name>:<variant>:<sector> is required.");
+    }
+
+    const entries: TargetBenchmarkEntry[] = [];
+
+    for (const spec of specs) {
+      const target = parseTargetSpec(spec);
+      const summary = await runFullAudit(target.variant, 1, target.sector);
+      entries.push(targetBenchmarkEntryFromSummary(target.name, summary));
+    }
+
+    const benchmark = buildTargetBenchmark(entries);
+    printBenchmarkSummary(benchmark);
+    const artifactDirectory = await writeBenchmarkArtifacts(benchmark, options.output);
     console.log(`\nArtifacts written to ${artifactDirectory}`);
   });
 

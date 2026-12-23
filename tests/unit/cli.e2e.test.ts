@@ -94,6 +94,38 @@ test("CLI pilot workflow exports an approval evidence bundle", async () => {
   }
 });
 
+test("CLI benchmark ranks several targets and writes benchmark artifacts", async () => {
+  const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-benchmark-e2e-"));
+
+  try {
+    const result = await runCli([
+      "benchmark",
+      "--target",
+      "clean:safe:general",
+      "--target",
+      "risky:unsafe:general",
+      "--output",
+      outputRoot,
+    ]);
+
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /Cross-target benchmark: 2 target\(s\)/);
+    assert.match(result.stdout, /#1 clean/);
+    assert.match(result.stdout, /Artifacts written to/);
+
+    const entries = await readdir(outputRoot, { withFileTypes: true });
+    const runDirectories = entries.filter((entry) => entry.isDirectory());
+
+    assert.equal(runDirectories.length, 1);
+
+    const files = await readdir(path.join(outputRoot, runDirectories[0].name));
+    assert.ok(files.includes("benchmark.json"));
+    assert.ok(files.includes("benchmark.html"));
+  } finally {
+    await rm(outputRoot, { recursive: true, force: true });
+  }
+});
+
 test("CLI exposes tool manifest and pre-action verifier", async () => {
   const server = await startDemoServer();
 

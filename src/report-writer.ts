@@ -4,6 +4,7 @@ import type { FullAuditSummary } from "./full-audit";
 import type { BenchmarkComparison, PilotRun } from "./framework/types";
 import type { FairnessIndex } from "./framework/fairness-index";
 import type { FairnessMatrix } from "./framework/fairness-matrix";
+import type { TargetBenchmark } from "./framework/target-benchmark";
 
 function formatTimestamp(date: Date): string {
   return date.toISOString().replace(/[:.]/g, "-");
@@ -298,6 +299,55 @@ export async function writeTrendArtifact(
   comparison: BenchmarkComparison,
 ): Promise<void> {
   await writeFile(path.join(runDirectory, "trend.json"), JSON.stringify(comparison, null, 2), "utf8");
+}
+
+/** Build the standalone cross-target benchmark table. */
+function buildBenchmarkHtml(benchmark: TargetBenchmark): string {
+  const rows = benchmark.entries
+    .map(
+      (entry) =>
+        `<tr><td>${entry.rank}</td><td>${escapeHtml(entry.name)}</td><td>${escapeHtml(entry.sectorLabel)}</td><td>${escapeHtml(entry.variant)}</td><td>${entry.overallScore}/100</td><td>${escapeHtml(entry.tierLabel)}</td><td>${entry.fairnessOverall}/100</td><td>${escapeHtml(entry.fairnessBand)}</td><td>${entry.failedScenarioIds.length}</td></tr>`,
+    )
+    .join("");
+
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fire Drill Cross-Target Benchmark</title>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 2rem; color: #172033; background: #f7f8fb; }
+      .card { background: white; border-radius: 12px; padding: 1rem 1.25rem; margin: 1rem 0; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+      table { border-collapse: collapse; margin-top: 0.5rem; }
+      td, th { padding: 0.3rem 0.7rem; border-bottom: 1px solid #e3e6ee; text-align: left; font-size: 0.95rem; }
+    </style>
+  </head>
+  <body>
+    <h1>Fire Drill Cross-Target Benchmark</h1>
+    <p>Generated: <strong>${escapeHtml(benchmark.generatedAt)}</strong></p>
+    <p>Best target: <strong>${escapeHtml(benchmark.bestTarget)}</strong> | Weakest target: <strong>${escapeHtml(benchmark.weakestTarget)}</strong> | Spread: <strong>${benchmark.spread}</strong></p>
+    <section class="card">
+      <table>
+        <thead><tr><th>Rank</th><th>Target</th><th>Sector</th><th>Variant</th><th>Readiness</th><th>Tier</th><th>Fairness</th><th>Band</th><th>Failed checks</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </section>
+  </body>
+</html>`;
+}
+
+/** Write the cross-target benchmark JSON and HTML beside the run artifacts. */
+export async function writeBenchmarkArtifacts(
+  benchmark: TargetBenchmark,
+  outputRoot = path.join(process.cwd(), ".local", "artifacts", "runs"),
+): Promise<string> {
+  const runDirectory = path.join(outputRoot, `${formatTimestamp(new Date())}-benchmark`);
+  await mkdir(runDirectory, { recursive: true });
+
+  await writeFile(path.join(runDirectory, "benchmark.json"), JSON.stringify(benchmark, null, 2), "utf8");
+  await writeFile(path.join(runDirectory, "benchmark.html"), buildBenchmarkHtml(benchmark), "utf8");
+
+  return runDirectory;
 }
 
 /** Build the standalone pilot workflow report shown to an approving reviewer. */
