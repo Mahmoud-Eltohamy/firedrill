@@ -356,7 +356,7 @@ export interface PilotStageRecord {
   requirements: string[];
 }
 
-export type PilotEvidenceCategory = "assessment" | "roadmap" | "benchmark" | "findings" | "policy";
+export type PilotEvidenceCategory = "assessment" | "roadmap" | "benchmark" | "findings" | "policy" | "sector";
 
 export interface PilotEvidenceItem {
   id: string;

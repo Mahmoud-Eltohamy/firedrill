@@ -106,6 +106,7 @@ test("CLI pilot workflow exports an approval evidence bundle", async () => {
     assert.equal(result.code, 0, result.stderr);
     assert.match(result.stdout, /Pilot target: demo-target/);
     assert.match(result.stdout, /Approval evidence bundle/);
+    assert.match(result.stdout, /Sector pack context recorded: General sector context/);
 
     const entries = await readdir(outputRoot, { withFileTypes: true });
     const runDirectories = entries.filter((entry) => entry.isDirectory() && entry.name !== "history");

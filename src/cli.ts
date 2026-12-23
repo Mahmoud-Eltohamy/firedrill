@@ -115,6 +115,8 @@ program
         comparison,
         matrix: summary.fairnessMatrix,
         fairnessIndex: summary.fairnessIndex,
+        sectorScenarioSummary: summary.sectorScenarioSummary,
+        sectorImpact: summary.sectorImpact,
         findings: summary.findings,
       });
 

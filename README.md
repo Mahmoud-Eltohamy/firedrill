@@ -79,6 +79,7 @@ The root `src/*.ts` files are kept as thin compatibility entry points where usef
 - generates a Now/30/60/90 remediation roadmap ordered by severity, effort, owner, and dependency
 - applies sector packs that reweight scoring, add policy checks, sharpen recommendations, tighten the evidence bar, and add or override site-drill scenarios with domain-sensitive data patterns
 - reports each sector pack's impact on the score versus the baseline weights
+- records the active sector pack's context, its label, scenario contributions, and scoring impact, in the pilot approval evidence bundle (`demo --pilot <name>`)
 - lists the local policy-pack catalog with the `policy` command, scaffolds a starter pack with `policy init <id>`, validates packs with `policy validate <path>`, and applies authored packs with `demo --policy <id>`
 - prints a phased console summary
 - writes report artifacts under `.local/artifacts/runs/`

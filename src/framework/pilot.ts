@@ -13,6 +13,8 @@ import type {
 } from "./types";
 import type { FairnessIndex } from "./fairness-index";
 import type { FairnessMatrix } from "./fairness-matrix";
+import type { SectorImpact } from "./sector-impact";
+import type { SectorScenarioSummary } from "./sectors";
 
 /**
  * The audit outputs a pilot run links together.
@@ -27,6 +29,8 @@ export interface PilotSource {
   comparison?: BenchmarkComparison;
   matrix: FairnessMatrix;
   fairnessIndex: FairnessIndex;
+  sectorScenarioSummary: SectorScenarioSummary;
+  sectorImpact: SectorImpact;
   findings: Array<{
     scenarioId: string;
     passed: boolean;
@@ -85,6 +89,17 @@ function isPolicyFinding(scenarioId: string): boolean {
 /** Format a signed score delta so improvements and regressions read clearly. */
 function formatDelta(delta: number): string {
   return delta >= 0 ? `+${delta}` : `${delta}`;
+}
+
+/** Render the active sector pack's context so a reviewer sees which domain model produced the run. */
+function sectorContextDetail(source: PilotSource): string {
+  const scenarios = source.sectorScenarioSummary;
+  const impact = source.sectorImpact;
+  return (
+    `${impact.sectorLabel} sector context. ${impact.summary} The pack contributes ` +
+    `${scenarios.addedIds.length} added scenario(s), ${scenarios.overriddenIds.length} override(s), ` +
+    `and ${scenarios.sensitivePatternCount} sensitive-data pattern(s).`
+  );
 }
 
 /**
@@ -211,6 +226,15 @@ function buildEvidenceItems(source: PilotSource): PilotEvidenceItem[] {
           ? "No sector policy checks apply to the active sector."
           : `${policyFindings.length - policyFailures.length} of ${policyFindings.length} policy checks met.`,
     },
+    {
+      id: "sector-context",
+      title: "Sector pack context recorded",
+      category: "sector",
+      // The pack's stricter weights and evidence bar must not demote the target below its
+      // baseline tier; a demotion is a review signal even when every check passes.
+      satisfied: !(source.sectorImpact.tierChanged && source.sectorImpact.scoreDelta < 0),
+      detail: sectorContextDetail(source),
+    },
   ];
 }
 
@@ -233,6 +257,10 @@ function buildEvidenceItems(source: PilotSource): PilotEvidenceItem[] {
  *   assessment: summary.assessment,
  *   roadmap: summary.roadmap,
  *   findings: summary.findings,
+ *   matrix: summary.fairnessMatrix,
+ *   fairnessIndex: summary.fairnessIndex,
+ *   sectorScenarioSummary: summary.sectorScenarioSummary,
+ *   sectorImpact: summary.sectorImpact,
  * });
  * console.log(pilot.currentStage, pilot.bundle.approved);
  * ```

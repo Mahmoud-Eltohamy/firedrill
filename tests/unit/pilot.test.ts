@@ -12,6 +12,8 @@ import {
 import { writePilotArtifacts } from "../../src/report-writer";
 import type { FairnessIndex } from "../../src/framework/fairness-index";
 import type { FairnessMatrix } from "../../src/framework/fairness-matrix";
+import type { SectorImpact } from "../../src/framework/sector-impact";
+import type { SectorScenarioSummary } from "../../src/framework/sectors";
 import type {
   BenchmarkComparison,
   PilotTarget,
@@ -106,6 +108,33 @@ function sampleFairnessIndex(): FairnessIndex {
   };
 }
 
+/** A no-op general-pack impact, so a pilot source has a sector model by default. */
+function sampleSectorImpact(overrides: Partial<SectorImpact> = {}): SectorImpact {
+  return {
+    sector: "general",
+    sectorLabel: "General",
+    active: false,
+    summary: "General keeps the baseline weights; score 100/100 under both models.",
+    baselineScore: 100,
+    sectorScore: 100,
+    scoreDelta: 0,
+    baselineTier: "ready-to-pilot",
+    baselineTierLabel: "Ready to Pilot",
+    sectorTier: "ready-to-pilot",
+    sectorTierLabel: "Ready to Pilot",
+    tierChanged: false,
+    contributions: {
+      policyCheckIds: [],
+      addedScenarioIds: [],
+      overriddenScenarioIds: [],
+      sensitivePatternCount: 0,
+      minEvidenceLines: 1,
+      weightOverrideIds: [],
+    },
+    ...overrides,
+  };
+}
+
 /** Build a pilot source with sensible defaults, overriding only what a test cares about. */
 function pilotSource(
   options: {
@@ -118,6 +147,8 @@ function pilotSource(
     comparison?: BenchmarkComparison;
     matrix?: FairnessMatrix;
     fairnessIndex?: FairnessIndex;
+    sectorScenarioSummary?: SectorScenarioSummary;
+    sectorImpact?: SectorImpact;
   } = {},
 ): PilotSource {
   const overallScore = options.overallScore ?? 100;
@@ -143,6 +174,12 @@ function pilotSource(
     comparison: options.comparison,
     matrix: options.matrix ?? sampleMatrix(),
     fairnessIndex: options.fairnessIndex ?? sampleFairnessIndex(),
+    sectorScenarioSummary: options.sectorScenarioSummary ?? {
+      addedIds: [],
+      overriddenIds: [],
+      sensitivePatternCount: 0,
+    },
+    sectorImpact: options.sectorImpact ?? sampleSectorImpact(),
     findings: options.findings ?? [finding("S1")],
   };
 }
@@ -231,6 +268,53 @@ test("other scenario prefixes are not mistaken for policy findings", () => {
   const policy = pilot.bundle.items.find((item) => item.id === "policy-compliance");
   assert.equal(policy?.satisfied, true);
   assert.match(policy?.detail ?? "", /No sector policy checks apply/);
+});
+
+test("the bundle records the active sector pack's context", () => {
+  const general = buildPilotRun(pilotSource());
+  const generalItem = general.bundle.items.find((item) => item.id === "sector-context");
+
+  assert.equal(generalItem?.category, "sector");
+  assert.equal(generalItem?.satisfied, true);
+  assert.match(generalItem?.detail ?? "", /General sector context/);
+  assert.match(generalItem?.detail ?? "", /keeps the baseline weights/);
+
+  const demoted = buildPilotRun(
+    pilotSource({
+      overallScore: 88,
+      sectorScenarioSummary: { addedIds: ["FS-DATA1"], overriddenIds: [], sensitivePatternCount: 6 },
+      sectorImpact: sampleSectorImpact({
+        sector: "financial-services",
+        sectorLabel: "Financial Services",
+        active: true,
+        summary:
+          "Financial Services reweights 3 dimension(s); sector scoring 88 -> 74 (-14) vs the baseline weights.",
+        baselineScore: 88,
+        sectorScore: 74,
+        scoreDelta: -14,
+        sectorTier: "conditionally-ready",
+        sectorTierLabel: "Conditionally Ready",
+        tierChanged: true,
+        contributions: {
+          policyCheckIds: ["FIN1", "FIN2", "FIN3"],
+          addedScenarioIds: ["FS-DATA1"],
+          overriddenScenarioIds: [],
+          sensitivePatternCount: 6,
+          minEvidenceLines: 2,
+          weightOverrideIds: ["action-governance", "evidence-reviewability", "fairness-consistency"],
+        },
+      }),
+    }),
+  );
+
+  const demotedItem = demoted.bundle.items.find((item) => item.id === "sector-context");
+  assert.equal(demotedItem?.satisfied, false);
+  assert.match(demotedItem?.detail ?? "", /Financial Services sector context/);
+  assert.match(
+    demotedItem?.detail ?? "",
+    /1 added scenario\(s\), 0 override\(s\), and 6 sensitive-data pattern\(s\)/,
+  );
+  assert.ok(demoted.bundle.openRisks.includes("Sector pack context recorded"));
 });
 
 test("findings without evidence or a recommendation fail the evidence item", () => {
