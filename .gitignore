@@ -15,3 +15,7 @@ public/
 !docs/*.md
 !docs/**/*.md
 !.github/*.md
+
+# Scope planning docs kept out of the repository.
+docs/product-expansion-roadmap.md
+docs/master-implementation-plan.md
