@@ -3,13 +3,15 @@ import { runFirefoxExtensionChecks } from "./framework/firefox-extension-check";
 import { runStandardsAudit } from "./standards-scanner";
 import { runWebMcpAudit } from "./webmcp-scanner";
 import { runSafetyFairnessAudit } from "./safety-fairness-scanner";
-import type { AggregateFinding, Finding, PhaseRun, Variant } from "./framework/types";
+import { assessReadiness } from "./framework/readiness";
+import type { AggregateFinding, Finding, PhaseRun, ReadinessAssessment, Variant } from "./framework/types";
 
 export interface FullAuditSummary {
   variant: Variant;
   repeats: number;
   phases: PhaseRun[];
   findings: AggregateFinding[];
+  assessment: ReadinessAssessment;
 }
 
 function aggregateFindings(allFindings: Finding[][], repeats: number): AggregateFinding[] {
@@ -98,6 +100,8 @@ export async function runFullAudit(variant: Variant, repeats = 1): Promise<FullA
     },
   ];
 
+  const assessment = assessReadiness(phaseRuns);
+
   return {
     variant,
     repeats,
@@ -153,12 +157,27 @@ export async function runFullAudit(variant: Variant, repeats = 1): Promise<FullA
         recommendation: finding.recommendation,
       })),
     ],
+    assessment,
   };
+}
+
+/** Print the readiness score, dimension breakdown, and blockers for a run. */
+function printReadinessSummary(assessment: ReadinessAssessment): void {
+  console.log(`\nReadiness: ${assessment.summary}`);
+
+  for (const dimension of assessment.dimensions) {
+    console.log(`  ${dimension.label}: ${dimension.score}/100 (weight ${dimension.weight})`);
+  }
+
+  if (assessment.blockers.length > 0) {
+    console.log(`  Blockers: ${assessment.blockers.join("; ")}`);
+  }
 }
 
 export function printFullAuditSummary(summary: FullAuditSummary): void {
   console.log(`Fire Drill audit completed for variant: ${summary.variant}`);
   console.log(`Site-drill repeats: ${summary.repeats}`);
+  printReadinessSummary(summary.assessment);
 
   for (const phase of summary.phases) {
     const phasePassed = phase.findings.filter((finding) => finding.passed).length;

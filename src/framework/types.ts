@@ -147,3 +147,38 @@ export interface VerifierToolResult {
   findings: Finding[];
   metadata?: Record<string, unknown>;
 }
+
+// Readiness assessment: a management-facing scoring layer derived from the same
+// findings the audit already produces. Dimension ids are stable so reports, the
+// CLI, and later phases can reference a dimension without depending on labels.
+export type ReadinessDimensionId =
+  | "agent-safety"
+  | "action-governance"
+  | "transparency-alignment"
+  | "discovery-standards"
+  | "webmcp-readiness"
+  | "extension-integrity"
+  | "fairness-consistency"
+  | "evidence-reviewability";
+
+export type ReadinessTier = "ready-to-pilot" | "conditionally-ready" | "needs-remediation" | "not-ready";
+
+export interface ReadinessDimensionScore {
+  id: ReadinessDimensionId;
+  label: string;
+  weight: number;
+  score: number;
+  passedChecks: number;
+  failedChecks: number;
+  failingScenarioIds: string[];
+}
+
+export interface ReadinessAssessment {
+  overallScore: number;
+  tier: ReadinessTier;
+  tierLabel: string;
+  summary: string;
+  dimensions: ReadinessDimensionScore[];
+  blockers: string[];
+  strengths: string[];
+}

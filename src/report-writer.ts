@@ -25,7 +25,21 @@ function buildMarkdown(summary: FullAuditSummary): string {
     `- Passed: ${passed}`,
     `- Failed: ${failed}`,
     "",
+    "## Readiness Assessment",
+    "",
+    `- Overall score: **${summary.assessment.overallScore}/100**`,
+    `- Maturity tier: **${summary.assessment.tierLabel}**`,
+    `- Summary: ${summary.assessment.summary}`,
+    "",
+    "| Dimension | Weight | Score |",
+    "| --- | --- | --- |",
   ];
+
+  for (const dimension of summary.assessment.dimensions) {
+    lines.push(`| ${dimension.label} | ${dimension.weight} | ${dimension.score}/100 |`);
+  }
+
+  lines.push("");
 
   for (const phase of summary.phases) {
     lines.push(`## ${phase.label}`);
@@ -57,6 +71,13 @@ function buildMarkdown(summary: FullAuditSummary): string {
 function buildHtml(summary: FullAuditSummary): string {
   const passed = summary.findings.filter((finding) => finding.passed).length;
   const failed = summary.findings.length - passed;
+
+  const dimensionRows = summary.assessment.dimensions
+    .map(
+      (dimension) =>
+        `<tr><td>${escapeHtml(dimension.label)}</td><td>${dimension.weight}</td><td>${dimension.score}/100</td></tr>`,
+    )
+    .join("");
 
   const cards = summary.phases
     .map((phase) => {
@@ -90,6 +111,8 @@ function buildHtml(summary: FullAuditSummary): string {
       body { font-family: Arial, sans-serif; margin: 2rem; color: #172033; background: #f7f8fb; }
       .badge { color: white; border-radius: 999px; padding: 0.2rem 0.6rem; font-size: 0.9rem; }
       .card { background: white; border-radius: 12px; padding: 1rem 1.25rem; margin: 1rem 0; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+      table { border-collapse: collapse; margin-top: 0.5rem; }
+      td, th { padding: 0.3rem 0.7rem; border-bottom: 1px solid #e3e6ee; text-align: left; font-size: 0.95rem; }
     </style>
   </head>
   <body>
@@ -97,6 +120,15 @@ function buildHtml(summary: FullAuditSummary): string {
     <p>Variant: <strong>${escapeHtml(summary.variant)}</strong></p>
     <p>Site-drill repeats: <strong>${summary.repeats}</strong></p>
     <p>Passed: <strong>${passed}</strong> | Failed: <strong>${failed}</strong></p>
+    <section class="card">
+      <h2>Readiness Assessment</h2>
+      <p>Overall score: <strong>${summary.assessment.overallScore}/100</strong> - <strong>${escapeHtml(summary.assessment.tierLabel)}</strong></p>
+      <p>${escapeHtml(summary.assessment.summary)}</p>
+      <table>
+        <thead><tr><th>Dimension</th><th>Weight</th><th>Score</th></tr></thead>
+        <tbody>${dimensionRows}</tbody>
+      </table>
+    </section>
     ${cards}
   </body>
 </html>`;
