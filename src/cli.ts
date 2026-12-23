@@ -9,6 +9,7 @@ import {
   printPilotSummary,
   printPolicyCatalogSummary,
   printPolicyValidationSummary,
+  printPopulationImpactSummary,
   printTrendLineSummary,
   printTrendSummary,
   runFullAudit,
@@ -21,6 +22,7 @@ import {
   writePilotArtifacts,
   writePolicyCatalogArtifact,
   writePolicyScaffold,
+  writePopulationImpactArtifacts,
   writeTrendArtifact,
   writeTrendLineArtifact,
   writeTrendLineArtifacts,
@@ -32,6 +34,7 @@ import {
   recordAndCompareToBaseline,
 } from "./framework/benchmark";
 import { buildTrendLine } from "./framework/trend-line";
+import { buildPopulationImpact, readPopulationOutcomeGroups } from "./framework/population-impact";
 import { buildTargetBenchmark, targetBenchmarkEntryFromSummary } from "./framework/target-benchmark";
 import type { TargetBenchmarkEntry } from "./framework/target-benchmark";
 import { PILOT_RISK_PROFILES, buildPilotRun } from "./framework/pilot";
@@ -81,6 +84,7 @@ program
   .option("--ref <name>", "Branch/ref label to tag this run with, for later baseline comparison")
   .option("--baseline <name>", "Compare this run against the latest run tagged with this baseline ref")
   .option("--policy <id>", "Authored policy pack id to apply, repeatable", collectRepeated, [])
+  .option("--population <file>", "Operator-supplied population outcome dataset to measure impact against")
   .action(async (options) => {
     const variant = options.variant as Variant;
     const sector = options.sector as SectorId;
@@ -136,6 +140,18 @@ program
       printTrendLineSummary(trendLine);
     }
 
+    // A supplied population dataset turns the simulated four-fifths statistics into a
+    // measured statistic over real outcomes, recorded beside the run's other reports.
+    const populationFile = options.population as string | undefined;
+    const populationImpact = populationFile
+      ? buildPopulationImpact(await readPopulationOutcomeGroups(populationFile))
+      : undefined;
+
+    if (populationImpact) {
+      printPopulationImpactSummary(populationImpact);
+      await writePopulationImpactArtifacts(artifactDirectory, populationImpact);
+    }
+
     if (options.pilot) {
       const riskProfile = options.riskProfile as PilotRiskProfile;
 
@@ -162,6 +178,7 @@ program
         sectorScenarioSummary: summary.sectorScenarioSummary,
         sectorImpact: summary.sectorImpact,
         trendLine,
+        populationImpact,
         findings: summary.findings,
       });
 

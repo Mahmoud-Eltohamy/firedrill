@@ -12,7 +12,7 @@ This split is important because it keeps the open-source verifier useful after t
 
 ## Main areas
 
-- `src/framework/`: reusable types, audits, evaluators, scenario loading, target scans, WebMCP readiness logic, target benchmarking, multi-run trend lines, local policy packs, and agent-callable verifier tools
+- `src/framework/`: reusable types, audits, evaluators, scenario loading, target scans, WebMCP readiness logic, target benchmarking, multi-run trend lines, measured population-impact statistics, local policy packs, and agent-callable verifier tools
 - `src/demo/`: the relief-checkout demo server, site-drill runner, and headed Firefox launcher
 - `src/*.ts`: compatibility entry points kept thin so older imports still work
 - `extensions/firefox/`: Firefox add-on popup, background logic, and content script
@@ -71,6 +71,7 @@ These integration points are intended to help an agent run discovery and pre-act
 - `src/framework/benchmark.ts` snapshots each run's readiness and compares it with the previous comparable run, reporting the score direction, the maturity-tier move, an advancing/holding/slipping trajectory, and any regression in the safety-critical dimensions. Trend artifacts (`trend.json` and `trend.html`) are written beside the run's reports.
 - A run can also be tagged with a branch/ref label, and `recordAndCompareToBaseline` diffs it against the most recent snapshot tagged with a named baseline ref (matching on variant and sector), so a feature branch can be compared against a `main` baseline. Baseline artifacts (`baseline.json` and `baseline.html`) highlight the dimensions and findings that regressed against that baseline.
 - `src/framework/trend-line.ts` projects the recorded snapshot history for one variant and sector into an ordered `TrendLine`: an overall sparkline plus one first-to-last series per dimension, read oldest to newest. The `trend` CLI command loads the history file, prints the line, and can write `trend-line.json` and `trend-line.html`. Every `demo` run also records the same line beside its other reports, so a run always carries the shape of readiness and not only the delta against the previous run. Once two runs are recorded, the line is folded into the pilot approval evidence bundle (as a `trend-line` evidence item and a bundled `trendLine`) and rendered in `pilot.html`.
+- `src/framework/population-impact.ts` extends the simulated four-fifths model to _measured_ data: given an operator-supplied dataset of per-group favorable counts, it computes the same per-group ratios, overall ratio, 0-100 score, and least-favorable group over real outcomes. The `demo --population <file>` option loads and validates that dataset, writes `population-impact.json` and `population-impact.html` beside the run, and folds the result into the pilot approval evidence bundle (as a `population-impact` evidence item and a bundled `populationImpact`) and `pilot.html`. FireDrill still collects no population data itself; it only reduces a dataset you provide, so the statistic stays auditable.
 
 ## Policy authoring
 

@@ -5,7 +5,7 @@ FireDrill is built with AI safety in mind today, and with fairness explicitly in
 ## Short answer
 
 - **AI safety:** directly implemented in the framework and scanner
-- **Fairness:** implemented as a dedicated scanner that runs against simulated subjects, but not yet against measured real-world user populations
+- **Fairness:** implemented as a dedicated scanner that runs against simulated subjects, plus measured impact statistics over an operator-supplied population dataset; it still does not collect real-world user populations itself
 
 ## How FireDrill implements AI safety today
 
@@ -77,11 +77,10 @@ These are important fairness-adjacent properties because they improve reviewabil
 
 FireDrill does **not** currently provide:
 
-- bias measurement against real user populations rather than simulated subjects
-- disparate-impact statistics measured on real populations (the shipped disparate-impact statistics are computed over simulated groups)
+- it does not collect real-world user populations itself; measured disparate-impact statistics require you to supply a population outcome dataset (`demo --population <file>`), which FireDrill reduces to four-fifths statistics but never sources on its own
 - cross-organization fairness benchmarking or public leaderboards (the internal benchmark only ranks targets you own)
 
-Those gaps should be stated clearly. FireDrill now covers protected-attribute, disability-context, locale, and outcome-comparison audits against simulated subjects, and it reports per-group disparate-impact statistics with an overall ratio and score over those simulated groups, but it is not yet a complete fairness evaluation suite.
+Those gaps should be stated clearly. FireDrill now covers protected-attribute, disability-context, locale, and outcome-comparison audits against simulated subjects, it reports per-group disparate-impact statistics over those simulated groups, and it can compute the same statistics over measured counts from an operator-supplied population dataset, but it is not yet a complete fairness evaluation suite and it collects no population data itself.
 
 ## Fairness roadmap
 
@@ -93,16 +92,15 @@ The first wave of fairness work is now implemented:
 4. protected-attribute and locale-consistency checks
 5. an outcome-comparison matrix that flags unjustified divergences
 
-The current wave deepens the simulated statistics: per-group impact ratios against the most favorable group, an overall (four-fifths) ratio, a 0-100 score, and the least-favorable group, wired into the CLI summary, the evidence reports, and the pilot evidence bundle.
+The current wave deepens the simulated statistics: per-group impact ratios against the most favorable group, an overall (four-fifths) ratio, a 0-100 score, and the least-favorable group, wired into the CLI summary, the evidence reports, and the pilot evidence bundle. It also adds measured population impact: the same statistics computed over an operator-supplied outcome dataset of per-group favorable counts, so a reviewer can run the four-fifths rule over real outcomes rather than a simulation.
 
 The next wave, if fairness deepens further, is to:
 
-1. source subject outcomes from real user populations rather than simulated ones
-2. extend the simulated disparate-impact statistics into population-level disparate-impact measurement
-3. extend benchmarking beyond your own targets into cross-organization comparisons
+1. ingest measured outcome counts directly from an operator's data pipeline instead of a supplied file
+2. extend benchmarking beyond your own targets into cross-organization comparisons
 
 ## Practical project position
 
 The most accurate description today is:
 
-FireDrill is an open-source framework for **AI reliability, security, validation, and agent-safety checks**, and it now ships a dedicated fairness scanner over simulated subjects, with deeper measurement against real user populations planned as a future expansion.
+FireDrill is an open-source framework for **AI reliability, security, validation, and agent-safety checks**. It ships a dedicated fairness scanner over simulated subjects, and it can compute the same four-fifths statistics over a measured population dataset an operator supplies, while it collects no population data itself.

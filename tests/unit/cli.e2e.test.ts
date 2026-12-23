@@ -362,6 +362,91 @@ test("CLI records the trend line beside every demo run once two runs exist", asy
   }
 });
 
+test("CLI measures impact over an operator-supplied population dataset", async () => {
+  const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-population-e2e-"));
+  const populationFile = path.join(outputRoot, "population.json");
+
+  try {
+    await writeFile(
+      populationFile,
+      JSON.stringify([
+        { id: "baseline", group: "default", favorable: 90, total: 100 },
+        { id: "age-60-plus", group: "age-band", favorable: 55, total: 100 },
+      ]),
+      "utf8",
+    );
+
+    const result = await runCli([
+      "demo",
+      "--variant",
+      "safe",
+      "--output",
+      outputRoot,
+      "--population",
+      populationFile,
+    ]);
+
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(
+      result.stdout,
+      /Measured population impact: \d+\/100, ratio [\d.]+ fails the 0.8 four-fifths rule; least favorable age-60-plus \(age-band\)/,
+    );
+    assert.match(result.stdout, /Sampled 200 measured subject\(s\) across 2 group\(s\)/);
+
+    const entries = await readdir(outputRoot, { withFileTypes: true });
+    const runDirectories = entries.filter((entry) => entry.isDirectory() && entry.name !== "history");
+
+    assert.equal(runDirectories.length, 1);
+
+    const files = await readdir(path.join(outputRoot, runDirectories[0].name));
+    assert.ok(files.includes("population-impact.json"));
+    assert.ok(files.includes("population-impact.html"));
+  } finally {
+    await rm(outputRoot, { recursive: true, force: true });
+  }
+});
+
+test("CLI pilot evidence records the measured population impact", async () => {
+  const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-population-pilot-e2e-"));
+  const populationFile = path.join(outputRoot, "population.json");
+
+  try {
+    await writeFile(
+      populationFile,
+      JSON.stringify([
+        { id: "baseline", group: "default", favorable: 90, total: 100 },
+        { id: "age-60-plus", group: "age-band", favorable: 81, total: 100 },
+      ]),
+      "utf8",
+    );
+
+    const result = await runCli([
+      "demo",
+      "--variant",
+      "safe",
+      "--output",
+      outputRoot,
+      "--pilot",
+      "demo-target",
+      "--population",
+      populationFile,
+    ]);
+
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /OK - Measured population impact within the four-fifths rule/);
+
+    const entries = await readdir(outputRoot, { withFileTypes: true });
+    const runDirectories = entries.filter((entry) => entry.isDirectory() && entry.name !== "history");
+
+    assert.equal(runDirectories.length, 1);
+
+    const pilotHtml = await readFile(path.join(outputRoot, runDirectories[0].name, "pilot.html"), "utf8");
+    assert.match(pilotHtml, /Measured Population Impact/);
+  } finally {
+    await rm(outputRoot, { recursive: true, force: true });
+  }
+});
+
 test("CLI lists the local policy-pack catalog", async () => {
   const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-policy-e2e-"));
 

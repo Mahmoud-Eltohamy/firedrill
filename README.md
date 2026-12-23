@@ -24,6 +24,8 @@ Ignored local-only project assets are consolidated under `.local/`. That folder 
   Ranks several of your own targets by readiness and fairness in one comparable table.
 - `src/framework/trend-line.ts`  
   Projects the recorded run history for one variant and sector into a multi-run readiness trend line with sparklines.
+- `src/framework/population-impact.ts`  
+  Computes measured four-fifths impact statistics over an operator-supplied population outcome dataset, not just simulated groups.
 - `src/framework/policy-packs.ts`  
   Validates, discovers, and applies local JSON policy packs so you can add your own checks to a run, scaffold new packs, and compose them through `extends` overlays.
 - `src/framework/sectors.ts`  
@@ -87,6 +89,7 @@ The root `src/*.ts` files are kept as thin compatibility entry points where usef
 - reads the recorded run history with the `trend` command to render a multi-run readiness trend line: an overall sparkline plus one first-to-last line per dimension, ordered oldest to newest, written as `trend-line.json` and `trend-line.html`; every `demo` run also records that line beside its other reports (and prints it once two runs exist), and the same line is folded into the pilot approval evidence bundle and its `pilot.html` once two runs are recorded
 - lists the local policy-pack catalog with the `policy` command, scaffolds a starter pack with `policy init <id>`, validates packs with `policy validate <path>`, and applies authored packs with `demo --policy <id>`
 - reports simulated disparate-impact statistics: per-group impact ratios, an overall ratio, a 0-100 score, and the least-favorable group, across the CLI summary, the reports, and the pilot evidence bundle
+- measures impact over a real population when you supply an outcome dataset with `demo --population <file>`: it computes the same four-fifths statistics over measured per-group counts, writing `population-impact.json`/`population-impact.html` beside the run and folding the result into the pilot evidence bundle
 - prints a phased console summary
 - writes report artifacts under `.local/artifacts/runs/`
 

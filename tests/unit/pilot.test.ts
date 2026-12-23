@@ -12,6 +12,7 @@ import {
 import { writePilotArtifacts } from "../../src/report-writer";
 import type { FairnessIndex } from "../../src/framework/fairness-index";
 import type { DisparateImpact } from "../../src/framework/disparate-impact";
+import type { PopulationImpact } from "../../src/framework/population-impact";
 import type { FairnessMatrix } from "../../src/framework/fairness-matrix";
 import type { SectorImpact } from "../../src/framework/sector-impact";
 import type { SectorScenarioSummary } from "../../src/framework/sectors";
@@ -187,6 +188,40 @@ function sampleTrendLine(overrides: Partial<TrendLine> = {}): TrendLine {
   };
 }
 
+/** A two-run measured population impact, so a pilot source has one when a test supplies it. */
+function samplePopulationImpact(overrides: Partial<PopulationImpact> = {}): PopulationImpact {
+  return {
+    threshold: 0.8,
+    sampleSize: 200,
+    referenceRate: 0.9,
+    overallRatio: 0.9,
+    passes: true,
+    score: 90,
+    leastFavorable: { id: "age-60-plus", group: "age-band" },
+    groups: [
+      {
+        id: "baseline",
+        group: "default",
+        favorable: 90,
+        total: 100,
+        favorableRate: 0.9,
+        impactRatio: 1,
+        passesFourFifths: true,
+      },
+      {
+        id: "age-60-plus",
+        group: "age-band",
+        favorable: 81,
+        total: 100,
+        favorableRate: 0.81,
+        impactRatio: 0.9,
+        passesFourFifths: true,
+      },
+    ],
+    ...overrides,
+  };
+}
+
 /** Build a pilot source with sensible defaults, overriding only what a test cares about. */
 function pilotSource(
   options: {
@@ -203,6 +238,7 @@ function pilotSource(
     sectorScenarioSummary?: SectorScenarioSummary;
     sectorImpact?: SectorImpact;
     trendLine?: TrendLine;
+    populationImpact?: PopulationImpact;
   } = {},
 ): PilotSource {
   const overallScore = options.overallScore ?? 100;
@@ -236,6 +272,7 @@ function pilotSource(
     },
     sectorImpact: options.sectorImpact ?? sampleSectorImpact(),
     trendLine: options.trendLine,
+    populationImpact: options.populationImpact,
     findings: options.findings ?? [finding("S1")],
   };
 }
@@ -463,6 +500,42 @@ test("a single recorded run does not add a trend-line evidence item", () => {
   );
 });
 
+test("the bundle records the measured population impact when a dataset is supplied", () => {
+  const pilot = buildPilotRun(pilotSource({ populationImpact: samplePopulationImpact() }));
+
+  assert.ok(pilot.bundle.populationImpact);
+  const item = pilot.bundle.items.find((candidate) => candidate.id === "population-impact");
+  assert.equal(item?.category, "fairness");
+  assert.equal(item?.satisfied, true);
+  assert.match(item?.detail ?? "", /Measured impact ratio 0\.90 \(score 90\/100\) over 200 measured subject/);
+});
+
+test("a measured population impact outside the four-fifths rule is an open risk", () => {
+  const pilot = buildPilotRun(
+    pilotSource({
+      populationImpact: samplePopulationImpact({
+        overallRatio: 0.61,
+        passes: false,
+        score: 61,
+      }),
+    }),
+  );
+
+  const item = pilot.bundle.items.find((candidate) => candidate.id === "population-impact");
+  assert.equal(item?.satisfied, false);
+  assert.ok(pilot.bundle.openRisks.includes("Measured population impact within the four-fifths rule"));
+});
+
+test("a run without a population dataset adds no population-impact evidence item", () => {
+  const pilot = buildPilotRun(pilotSource());
+
+  assert.equal(pilot.bundle.populationImpact, undefined);
+  assert.equal(
+    pilot.bundle.items.some((candidate) => candidate.id === "population-impact"),
+    false,
+  );
+});
+
 test("findings without evidence or a recommendation fail the evidence item", () => {
   const pilot = buildPilotRun(
     pilotSource({
@@ -499,6 +572,7 @@ test("pilot artifacts are written as JSON and HTML", async () => {
         findings: [finding("S1")],
         comparison: cleanComparison(),
         trendLine: sampleTrendLine(),
+        populationImpact: samplePopulationImpact(),
       }),
       "2026-01-03T00:00:00.000Z",
     );
@@ -525,6 +599,7 @@ test("pilot artifacts are written as JSON and HTML", async () => {
     assert.match(readyHtml, /Fairness Index/);
     assert.match(readyHtml, /Simulated Disparate Impact/);
     assert.match(readyHtml, /Readiness Trend Line/);
+    assert.match(readyHtml, /Measured Population Impact/);
     assert.equal(readyJson.bundle.approved, true);
 
     await writePilotArtifacts(directory, blocked);

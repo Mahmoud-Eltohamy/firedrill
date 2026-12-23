@@ -13,6 +13,7 @@ import type {
 } from "./types";
 import type { FairnessIndex } from "./fairness-index";
 import type { DisparateImpact } from "./disparate-impact";
+import type { PopulationImpact } from "./population-impact";
 import type { FairnessMatrix } from "./fairness-matrix";
 import type { SectorImpact } from "./sector-impact";
 import type { SectorScenarioSummary } from "./sectors";
@@ -37,6 +38,8 @@ export interface PilotSource {
   sectorImpact: SectorImpact;
   /** The recorded multi-run readiness line, when the caller has two or more runs. */
   trendLine?: TrendLine;
+  /** Measured population impact, when the caller supplies a population dataset. */
+  populationImpact?: PopulationImpact;
   findings: Array<{
     scenarioId: string;
     passed: boolean;
@@ -123,6 +126,17 @@ function disparateImpactDetail(impact: DisparateImpact): string {
     ? `every simulated group clears the ${impact.threshold} four-fifths threshold`
     : `${least} falls below the ${impact.threshold} four-fifths threshold`;
   return `Simulated impact ratio ${impact.overallRatio.toFixed(2)} (score ${impact.score}/100); ${verdict}.`;
+}
+
+/** Render the measured population-impact result so a reviewer sees the four-fifths verdict. */
+function populationImpactDetail(impact: PopulationImpact): string {
+  const least = impact.leastFavorable
+    ? `${impact.leastFavorable.id} (${impact.leastFavorable.group})`
+    : "no group";
+  const verdict = impact.passes
+    ? `every measured group clears the ${impact.threshold} four-fifths threshold`
+    : `${least} falls below the ${impact.threshold} four-fifths threshold`;
+  return `Measured impact ratio ${impact.overallRatio.toFixed(2)} (score ${impact.score}/100) over ${impact.sampleSize} measured subject(s); ${verdict}.`;
 }
 
 /**
@@ -284,6 +298,18 @@ function buildEvidenceItems(source: PilotSource): PilotEvidenceItem[] {
     });
   }
 
+  // The measured population impact only appears when the operator supplies a dataset,
+  // so a run without population data is not silently scored as if it had one.
+  if (source.populationImpact) {
+    items.push({
+      id: "population-impact",
+      title: "Measured population impact within the four-fifths rule",
+      category: "fairness",
+      satisfied: source.populationImpact.passes,
+      detail: populationImpactDetail(source.populationImpact),
+    });
+  }
+
   return items;
 }
 
@@ -334,6 +360,7 @@ export function buildPilotRun(source: PilotSource, generatedAt = new Date().toIS
     fairnessIndex: source.fairnessIndex,
     disparateImpact: source.disparateImpact,
     ...(source.trendLine ? { trendLine: source.trendLine } : {}),
+    ...(source.populationImpact ? { populationImpact: source.populationImpact } : {}),
   };
 
   return { target: source.target, currentStage, stages, bundle };

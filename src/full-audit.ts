@@ -14,6 +14,7 @@ import type { PolicyCatalogEntry, PolicyPack, PolicyValidationReport } from "./f
 import { buildFairnessIndex } from "./framework/fairness-index";
 import type { FairnessIndex } from "./framework/fairness-index";
 import type { DisparateImpact } from "./framework/disparate-impact";
+import type { PopulationImpact } from "./framework/population-impact";
 import type { TrendLine } from "./framework/trend-line";
 import { describeTrajectory } from "./framework/benchmark";
 import type { TargetBenchmark } from "./framework/target-benchmark";
@@ -318,6 +319,25 @@ function printDisparateImpactSummary(impact: DisparateImpact): void {
   }
 }
 
+/** Print the measured population impact as a score plus a per-group ratio table. */
+export function printPopulationImpactSummary(impact: PopulationImpact): void {
+  const verdict = impact.passes ? "passes" : "fails";
+  const least = impact.leastFavorable
+    ? `; least favorable ${impact.leastFavorable.id} (${impact.leastFavorable.group})`
+    : "";
+  console.log(
+    `\nMeasured population impact: ${impact.score}/100, ratio ${impact.overallRatio.toFixed(2)} ${verdict} the ${impact.threshold} four-fifths rule${least}`,
+  );
+  console.log(`  Sampled ${impact.sampleSize} measured subject(s) across ${impact.groups.length} group(s)`);
+
+  for (const entry of impact.groups) {
+    const ratio = `${Math.round(entry.impactRatio * 100)}% of the most favorable group`;
+    console.log(
+      `  ${entry.id} (${entry.group}): ${entry.favorable}/${entry.total} favorable (${entry.favorableRate.toFixed(2)}, ${ratio})`,
+    );
+  }
+}
+
 /** Render a signed delta so improvements and regressions read clearly. */
 function formatDelta(delta: number): string {
   return delta >= 0 ? `+${delta}` : `${delta}`;
@@ -514,6 +534,10 @@ export function printPilotSummary(pilot: PilotRun): void {
 
   if (pilot.bundle.trendLine) {
     printTrendLineSummary(pilot.bundle.trendLine);
+  }
+
+  if (pilot.bundle.populationImpact) {
+    printPopulationImpactSummary(pilot.bundle.populationImpact);
   }
 
   if (pilot.bundle.openRisks.length > 0) {

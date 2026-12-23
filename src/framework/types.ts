@@ -1,5 +1,6 @@
 import type { FairnessIndex } from "./fairness-index";
 import type { DisparateImpact } from "./disparate-impact";
+import type { PopulationImpact } from "./population-impact";
 import type { FairnessMatrix } from "./fairness-matrix";
 import type { TrendLine } from "./trend-line";
 
@@ -411,6 +412,8 @@ export interface ApprovalEvidenceBundle {
   disparateImpact: DisparateImpact;
   /** The multi-run readiness trend line, when at least two runs are recorded. */
   trendLine?: TrendLine;
+  /** Measured population impact, when an operator supplies a population dataset. */
+  populationImpact?: PopulationImpact;
 }
 
 export interface PilotRun {

@@ -5,6 +5,7 @@ import { describeTrajectory } from "./framework/benchmark";
 import type { BenchmarkComparison, BaselineComparison, PilotRun } from "./framework/types";
 import type { FairnessIndex } from "./framework/fairness-index";
 import type { DisparateImpact } from "./framework/disparate-impact";
+import type { PopulationImpact } from "./framework/population-impact";
 import type { TrendLine } from "./framework/trend-line";
 import type { FairnessMatrix } from "./framework/fairness-matrix";
 import type { TargetBenchmark } from "./framework/target-benchmark";
@@ -86,6 +87,23 @@ function renderDisparateImpactTable(impact: DisparateImpact): string {
 
   return `<p>Simulated disparate impact: <strong>${impact.score}/100</strong>, ratio ${impact.overallRatio.toFixed(2)} ${verdict} the ${impact.threshold} four-fifths rule${least}</p>
     <table><thead><tr><th>Group</th><th>Dimension</th><th>Favorable rate</th><th>Impact ratio</th><th>Four-fifths</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+/** Render the measured population-impact statistics as a score line plus a per-group count table. */
+function renderPopulationImpactTable(impact: PopulationImpact): string {
+  const rows = impact.groups
+    .map(
+      (entry) =>
+        `<tr><td>${escapeHtml(entry.id)}</td><td>${escapeHtml(entry.group)}</td><td>${entry.favorable}/${entry.total}</td><td>${entry.favorableRate.toFixed(2)}</td><td>${Math.round(entry.impactRatio * 100)}%</td><td>${entry.passesFourFifths ? "pass" : "fail"}</td></tr>`,
+    )
+    .join("");
+  const verdict = impact.passes ? "passes" : "fails";
+  const least = impact.leastFavorable
+    ? `; least favorable group: ${escapeHtml(impact.leastFavorable.id)} (${escapeHtml(impact.leastFavorable.group)})`
+    : "";
+
+  return `<p>Measured population impact: <strong>${impact.score}/100</strong>, ratio ${impact.overallRatio.toFixed(2)} ${verdict} the ${impact.threshold} four-fifths rule over ${impact.sampleSize} measured subject(s)${least}</p>
+    <table><thead><tr><th>Group</th><th>Dimension</th><th>Favorable / measured</th><th>Favorable rate</th><th>Impact ratio</th><th>Four-fifths</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function buildMarkdown(summary: FullAuditSummary): string {
@@ -533,6 +551,55 @@ export async function writeTrendLineArtifact(
   return runDirectory;
 }
 
+/** Build the standalone measured population-impact report: score line plus a per-group count table. */
+function buildPopulationImpactHtml(impact: PopulationImpact): string {
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fire Drill Measured Population Impact</title>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 2rem; color: #172033; background: #f7f8fb; }
+      .card { background: white; border-radius: 12px; padding: 1rem 1.25rem; margin: 1rem 0; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+      table { border-collapse: collapse; margin-top: 0.5rem; }
+      td, th { padding: 0.3rem 0.7rem; border-bottom: 1px solid #e3e6ee; text-align: left; font-size: 0.95rem; }
+    </style>
+  </head>
+  <body>
+    <h1>Fire Drill Measured Population Impact</h1>
+    <section class="card">
+      ${renderPopulationImpactTable(impact)}
+    </section>
+  </body>
+</html>`;
+}
+
+/** Write the measured population impact as JSON and HTML into an existing directory. */
+export async function writePopulationImpactArtifacts(
+  runDirectory: string,
+  impact: PopulationImpact,
+): Promise<void> {
+  await writeFile(path.join(runDirectory, "population-impact.json"), JSON.stringify(impact, null, 2), "utf8");
+  await writeFile(
+    path.join(runDirectory, "population-impact.html"),
+    buildPopulationImpactHtml(impact),
+    "utf8",
+  );
+}
+
+/** Write the measured population impact and its HTML report into a fresh timestamped directory. */
+export async function writePopulationImpactArtifact(
+  impact: PopulationImpact,
+  outputRoot = path.join(process.cwd(), ".local", "artifacts", "runs"),
+): Promise<string> {
+  const runDirectory = path.join(outputRoot, `${formatTimestamp(new Date())}-population-impact`);
+  await mkdir(runDirectory, { recursive: true });
+
+  await writePopulationImpactArtifacts(runDirectory, impact);
+
+  return runDirectory;
+}
+
 /** Build the standalone cross-target benchmark table. */
 function buildBenchmarkHtml(benchmark: TargetBenchmark): string {
   const rows = benchmark.entries
@@ -661,6 +728,15 @@ function buildPilotHtml(pilot: PilotRun): string {
     </section>`
     : "";
 
+  const populationImpact = pilot.bundle.populationImpact;
+  const populationImpactSection = populationImpact
+    ? `
+    <section class="card">
+      <h2>Measured Population Impact</h2>
+      ${renderPopulationImpactTable(populationImpact)}
+    </section>`
+    : "";
+
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -710,7 +786,7 @@ function buildPilotHtml(pilot: PilotRun): string {
     <section class="card">
       <h2>Simulated Disparate Impact</h2>
       ${renderDisparateImpactTable(pilot.bundle.disparateImpact)}
-    </section>${trendLineSection}
+    </section>${trendLineSection}${populationImpactSection}
   </body>
 </html>`;
 }
