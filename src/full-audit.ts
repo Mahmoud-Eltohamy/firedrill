@@ -6,6 +6,8 @@ import { runSafetyFairnessAudit } from "./safety-fairness-scanner";
 import { assessReadiness } from "./framework/readiness";
 import { buildRoadmap } from "./framework/roadmap";
 import { SECTOR_PACKS, applySectorPack } from "./framework/sectors";
+import { buildFairnessIndex } from "./framework/fairness-index";
+import type { FairnessIndex } from "./framework/fairness-index";
 import type { FairnessMatrix } from "./framework/fairness-matrix";
 import type {
   AggregateFinding,
@@ -29,6 +31,7 @@ export interface FullAuditSummary {
   assessment: ReadinessAssessment;
   roadmap: RoadmapPlan;
   fairnessMatrix: FairnessMatrix;
+  fairnessIndex: FairnessIndex;
 }
 
 function aggregateFindings(allFindings: Finding[][], repeats: number): AggregateFinding[] {
@@ -126,6 +129,7 @@ export async function runFullAudit(
   const sectorRun = applySectorPack(sectorPack, phaseRuns);
   const assessment = assessReadiness(sectorRun.phases, sectorPack.dimensionWeightOverrides);
   const roadmap = buildRoadmap(variant, sectorRun.phases);
+  const fairnessIndex = buildFairnessIndex(safetyFairnessAudit.matrix);
 
   return {
     variant,
@@ -199,6 +203,7 @@ export async function runFullAudit(
     assessment,
     roadmap,
     fairnessMatrix: safetyFairnessAudit.matrix,
+    fairnessIndex,
   };
 }
 

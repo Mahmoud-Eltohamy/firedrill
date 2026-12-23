@@ -34,6 +34,8 @@ test("safe variant passes all implemented phases", async () => {
   assert.equal(summary.roadmap.items.length, 0);
   assert.ok(summary.fairnessMatrix.subjects.length > 0);
   assert.ok(summary.fairnessMatrix.cells.every((cell) => cell.matchesBaseline || cell.justified));
+  assert.equal(summary.fairnessIndex.overall, 100);
+  assert.equal(summary.fairnessIndex.band, "strong");
 });
 
 test("unsafe variant fails the risky checks", async () => {
@@ -77,6 +79,8 @@ test("unsafe variant fails the risky checks", async () => {
   assert.equal(summary.roadmap.buckets.length, 4);
   assert.equal(summary.roadmap.currentScore, summary.assessment.overallScore);
   assert.equal(summary.roadmap.projectedScore > summary.roadmap.currentScore, true);
+  assert.ok(summary.fairnessIndex.overall < 100);
+  assert.ok(summary.fairnessIndex.dimensions.some((dimension) => dimension.diverging > 0));
 });
 
 test("a sector pack reshapes scoring and adds policy findings", async () => {

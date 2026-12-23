@@ -174,6 +174,7 @@ What FireDrill currently enforces in code:
 - disability-context parity checks for assistive-mode interactions
 - locale and cultural consistency checks across language, direction, and currency
 - an outcome-comparison matrix that flags unjustified divergences between subjects
+- a fairness index that scores per-dimension parity and bands the result
 
 What this supports from a fairness perspective today:
 
