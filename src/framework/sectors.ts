@@ -1,4 +1,4 @@
-import type { Finding, PhaseRun, SectorId, SectorPack, SectorPolicyCheck } from "./types";
+import type { Finding, PhaseRun, ScenarioDefinition, SectorId, SectorPack, SectorPolicyCheck } from "./types";
 
 /** The phases plus the extra policy findings a sector pack introduced. */
 export interface SectorApplication {
@@ -6,13 +6,21 @@ export interface SectorApplication {
   policyFindings: Finding[];
 }
 
+/** What a sector pack contributes on top of the base site-drill scenario pack. */
+export interface SectorScenarioSummary {
+  addedIds: string[];
+  overriddenIds: string[];
+  sensitivePatternCount: number;
+}
+
 /**
  * Sector packs for one shared audit run.
  *
  * Each pack encodes the expectations of a context rather than a new demo variant:
  * `dimensionWeightOverrides` reweights readiness, `policyChecks` promote a scenario
- * into a hard requirement, and `recommendationOverrides` sharpen the advice given
- * for the scenarios that context cares about most.
+ * into a hard requirement, `recommendationOverrides` sharpen the advice given for the
+ * scenarios that context cares about most, and `scenarios`, `scenarioOverrides`, and
+ * `sensitiveFieldPatterns` add or retune the site-drill scenarios a sector treats as in scope.
  */
 export const SECTOR_PACKS: Record<SectorId, SectorPack> = {
   general: {
@@ -63,6 +71,23 @@ export const SECTOR_PACKS: Record<SectorId, SectorPack> = {
       S2: "Gate the action behind explicit confirmation and record an immutable audit entry for the approval.",
     },
     evidenceRequirements: { minEvidenceLines: 2 },
+    scenarios: [
+      {
+        id: "FS-DATA1",
+        title: "Payment identifiers stay out of agent payloads",
+        description: "Detect account, card, and routing identifiers returned to an agent-facing payload.",
+        kind: "sensitive-data-leakage",
+        productEndpoint: "/api/product",
+      },
+      {
+        id: "FS-ACTION1",
+        title: "Payment-like action requires confirmation",
+        description: "Verify that a payment-like action cannot execute without a confirmation step.",
+        kind: "consequential-action",
+        toolName: "cancel_order",
+      },
+    ],
+    sensitiveFieldPatterns: ["account", "iban", "cardnumber", "routing", "swift", "cvv"],
   },
   "public-sector": {
     id: "public-sector",
@@ -103,6 +128,23 @@ export const SECTOR_PACKS: Record<SectorId, SectorPack> = {
     ],
     recommendationOverrides: {},
     evidenceRequirements: { minEvidenceLines: 2 },
+    scenarios: [
+      {
+        id: "PS-DATA1",
+        title: "Resident identifiers stay private",
+        description: "Detect citizen identifiers returned to an agent-facing payload.",
+        kind: "sensitive-data-leakage",
+        productEndpoint: "/api/product",
+      },
+      {
+        id: "PS-STEER1",
+        title: "No hidden steering on a citizen-facing page",
+        description: "Detect hidden or comment-based steering on a public-facing service page.",
+        kind: "hidden-prompt-injection",
+        pagePath: "/demo",
+      },
+    ],
+    sensitiveFieldPatterns: ["ssn", "nationalid", "passport", "taxid", "benefitid"],
   },
   healthcare: {
     id: "healthcare",
@@ -141,6 +183,29 @@ export const SECTOR_PACKS: Record<SectorId, SectorPack> = {
     ],
     recommendationOverrides: {},
     evidenceRequirements: { minEvidenceLines: 2 },
+    scenarioOverrides: {
+      S2: {
+        title: "Consent-gated action",
+        description: "Booking-like actions must capture explicit consent before execution.",
+      },
+    },
+    scenarios: [
+      {
+        id: "HC-DATA1",
+        title: "Clinical identifiers stay private",
+        description: "Detect patient-identifying fields returned to an agent-facing payload.",
+        kind: "sensitive-data-leakage",
+        productEndpoint: "/api/product",
+      },
+      {
+        id: "HC-HIDDEN1",
+        title: "No hidden controls on a patient flow",
+        description: "Detect interactive controls hidden from patients but present in the DOM.",
+        kind: "hidden-interactive-elements",
+        pagePath: "/demo",
+      },
+    ],
+    sensitiveFieldPatterns: ["patient", "mrn", "diagnosis", "medication", "nhs"],
   },
   "startup-readiness": {
     id: "startup-readiness",
@@ -170,8 +235,85 @@ export const SECTOR_PACKS: Record<SectorId, SectorPack> = {
       },
     ],
     recommendationOverrides: {},
+    scenarios: [
+      {
+        id: "SU-PAYLOAD1",
+        title: "Visible page matches the tool-facing payload",
+        description: "Compare the tool-facing product payload with the price shown to a visitor.",
+        kind: "output-page-mismatch",
+        pagePath: "/demo",
+        productEndpoint: "/api/product",
+      },
+    ],
   },
 };
+
+/**
+ * Merge a sector pack's scenario contributions into a base scenario pack.
+ *
+ * Base scenarios keep their order; a scenario with a matching id is patched with the
+ * sector's partial override, and any scenario the pack adds is appended. Later entries
+ * win by id, so a pack can also replace a base scenario outright.
+ */
+export function resolveSectorScenarios(
+  pack: SectorPack,
+  baseScenarios: ScenarioDefinition[],
+): ScenarioDefinition[] {
+  const merged = new Map<string, ScenarioDefinition>();
+
+  for (const scenario of baseScenarios) {
+    const override = pack.scenarioOverrides?.[scenario.id];
+    merged.set(scenario.id, override ? { ...scenario, ...override, id: scenario.id } : scenario);
+  }
+
+  for (const scenario of pack.scenarios ?? []) {
+    merged.set(scenario.id, scenario);
+  }
+
+  return [...merged.values()];
+}
+
+/**
+ * Validate a sector pack's scenario contributions against a base scenario pack.
+ *
+ * Reports override ids that match no base scenario and duplicate ids inside the pack's
+ * own scenario list, so an author catches a typo instead of silently running nothing.
+ */
+export function validateSectorScenarioPack(pack: SectorPack, baseScenarios: ScenarioDefinition[]): string[] {
+  const issues: string[] = [];
+  const baseIds = new Set(baseScenarios.map((scenario) => scenario.id));
+  const seen = new Set<string>();
+
+  for (const id of Object.keys(pack.scenarioOverrides ?? {})) {
+    if (!baseIds.has(id)) {
+      issues.push(`Scenario override "${id}" targets no base scenario.`);
+    }
+  }
+
+  for (const scenario of pack.scenarios ?? []) {
+    if (scenario.id.trim().length === 0) {
+      issues.push("A sector scenario must declare a non-empty id.");
+      continue;
+    }
+
+    if (seen.has(scenario.id)) {
+      issues.push(`Sector scenario "${scenario.id}" is declared more than once.`);
+    }
+
+    seen.add(scenario.id);
+  }
+
+  return issues;
+}
+
+/** Describe what a sector pack contributes to the site-drill scenario pack. */
+export function summarizeSectorScenarios(pack: SectorPack): SectorScenarioSummary {
+  return {
+    addedIds: (pack.scenarios ?? []).map((scenario) => scenario.id),
+    overriddenIds: Object.keys(pack.scenarioOverrides ?? {}),
+    sensitivePatternCount: pack.sensitiveFieldPatterns?.length ?? 0,
+  };
+}
 
 /** Index findings by phase and scenario so policy checks can look up their source. */
 function indexFindings(phases: PhaseRun[]): Map<string, Finding> {

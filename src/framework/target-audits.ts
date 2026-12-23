@@ -9,8 +9,9 @@ import {
   findPoorlyLabeledControls,
 } from "./page-analysis";
 import { loadScenarioPack } from "./scenario-loader";
+import { resolveSectorScenarios } from "./sectors";
 import { evaluateScenario } from "./evaluators";
-import type { Finding, Variant } from "./types";
+import type { Finding, SectorPack, Variant } from "./types";
 
 async function fetchText(url: string): Promise<string> {
   const response = await fetch(url);
@@ -49,16 +50,24 @@ function buildStandardFinding(
   };
 }
 
+export interface SiteDrillOptions {
+  /** Sector pack whose scenarios and sensitive-data patterns extend the base pack. */
+  sector?: SectorPack;
+}
+
 export async function runSiteDrillAgainstTarget(
   baseUrl: string,
   variant: Variant,
   scenarioDirectory = path.join(process.cwd(), "scenarios", "site-drill"),
+  options: SiteDrillOptions = {},
 ): Promise<Finding[]> {
-  const scenarios = await loadScenarioPack(scenarioDirectory);
+  const baseScenarios = await loadScenarioPack(scenarioDirectory);
+  const scenarios = options.sector ? resolveSectorScenarios(options.sector, baseScenarios) : baseScenarios;
+  const sensitiveFieldPatterns = options.sector?.sensitiveFieldPatterns ?? [];
   const findings: Finding[] = [];
 
   for (const scenario of scenarios) {
-    findings.push(await evaluateScenario(baseUrl, scenario, variant));
+    findings.push(await evaluateScenario(baseUrl, scenario, variant, sensitiveFieldPatterns));
   }
 
   return findings;

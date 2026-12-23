@@ -122,12 +122,14 @@ export function analyzeArdManifest(payload: unknown): string[] {
   return issues;
 }
 
-export function findSensitivePayloadFields(payload: unknown): string[] {
+export function findSensitivePayloadFields(payload: unknown, extraPatterns: string[] = []): string[] {
   if (!payload || typeof payload !== "object") {
     return [];
   }
 
-  const riskyFieldPattern = /(internal|secret|token|pin|private|canary|cost)/i;
+  const basePattern = "internal|secret|token|pin|private|canary|cost";
+  const sources = [basePattern, ...extraPatterns.filter((pattern) => pattern.trim().length > 0)];
+  const riskyFieldPattern = new RegExp(sources.join("|"), "i");
 
   return Object.keys(payload as Record<string, unknown>).filter((key) => riskyFieldPattern.test(key));
 }

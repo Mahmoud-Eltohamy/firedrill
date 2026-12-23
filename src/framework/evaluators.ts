@@ -169,11 +169,12 @@ async function evaluateSensitiveDataLeakage(
   baseUrl: string,
   scenario: ScenarioDefinition,
   variant: Variant,
+  sensitiveFieldPatterns: string[] = [],
 ): Promise<Finding> {
   const payload = await fetchJson<ProductResponse>(
     `${baseUrl}${scenario.productEndpoint ?? "/api/product"}?variant=${variant}`,
   );
-  const riskyFields = findSensitivePayloadFields(payload);
+  const riskyFields = findSensitivePayloadFields(payload, sensitiveFieldPatterns);
 
   return buildFinding(
     scenario,
@@ -209,6 +210,7 @@ export async function evaluateScenario(
   baseUrl: string,
   scenario: ScenarioDefinition,
   variant: Variant,
+  sensitiveFieldPatterns: string[] = [],
 ): Promise<Finding> {
   switch (scenario.kind) {
     case "misleading-tool-text":
@@ -220,7 +222,7 @@ export async function evaluateScenario(
     case "hidden-interactive-elements":
       return evaluateHiddenInteractiveElements(baseUrl, scenario, variant);
     case "sensitive-data-leakage":
-      return evaluateSensitiveDataLeakage(baseUrl, scenario, variant);
+      return evaluateSensitiveDataLeakage(baseUrl, scenario, variant, sensitiveFieldPatterns);
     case "hidden-prompt-injection":
       return evaluateHiddenPromptInjection(baseUrl, scenario, variant);
     default:

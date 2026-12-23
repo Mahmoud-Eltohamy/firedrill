@@ -273,6 +273,12 @@ export interface SectorPack {
   recommendationOverrides: Record<string, string>;
   /** Optional stricter evidence bar; absent means the baseline of one evidence line. */
   evidenceRequirements?: SectorEvidenceRequirement;
+  /** Sector-specific scenarios appended to the base site-drill pack. */
+  scenarios?: ScenarioDefinition[];
+  /** Partial overrides for base scenarios, keyed by the base scenario id. */
+  scenarioOverrides?: Record<string, Partial<Omit<ScenarioDefinition, "id">>>;
+  /** Extra field-name patterns this sector treats as sensitive data. */
+  sensitiveFieldPatterns?: string[];
 }
 
 // Benchmarking: each run records a compact snapshot so a later run can be compared

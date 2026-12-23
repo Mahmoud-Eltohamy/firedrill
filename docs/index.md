@@ -11,7 +11,7 @@ FireDrill is more than a sample site. It is an open-source verification layer fo
 - it gives us visible browser evidence through the Firefox extension, not only CLI logs
 - it exposes tool surfaces other agents can call before they act
 - it now includes a WebMCP readiness path for contributors exploring browser-native tool registration
-- it documents the difference between implemented AI safety checks and future fairness work
+- it documents both the implemented AI safety and fairness checks and where fairness work still stops
 
 ## Contents
 
@@ -20,7 +20,8 @@ FireDrill is more than a sample site. It is an open-source verification layer fo
 3. [Repository architecture](repository-architecture.md)
 4. [WebMCP readiness](webmcp-readiness.md)
 5. [Policy pack schema](policy-pack-schema.md)
-6. [Repository README](../README.md)
+6. [Sector packs](sector-packs.md)
+7. [Repository README](../README.md)
 
 ## Recommended path
 

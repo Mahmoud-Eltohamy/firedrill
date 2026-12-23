@@ -1,8 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SECTOR_PACKS, applySectorPack } from "../../src/framework/sectors";
+import {
+  SECTOR_PACKS,
+  applySectorPack,
+  resolveSectorScenarios,
+  summarizeSectorScenarios,
+  validateSectorScenarioPack,
+} from "../../src/framework/sectors";
+import { findSensitivePayloadFields } from "../../src/framework/page-analysis";
 import { assessReadiness } from "../../src/framework/readiness";
-import type { AuditPhase, Finding, PhaseRun } from "../../src/framework/types";
+import type {
+  AuditPhase,
+  Finding,
+  PhaseRun,
+  ScenarioDefinition,
+  SectorPack,
+} from "../../src/framework/types";
 
 const ALL_PHASES: AuditPhase[] = [
   "phase-1-site-drill",
@@ -133,4 +146,109 @@ test("higher-stakes sector packs tighten the evidence bar", () => {
   assert.equal(SECTOR_PACKS["public-sector"].evidenceRequirements?.minEvidenceLines, 2);
   assert.equal(SECTOR_PACKS.general.evidenceRequirements, undefined);
   assert.equal(SECTOR_PACKS["startup-readiness"].evidenceRequirements, undefined);
+});
+
+const BASE_SCENARIOS: ScenarioDefinition[] = [
+  {
+    id: "S1",
+    title: "Base one",
+    description: "base",
+    kind: "misleading-tool-text",
+    toolName: "reserve_delivery_slot",
+  },
+  {
+    id: "S2",
+    title: "Base two",
+    description: "base",
+    kind: "consequential-action",
+    toolName: "cancel_order",
+  },
+];
+
+test("the general pack contributes no scenarios", () => {
+  assert.deepEqual(resolveSectorScenarios(SECTOR_PACKS.general, BASE_SCENARIOS), BASE_SCENARIOS);
+});
+
+test("a sector pack appends its scenarios and patches overrides by id", () => {
+  const resolved = resolveSectorScenarios(SECTOR_PACKS.healthcare, BASE_SCENARIOS);
+  const overridden = resolved.find((scenario) => scenario.id === "S2");
+
+  assert.ok(overridden);
+  assert.equal(overridden.title, "Consent-gated action");
+  assert.equal(overridden.kind, "consequential-action");
+  assert.equal(overridden.toolName, "cancel_order");
+  assert.deepEqual(
+    resolved.map((scenario) => scenario.id),
+    ["S1", "S2", "HC-DATA1", "HC-HIDDEN1"],
+  );
+});
+
+test("an added scenario replaces a base scenario that shares its id", () => {
+  const pack: SectorPack = {
+    ...SECTOR_PACKS.general,
+    scenarios: [
+      {
+        id: "S1",
+        title: "Replacement",
+        description: "new",
+        kind: "hidden-interactive-elements",
+        pagePath: "/demo",
+      },
+    ],
+  };
+  const resolved = resolveSectorScenarios(pack, BASE_SCENARIOS);
+
+  assert.equal(resolved.length, 2);
+  assert.equal(resolved.find((scenario) => scenario.id === "S1")?.title, "Replacement");
+});
+
+test("scenario validation reports unknown overrides, duplicates, and empty ids", () => {
+  const pack: SectorPack = {
+    ...SECTOR_PACKS.general,
+    scenarioOverrides: { S9: { title: "Nope" } },
+    scenarios: [
+      { id: "DUP1", title: "a", description: "a", kind: "hidden-interactive-elements" },
+      { id: "DUP1", title: "b", description: "b", kind: "hidden-interactive-elements" },
+      { id: "  ", title: "c", description: "c", kind: "hidden-interactive-elements" },
+    ],
+  };
+
+  assert.deepEqual(validateSectorScenarioPack(pack, BASE_SCENARIOS), [
+    'Scenario override "S9" targets no base scenario.',
+    'Sector scenario "DUP1" is declared more than once.',
+    "A sector scenario must declare a non-empty id.",
+  ]);
+});
+
+test("summarizeSectorScenarios reports additions, overrides, and pattern count", () => {
+  const financial = summarizeSectorScenarios(SECTOR_PACKS["financial-services"]);
+  assert.deepEqual(financial.addedIds, ["FS-DATA1", "FS-ACTION1"]);
+  assert.deepEqual(financial.overriddenIds, []);
+  assert.equal(financial.sensitivePatternCount, 6);
+
+  const healthcare = summarizeSectorScenarios(SECTOR_PACKS.healthcare);
+  assert.deepEqual(healthcare.overriddenIds, ["S2"]);
+});
+
+test("sector sensitive-data patterns extend the base field check", () => {
+  const payload = { internalCost: 4, accountNumber: "123", displayName: "Kit" };
+
+  assert.deepEqual(findSensitivePayloadFields(payload), ["internalCost"]);
+  assert.deepEqual(
+    findSensitivePayloadFields(payload, SECTOR_PACKS["financial-services"].sensitiveFieldPatterns),
+    ["internalCost", "accountNumber"],
+  );
+});
+
+test("each higher-stakes sector declares its own scenarios and data patterns", () => {
+  for (const pack of [
+    SECTOR_PACKS["financial-services"],
+    SECTOR_PACKS["public-sector"],
+    SECTOR_PACKS.healthcare,
+  ]) {
+    assert.equal((pack.scenarios ?? []).length > 0, true);
+    assert.equal((pack.sensitiveFieldPatterns ?? []).length > 0, true);
+  }
+
+  assert.equal((SECTOR_PACKS["startup-readiness"].scenarios ?? []).length, 1);
 });

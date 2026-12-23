@@ -24,12 +24,13 @@ This split is important because it keeps the open-source verifier useful after t
 ## Verification flow
 
 1. The demo site exposes a safe and unsafe variant.
-2. The framework runs site-drill checks against that target.
-3. Standards audits inspect discovery and agent-facing files.
-4. Firefox extension checks validate the local add-on package.
-5. WebMCP readiness checks inspect schema quality, registration hooks, and safety metadata.
-6. Authored policy packs from `policy-packs/` add their checks to the matching phases.
-7. Reports are written under `.local/artifacts/runs/`.
+2. The selected sector pack contributes its own scenarios and sensitive-data patterns to the site-drill pack.
+3. The framework runs site-drill checks against that target.
+4. Standards audits inspect discovery and agent-facing files.
+5. Firefox extension checks validate the local add-on package.
+6. WebMCP readiness checks inspect schema quality, registration hooks, and safety metadata.
+7. Authored policy packs from `policy-packs/` add their checks to the matching phases.
+8. Reports are written under `.local/artifacts/runs/`.
 
 ## Safety and fairness in the code
 
@@ -39,13 +40,15 @@ AI safety is enforced directly in the current implementation:
 - [`src/framework/target-audits.ts`](../src/framework/target-audits.ts) checks discovery files, labeling quality, and layout stability
 - [`src/framework/webmcp-audit.ts`](../src/framework/webmcp-audit.ts) checks tool schemas and safety metadata for browser-native tool registration
 
-Fairness is present today mainly through transparency and accessibility checks, especially:
+Fairness now runs as a dedicated scanner phase (`phase-5-ai-safety-fairness`) alongside transparency and accessibility checks:
 
-- visible versus machine-facing output validation
-- confirmation and policy clarity
-- accessible labeling quality
+- equivalent-persona parity for quote, availability, and action-policy consistency
+- protected-attribute, disability-context, and locale-consistency checks
+- an outcome-comparison matrix that flags unjustified divergences between subjects
+- a fairness index that reduces the matrix to per-dimension parity ratios and a 0-100 score
+- a four-fifths-style impact ratio over the simulated groups
 
-Direct bias and disparate-impact testing are not yet implemented as first-class scanner phases.
+These checks compare simulated subjects, not measured real-world user populations, so FireDrill reports parity over a model rather than population-level bias.
 
 ## Agent integration points
 
@@ -63,7 +66,7 @@ These integration points are intended to help an agent run discovery and pre-act
 
 - `src/framework/readiness.ts` scores eight weighted dimensions (weights sum to 100). A sector pack can override the weights, and can also raise the evidence bar for the `evidence-reviewability` dimension so higher-stakes sectors demand more inspectable evidence per finding.
 - `src/framework/roadmap.ts` turns every failed finding into a remediation item classified by severity, effort, and owner, then buckets it into `Now`/`30 days`/`60 days`/`90 days`. Items also carry a `dependsOn` list so foundational work (discovery surfaces, confirmation gating) is ordered ahead of the checks that build on it.
-- `src/framework/sectors.ts` holds the sector packs. Each pack reweights the readiness dimensions, adds sector policy checks, sharpens recommendations, and may tighten the evidence bar.
+- `src/framework/sectors.ts` holds the sector packs. Each pack reweights the readiness dimensions, adds sector policy checks, sharpens recommendations, may tighten the evidence bar, and can add or override site-drill scenarios and extend the sensitive-data field patterns for its domain. The full reference is in [Sector packs](sector-packs.md).
 
 ## Policy authoring
 

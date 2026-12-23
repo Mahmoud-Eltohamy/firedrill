@@ -57,6 +57,28 @@ test("CLI writes phased reports end to end", async () => {
   }
 });
 
+test("CLI reports the sector scenario contributions", async () => {
+  const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-sector-e2e-"));
+
+  try {
+    const result = await runCli([
+      "demo",
+      "--variant",
+      "safe",
+      "--sector",
+      "financial-services",
+      "--output",
+      outputRoot,
+    ]);
+
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /Sector: Financial Services \(financial-services\)/);
+    assert.match(result.stdout, /Sector scenarios: 2 added, 0 overridden; 6 sensitive-data pattern\(s\)\./);
+  } finally {
+    await rm(outputRoot, { recursive: true, force: true });
+  }
+});
+
 test("CLI pilot workflow exports an approval evidence bundle", async () => {
   const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-pilot-e2e-"));
 

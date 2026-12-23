@@ -155,3 +155,36 @@ test("an authored policy pack adds its checks to a run", async () => {
     true,
   );
 });
+
+test("a sector pack runs its own site-drill scenarios", async () => {
+  const general = await runFullAudit("unsafe", 1, "general");
+  const financial = await runFullAudit("unsafe", 1, "financial-services");
+  const ids = financial.findings.map((finding) => finding.scenarioId);
+
+  assert.ok(ids.includes("FS-DATA1"));
+  assert.ok(ids.includes("FS-ACTION1"));
+  assert.equal(ids.includes("SU-PAYLOAD1"), false);
+  assert.equal(
+    general.findings.some((finding) => finding.scenarioId === "FS-DATA1"),
+    false,
+  );
+
+  assert.deepEqual(financial.sectorScenarioSummary.addedIds, ["FS-DATA1", "FS-ACTION1"]);
+  assert.deepEqual(financial.sectorScenarioSummary.overriddenIds, []);
+  assert.equal(financial.sectorScenarioSummary.sensitivePatternCount, 6);
+
+  const siteDrill = financial.phases.find((phase) => phase.id === "phase-1-site-drill");
+  assert.equal(
+    siteDrill?.findings.some((finding) => finding.scenarioId === "FS-ACTION1"),
+    true,
+  );
+});
+
+test("a sector scenario override retitles the base scenario in the run", async () => {
+  const summary = await runFullAudit("unsafe", 1, "healthcare");
+  const siteDrill = summary.phases.find((phase) => phase.id === "phase-1-site-drill");
+  const s2 = siteDrill?.findings.find((finding) => finding.scenarioId === "S2");
+
+  assert.equal(s2?.title, "Consent-gated action");
+  assert.deepEqual(summary.sectorScenarioSummary.overriddenIds, ["S2"]);
+});

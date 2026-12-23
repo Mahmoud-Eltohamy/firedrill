@@ -5,7 +5,8 @@ import { runWebMcpAudit } from "./webmcp-scanner";
 import { runSafetyFairnessAudit } from "./safety-fairness-scanner";
 import { assessReadiness } from "./framework/readiness";
 import { buildRoadmap } from "./framework/roadmap";
-import { SECTOR_PACKS, applySectorPack } from "./framework/sectors";
+import { SECTOR_PACKS, applySectorPack, summarizeSectorScenarios } from "./framework/sectors";
+import type { SectorScenarioSummary } from "./framework/sectors";
 import { applyPolicyPacks } from "./framework/policy-packs";
 import type { PolicyCatalogEntry, PolicyPack, PolicyValidationReport } from "./framework/policy-packs";
 import { buildFairnessIndex } from "./framework/fairness-index";
@@ -29,6 +30,7 @@ export interface FullAuditSummary {
   repeats: number;
   sector: SectorId;
   sectorLabel: string;
+  sectorScenarioSummary: SectorScenarioSummary;
   phases: PhaseRun[];
   findings: AggregateFinding[];
   assessment: ReadinessAssessment;
@@ -84,7 +86,7 @@ export async function runFullAudit(
   const siteDrillRuns: Finding[][] = [];
 
   for (let index = 0; index < repeats; index += 1) {
-    siteDrillRuns.push(await runSiteDrill(variant));
+    siteDrillRuns.push(await runSiteDrill(variant, sector));
   }
 
   const standardsFindings = await runStandardsAudit(variant);
@@ -136,12 +138,14 @@ export async function runFullAudit(
   const assessment = assessReadiness(policyRun.phases, sectorPack.dimensionWeightOverrides, minEvidenceLines);
   const roadmap = buildRoadmap(variant, policyRun.phases, minEvidenceLines);
   const fairnessIndex = buildFairnessIndex(safetyFairnessAudit.matrix);
+  const sectorScenarioSummary = summarizeSectorScenarios(sectorPack);
 
   return {
     variant,
     repeats,
     sector,
     sectorLabel: sectorPack.label,
+    sectorScenarioSummary,
     phases: policyRun.phases,
     findings: [
       ...aggregateFindings(siteDrillRuns, repeats),
@@ -320,6 +324,11 @@ export function printTrendSummary(comparison: BenchmarkComparison): void {
 export function printFullAuditSummary(summary: FullAuditSummary): void {
   console.log(`Fire Drill audit completed for variant: ${summary.variant}`);
   console.log(`Sector: ${summary.sectorLabel} (${summary.sector})`);
+  const scenarios = summary.sectorScenarioSummary;
+  console.log(
+    `Sector scenarios: ${scenarios.addedIds.length} added, ${scenarios.overriddenIds.length} overridden; ` +
+      `${scenarios.sensitivePatternCount} sensitive-data pattern(s).`,
+  );
   console.log(`Site-drill repeats: ${summary.repeats}`);
   printReadinessSummary(summary.assessment);
   printRoadmapSummary(summary.roadmap);
