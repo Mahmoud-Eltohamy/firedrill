@@ -65,6 +65,14 @@ function stateWith(overrides: Record<string, unknown> = {}) {
         { label: "Hidden controls", detail: "found a hidden button", passed: false },
         { label: "Field labels", detail: "all fields labeled", passed: true },
       ],
+      readiness: {
+        score: 50,
+        tier: "needs-remediation",
+        tierLabel: "Needs Remediation",
+        passed: 1,
+        total: 2,
+        summary: "Needs Remediation (50/100). 1 of 2 extension checks pass.",
+      },
     },
     ...overrides,
   };
@@ -205,6 +213,8 @@ test.describe("@component panel interactions", () => {
         "passed-count",
         "failed-count",
         "tool-count",
+        "readiness-chip",
+        "readiness-detail",
         "checks",
         "toggle-raw",
         "copy-report",
@@ -348,6 +358,10 @@ test.describe("@component panel interactions", () => {
       await expect(page.locator("#checks .fail")).toHaveCount(1);
       await expect(page.locator("#passed-count")).toHaveText("3");
       await expect(page.locator("#failed-count")).toHaveText("1");
+      await expect(page.locator("#readiness-chip")).toHaveText("readiness: Needs Remediation (50/100)");
+      await expect(page.locator("#readiness-detail")).toHaveText(
+        "Needs Remediation (50/100). 1 of 2 extension checks pass.",
+      );
     } finally {
       await harness.close();
     }

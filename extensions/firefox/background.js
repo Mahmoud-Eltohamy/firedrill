@@ -12,6 +12,7 @@ const {
   STORAGE_KEY,
   toolDecisionKey,
   getToolDecision,
+  assessExtensionReadiness,
 } = globalThis.FireDrillBackgroundUtils;
 
 const { createGatewayBridge } = globalThis.FireDrillGatewayBridge;
@@ -272,12 +273,14 @@ async function askContentScript(tabId, message, frameId) {
 
 function summarizeFindings(payload) {
   if (!payload || payload.error) {
+    const errorChecks = [
+      { label: "Extension audit", passed: false, detail: (payload && payload.error) || "Unknown error." },
+    ];
     return {
       passed: 0,
       failed: 1,
-      checks: [
-        { label: "Extension audit", passed: false, detail: (payload && payload.error) || "Unknown error." },
-      ],
+      checks: errorChecks,
+      readiness: assessExtensionReadiness(errorChecks),
     };
   }
 
@@ -342,7 +345,7 @@ function summarizeFindings(payload) {
 
   const passed = checks.filter((check) => check.passed).length;
 
-  return { passed, failed: checks.length - passed, checks };
+  return { passed, failed: checks.length - passed, checks, readiness: assessExtensionReadiness(checks) };
 }
 
 async function runAudit() {

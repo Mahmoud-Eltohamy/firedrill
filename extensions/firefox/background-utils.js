@@ -210,6 +210,52 @@
     return decisions[toolDecisionKey(origin, name)] || "pending";
   }
 
+  // ---- Readiness score mirror --------------------------------------------
+
+  // The add-on runs its audit in a separate plain-JS path, so it cannot import
+  // the TypeScript scorer in src/framework/readiness.ts. These tier bands and the
+  // pass-ratio maths mirror that module so the panel shows the same score and
+  // maturity tier the CLI prints. The bands are pinned by
+  // tests/unit/firefox-extension-utils.test.ts to catch drift.
+  const READINESS_TIERS = [
+    { minScore: 85, tier: "ready-to-pilot", label: "Ready to Pilot" },
+    { minScore: 70, tier: "conditionally-ready", label: "Conditionally Ready" },
+    { minScore: 50, tier: "needs-remediation", label: "Needs Remediation" },
+    { minScore: 0, tier: "not-ready", label: "Not Ready" },
+  ];
+
+  function readinessPercentage(passedChecks, totalChecks) {
+    if (totalChecks === 0) {
+      return 100;
+    }
+
+    return Math.round((passedChecks / totalChecks) * 100);
+  }
+
+  function resolveReadinessTier(score) {
+    const band = READINESS_TIERS.find((candidate) => score >= candidate.minScore);
+    const match = band || READINESS_TIERS[READINESS_TIERS.length - 1];
+    return { tier: match.tier, label: match.label };
+  }
+
+  // Reduce the extension audit's flat check list to the same score/tier contract
+  // the readiness assessment exposes: a 0-100 score, a tier id, and a human label.
+  function assessExtensionReadiness(checks) {
+    const list = Array.isArray(checks) ? checks : [];
+    const passed = list.filter((check) => check && check.passed).length;
+    const score = readinessPercentage(passed, list.length);
+    const tier = resolveReadinessTier(score);
+
+    return {
+      score,
+      tier: tier.tier,
+      tierLabel: tier.label,
+      passed,
+      total: list.length,
+      summary: `${tier.label} (${score}/100). ${passed} of ${list.length} extension checks pass.`,
+    };
+  }
+
   const api = {
     buildVariantAwareUrl,
     getVariantFromTabUrl,
@@ -229,6 +275,10 @@
     STORAGE_KEY,
     toolDecisionKey,
     getToolDecision,
+    READINESS_TIERS,
+    readinessPercentage,
+    resolveReadinessTier,
+    assessExtensionReadiness,
   };
 
   root.FireDrillBackgroundUtils = api;

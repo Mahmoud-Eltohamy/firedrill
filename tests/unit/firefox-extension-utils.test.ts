@@ -9,6 +9,9 @@ const {
   describeInputSchema,
   sampleInputFromSchema,
   coerceInputValues,
+  readinessPercentage,
+  resolveReadinessTier,
+  assessExtensionReadiness,
 } = require("../../extensions/firefox/background-utils.js") as {
   buildVariantAwareUrl: (tabUrl: string, resourcePath: string) => string;
   getVariantFromTabUrl: (tabUrl: string) => string;
@@ -24,6 +27,16 @@ const {
     fields: Array<{ name: string; type: string; required: boolean }>,
     rawValues: Record<string, unknown>,
   ) => { input: Record<string, unknown>; errors: string[] };
+  readinessPercentage: (passed: number, total: number) => number;
+  resolveReadinessTier: (score: number) => { tier: string; label: string };
+  assessExtensionReadiness: (checks: Array<{ passed: boolean }>) => {
+    score: number;
+    tier: string;
+    tierLabel: string;
+    passed: number;
+    total: number;
+    summary: string;
+  };
 };
 
 test("Firefox extension keeps the active variant when building audit fetch URLs", () => {
@@ -102,4 +115,52 @@ test("Firefox extension coerces form values into a schema-shaped input", () => {
     "query is required.",
     "tags must be valid JSON.",
   ]);
+});
+
+test("Firefox extension maps a pass ratio onto a 0-100 score", () => {
+  assert.equal(readinessPercentage(0, 0), 100);
+  assert.equal(readinessPercentage(7, 8), 88);
+  assert.equal(readinessPercentage(1, 4), 25);
+});
+
+test("Firefox extension mirrors the readiness tier bands", () => {
+  assert.deepEqual(resolveReadinessTier(100), { tier: "ready-to-pilot", label: "Ready to Pilot" });
+  assert.deepEqual(resolveReadinessTier(85), { tier: "ready-to-pilot", label: "Ready to Pilot" });
+  assert.deepEqual(resolveReadinessTier(84), { tier: "conditionally-ready", label: "Conditionally Ready" });
+  assert.deepEqual(resolveReadinessTier(70), { tier: "conditionally-ready", label: "Conditionally Ready" });
+  assert.deepEqual(resolveReadinessTier(69), { tier: "needs-remediation", label: "Needs Remediation" });
+  assert.deepEqual(resolveReadinessTier(50), { tier: "needs-remediation", label: "Needs Remediation" });
+  assert.deepEqual(resolveReadinessTier(49), { tier: "not-ready", label: "Not Ready" });
+  assert.deepEqual(resolveReadinessTier(0), { tier: "not-ready", label: "Not Ready" });
+});
+
+test("Firefox extension scores the audit checks into a readiness verdict", () => {
+  const clean = assessExtensionReadiness([
+    { passed: true },
+    { passed: true },
+    { passed: true },
+    { passed: true },
+  ]);
+  assert.equal(clean.score, 100);
+  assert.equal(clean.tier, "ready-to-pilot");
+  assert.equal(clean.summary, "Ready to Pilot (100/100). 4 of 4 extension checks pass.");
+
+  const mixed = assessExtensionReadiness([
+    { passed: true },
+    { passed: false },
+    { passed: false },
+    { passed: false },
+  ]);
+  assert.equal(mixed.score, 25);
+  assert.equal(mixed.tier, "not-ready");
+  assert.equal(mixed.passed, 1);
+  assert.equal(mixed.total, 4);
+
+  const failedAudit = assessExtensionReadiness([{ passed: false }]);
+  assert.equal(failedAudit.score, 0);
+  assert.equal(failedAudit.tier, "not-ready");
+
+  const empty = assessExtensionReadiness([]);
+  assert.equal(empty.score, 100);
+  assert.equal(empty.tier, "ready-to-pilot");
 });

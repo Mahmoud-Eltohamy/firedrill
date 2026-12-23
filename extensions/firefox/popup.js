@@ -20,6 +20,8 @@ const el = {
   passedCount: document.getElementById("passed-count"),
   failedCount: document.getElementById("failed-count"),
   toolCount: document.getElementById("tool-count"),
+  readinessChip: document.getElementById("readiness-chip"),
+  readinessDetail: document.getElementById("readiness-detail"),
   checks: document.getElementById("checks"),
   toggleRaw: document.getElementById("toggle-raw"),
   copyReport: document.getElementById("copy-report"),
@@ -169,6 +171,19 @@ function renderBanner(container, message, kind) {
   container.replaceChildren(makeElement("div", { className: `banner ${kind || "warn"}`, text: message }));
 }
 
+function renderReadiness(readiness) {
+  if (!readiness) {
+    el.readinessChip.textContent = "readiness: —";
+    el.readinessChip.className = "chip";
+    el.readinessDetail.textContent = "";
+    return;
+  }
+
+  el.readinessChip.textContent = `readiness: ${readiness.tierLabel} (${readiness.score}/100)`;
+  el.readinessChip.className = `chip ${readiness.tier}`;
+  el.readinessDetail.textContent = readiness.summary;
+}
+
 function renderChecks(summary) {
   if (!summary) {
     el.summary.hidden = true;
@@ -178,6 +193,7 @@ function renderChecks(summary) {
   el.summary.hidden = false;
   el.passedCount.textContent = String(summary.passed);
   el.failedCount.textContent = String(summary.failed);
+  renderReadiness(summary.readiness);
   el.checks.replaceChildren(
     ...summary.checks.map((check) =>
       makeElement("div", {
@@ -682,6 +698,7 @@ function reportFilename(origin, extension) {
 function buildHtmlReport(state) {
   const risk = (state && state.risk) || {};
   const summary = (state && state.summary) || { passed: 0, failed: 0, checks: [] };
+  const readiness = summary.readiness;
   const tools = (state && state.tools) || [];
   const origin = (state && state.tab && state.tab.origin) || "unknown";
   const checksHtml = (summary.checks || [])
@@ -709,6 +726,11 @@ function buildHtmlReport(state) {
 <p class="muted">${escapeHtml(origin)} · generated ${new Date().toLocaleString()}</p>
 <h2>Risk: ${escapeHtml(risk.level || "low")}</h2>
 <p>${risk.total || 0} tools · ${risk.consequential || 0} consequential · ${risk.untrusted || 0} untrusted</p>
+${
+  readiness
+    ? `<h2>Readiness: ${escapeHtml(readiness.tierLabel)} (${escapeHtml(String(readiness.score))}/100)</h2><p class="muted">${escapeHtml(readiness.summary)}</p>`
+    : ""
+}
 <h2>Checks (${summary.passed} passed / ${summary.failed} failed)</h2><ul>${checksHtml}</ul>
 <h2>WebMCP tools (${tools.length})</h2><ul>${toolsHtml || '<li class="muted">None detected.</li>'}</ul>
 </body></html>`;
