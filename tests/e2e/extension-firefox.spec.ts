@@ -213,16 +213,29 @@ test.describe("real Firefox add-on (WebDriver BiDi)", () => {
     const popup = await openPopup();
     await runAudit(popup);
 
-    const counts = await readJson<{ passed: string; failed: string; tools: string; checks: number }>(
+    const counts = await readJson<{
+      passed: string;
+      failed: string;
+      tools: string;
+      checks: number;
+      readiness: string;
+    }>(
       popup,
       `({
         passed: document.getElementById('passed-count').textContent,
         failed: document.getElementById('failed-count').textContent,
         tools: document.getElementById('tool-count').textContent,
         checks: document.querySelectorAll('#checks .check').length,
+        readiness: document.getElementById('readiness-chip').textContent,
       })`,
     );
-    expect(counts).toEqual({ passed: "8", failed: "0", tools: "8", checks: 8 });
+    expect(counts).toEqual({
+      passed: "8",
+      failed: "0",
+      tools: "8",
+      checks: 8,
+      readiness: "readiness: Ready to Pilot (100/100)",
+    });
 
     const checks = await session.evaluateIn<string>(popup, "document.getElementById('checks').textContent");
     expect(checks).toContain("Hidden interactive elements");
@@ -244,15 +257,21 @@ test.describe("real Firefox add-on (WebDriver BiDi)", () => {
     const popup = await openPopup();
     await runAudit(popup);
 
-    const counts = await readJson<{ passed: string; failed: string; tools: string }>(
+    const counts = await readJson<{ passed: string; failed: string; tools: string; readiness: string }>(
       popup,
       `({
         passed: document.getElementById('passed-count').textContent,
         failed: document.getElementById('failed-count').textContent,
         tools: document.getElementById('tool-count').textContent,
+        readiness: document.getElementById('readiness-chip').textContent,
       })`,
     );
-    expect(counts).toEqual({ passed: "0", failed: "8", tools: "8" });
+    expect(counts).toEqual({
+      passed: "0",
+      failed: "8",
+      tools: "8",
+      readiness: "readiness: Not Ready (0/100)",
+    });
 
     // These signals come from the add-on's content script reading the live DOM,
     // so they prove the injected content script ran in the real page.
