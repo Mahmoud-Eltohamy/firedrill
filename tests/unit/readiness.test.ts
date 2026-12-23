@@ -113,6 +113,23 @@ test("the evidence dimension counts findings without inspectable evidence", () =
   assert.deepEqual(evidence.failingScenarioIds, ["S1", "S2"]);
 });
 
+test("a sector evidence bar treats thin findings as failing the evidence dimension", () => {
+  const phases = [
+    makePhase("phase-1-site-drill", [makeFinding({ scenarioId: "S1", evidence: ["only one line"] })]),
+  ];
+
+  const baseline = assessReadiness(phases);
+  const tightened = assessReadiness(phases, {}, 2);
+
+  const baselineEvidence = baseline.dimensions.find((d) => d.id === "evidence-reviewability");
+  const tightenedEvidence = tightened.dimensions.find((d) => d.id === "evidence-reviewability");
+
+  assert.equal(baselineEvidence?.score, 100);
+  assert.equal(tightenedEvidence?.score, 0);
+  assert.deepEqual(tightenedEvidence?.failingScenarioIds, ["S1"]);
+  assert.equal(tightened.overallScore < baseline.overallScore, true);
+});
+
 test("an empty run scores as ready instead of failing silently", () => {
   const assessment = assessReadiness([]);
 

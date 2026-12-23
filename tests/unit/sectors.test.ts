@@ -126,3 +126,11 @@ test("every sector pack declares a matching id and a label", () => {
     assert.equal(pack.summary.length > 0, true);
   }
 });
+
+test("higher-stakes sector packs tighten the evidence bar", () => {
+  assert.equal(SECTOR_PACKS["financial-services"].evidenceRequirements?.minEvidenceLines, 2);
+  assert.equal(SECTOR_PACKS.healthcare.evidenceRequirements?.minEvidenceLines, 2);
+  assert.equal(SECTOR_PACKS["public-sector"].evidenceRequirements?.minEvidenceLines, 2);
+  assert.equal(SECTOR_PACKS.general.evidenceRequirements, undefined);
+  assert.equal(SECTOR_PACKS["startup-readiness"].evidenceRequirements, undefined);
+});

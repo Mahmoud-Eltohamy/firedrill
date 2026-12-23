@@ -49,6 +49,7 @@ function roadmapItem(scenarioId: string, severity: RoadmapSeverity): RoadmapItem
     owner: "trust-and-safety",
     timeline: "now",
     readinessImpact: 4.5,
+    dependsOn: [],
   };
 }
 

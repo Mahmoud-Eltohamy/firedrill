@@ -171,6 +171,31 @@ test("items are sorted by descending score impact", () => {
   );
 });
 
+test("dependency order places a prerequisite before the item that depends on it", () => {
+  const plan = buildRoadmap(
+    "unsafe",
+    phasesWith(failing("phase-2-standards", "STD1"), failing("phase-4-webmcp", "WMC1")),
+  );
+
+  // Both land in the 30-days bucket; WMC1 depends on the discovery surface STD1.
+  const thirtyDays = plan.buckets.find((bucket) => bucket.timeline === "30-days");
+  assert.deepEqual(
+    thirtyDays?.items.map((item) => item.scenarioId),
+    ["STD1", "WMC1"],
+  );
+
+  const wmc1 = plan.items.find((item) => item.scenarioId === "WMC1");
+  const std1 = plan.items.find((item) => item.scenarioId === "STD1");
+  assert.deepEqual(wmc1?.dependsOn, ["phase-2-standards:STD1"]);
+  assert.deepEqual(std1?.dependsOn, []);
+});
+
+test("dependency edges are limited to prerequisites present in the plan", () => {
+  const plan = buildRoadmap("unsafe", phasesWith(failing("phase-4-webmcp", "WMC1")));
+
+  assert.deepEqual(plan.items[0].dependsOn, []);
+});
+
 test("a clean run produces an empty roadmap", () => {
   const plan = buildRoadmap("safe", phasesWith(passing("phase-1-site-drill", "S1")));
 

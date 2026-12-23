@@ -142,7 +142,7 @@ async function listChecks(scenarioDirectory = defaultScenarioDirectory()): Promi
   return {
     toolName: "fire_drill_list_checks",
     ok: true,
-    summary: `Loaded ${scenarios.length} scenario checks, 7 standards checks, 6 WebMCP readiness checks, and ${safetyFairnessChecks.length} AI safety and fairness checks.`,
+    summary: `Loaded ${scenarios.length} scenario checks, 7 standards checks, 14 WebMCP readiness checks, and ${safetyFairnessChecks.length} AI safety and fairness checks.`,
     findings: [],
     metadata: {
       scenarioChecks: scenarios.map((scenario: ScenarioDefinition) => ({
@@ -166,6 +166,14 @@ async function listChecks(scenarioDirectory = defaultScenarioDirectory()): Promi
         "WMC4 Verifier tools exposed through WebMCP",
         "WMC5 Consequential tool metadata safety",
         "WMC6 Read-only tool safety metadata",
+        "WMC7 Cross-origin tool exposure",
+        "WMC8 Permissions Policy and secure context",
+        "WMC9 Registration validation coverage",
+        "WMC10 Tool lifecycle event coverage",
+        "WMC11 Abort-safe tool execution",
+        "WMC12 Tool intent and annotation consistency",
+        "WMC13 Over-parameterization and sensitive-data bait",
+        "WMC14 Consequential actions gated by verifier and confirmation",
       ],
       safetyFairnessChecks,
     },

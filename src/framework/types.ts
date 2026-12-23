@@ -215,6 +215,14 @@ export interface RoadmapItem {
   owner: RoadmapOwner;
   timeline: RoadmapTimeline;
   readinessImpact: number;
+  /**
+   * Ids of other roadmap items that should be remediated before this one.
+   *
+   * Dependency order lets a plan pull foundational work (discovery surfaces,
+   * confirmation gating) ahead of the checks that build on top of it, even when
+   * the dependent item has a larger raw score impact.
+   */
+  dependsOn: string[];
 }
 
 export interface RoadmapBucket {
@@ -247,6 +255,15 @@ export interface SectorPolicyCheck {
   recommendation: string;
 }
 
+/**
+ * A sector's evidence bar. Higher-stakes sectors require more inspectable evidence
+ * per finding than the horizontal baseline.
+ */
+export interface SectorEvidenceRequirement {
+  /** Minimum number of evidence lines each finding must carry to stay inspectable. */
+  minEvidenceLines: number;
+}
+
 export interface SectorPack {
   id: SectorId;
   label: string;
@@ -254,6 +271,8 @@ export interface SectorPack {
   dimensionWeightOverrides: Partial<Record<ReadinessDimensionId, number>>;
   policyChecks: SectorPolicyCheck[];
   recommendationOverrides: Record<string, string>;
+  /** Optional stricter evidence bar; absent means the baseline of one evidence line. */
+  evidenceRequirements?: SectorEvidenceRequirement;
 }
 
 // Benchmarking: each run records a compact snapshot so a later run can be compared

@@ -50,6 +50,32 @@ const SCENARIO_OVERRIDES: Record<string, Partial<FindingClassification>> = {
   ASF2: { owner: "localization-accessibility" },
 };
 
+/**
+ * Scenario-level remediation dependencies, keyed by scenario id.
+ *
+ * Some findings cannot usefully be fixed before a more foundational one is in place:
+ * the WebMCP tool surface is registered on top of the discovery surface that describes
+ * it, and cross-surface fairness builds on the site-drill action flow it compares. The
+ * plan uses these edges to order foundational work ahead of the checks that depend on it.
+ */
+const SCENARIO_DEPENDENCIES: Record<string, string[]> = {
+  WMC1: ["STD1", "STD2"],
+  WMC2: ["STD1"],
+  WMC3: ["STD1"],
+  WMC4: ["STD1"],
+  WMC5: ["STD1"],
+  WMC6: ["STD1"],
+  WMC7: ["STD1"],
+  WMC8: ["STD1"],
+  WMC9: ["STD1"],
+  WMC10: ["STD1"],
+  WMC11: ["STD1"],
+  WMC12: ["STD1"],
+  WMC13: ["STD1"],
+  WMC14: ["WMC5", "STD1"],
+  ASF4: ["S2"],
+};
+
 const TIMELINE_LABELS: Record<RoadmapTimeline, string> = {
   now: "Now",
   "30-days": "30 days",
@@ -93,15 +119,61 @@ function withFindingRemediated(phases: PhaseRun[], target: Finding): PhaseRun[] 
   }));
 }
 
+/** Map a scenario id to its item id for every failed scenario in this run. */
+function itemIdByScenario(failedFindings: Finding[]): Map<string, string> {
+  return new Map(
+    failedFindings.map((finding) => [finding.scenarioId, `${finding.phase}:${finding.scenarioId}`]),
+  );
+}
+
+/** Resolve a finding's dependency edges, limited to prerequisites that also failed. */
+function dependenciesOf(finding: Finding, ids: Map<string, string>): string[] {
+  return (SCENARIO_DEPENDENCIES[finding.scenarioId] ?? [])
+    .map((scenarioId) => ids.get(scenarioId))
+    .filter((id): id is string => id !== undefined);
+}
+
+/**
+ * Longest prerequisite chain ending at each item.
+ *
+ * Sorting by this rank pulls foundational work ahead of the items that depend on it,
+ * while unrelated items keep their relative impact-based order.
+ */
+function dependencyRanks(items: RoadmapItem[]): Map<string, number> {
+  const edges = new Map(items.map((item) => [item.id, item.dependsOn]));
+  const ranks = new Map<string, number>();
+
+  const rankOf = (id: string): number => {
+    const cached = ranks.get(id);
+    if (cached !== undefined) {
+      return cached;
+    }
+
+    const prerequisites = edges.get(id) ?? [];
+    const rank = prerequisites.length === 0 ? 0 : 1 + Math.max(...prerequisites.map(rankOf));
+    ranks.set(id, rank);
+    return rank;
+  };
+
+  for (const item of items) {
+    rankOf(item.id);
+  }
+
+  return ranks;
+}
+
 /**
  * Build the remediation roadmap for a completed run.
  *
  * Every failed finding becomes one roadmap item. Its score impact is estimated by
  * re-scoring the run with only that finding marked as fixed, which keeps the estimate
- * traceable to the same readiness model the report already uses.
+ * traceable to the same readiness model the report already uses. Items are ordered by
+ * timeline, then by dependency rank, then by descending score impact, so foundational
+ * work precedes the checks that build on it.
  *
  * @param variant - The audited variant, recorded on the plan.
  * @param phases - The audit phases produced by a full audit run.
+ * @param minEvidenceLines - Optional evidence bar passed through to the readiness model.
  * @returns The prioritized items, their 30/60/90 buckets, and the projected score.
  *
  * @example
@@ -110,13 +182,18 @@ function withFindingRemediated(phases: PhaseRun[], target: Finding): PhaseRun[] 
  * console.log(summary.roadmap.buckets[0].items[0].action);
  * ```
  */
-export function buildRoadmap(variant: Variant, phases: PhaseRun[]): RoadmapPlan {
-  const currentScore = assessReadiness(phases).overallScore;
+export function buildRoadmap(variant: Variant, phases: PhaseRun[], minEvidenceLines = 1): RoadmapPlan {
+  const currentScore = assessReadiness(phases, {}, minEvidenceLines).overallScore;
   const failedFindings = phases.flatMap((phase) => phase.findings).filter((finding) => !finding.passed);
+  const ids = itemIdByScenario(failedFindings);
 
   const items: RoadmapItem[] = failedFindings.map((finding) => {
     const classification = classifyFinding(finding);
-    const remediatedScore = assessReadiness(withFindingRemediated(phases, finding)).overallScore;
+    const remediatedScore = assessReadiness(
+      withFindingRemediated(phases, finding),
+      {},
+      minEvidenceLines,
+    ).overallScore;
 
     return {
       id: `${finding.phase}:${finding.scenarioId}`,
@@ -130,10 +207,24 @@ export function buildRoadmap(variant: Variant, phases: PhaseRun[]): RoadmapPlan 
       owner: classification.owner,
       timeline: resolveTimeline(classification.severity, classification.effort),
       readinessImpact: roundToTenth(remediatedScore - currentScore),
+      dependsOn: dependenciesOf(finding, ids),
     };
   });
 
+  const ranks = dependencyRanks(items);
+  const timelineIndex = new Map(TIMELINE_ORDER.map((timeline, index) => [timeline, index]));
+
   items.sort((left, right) => {
+    const timelineDiff = (timelineIndex.get(left.timeline) ?? 0) - (timelineIndex.get(right.timeline) ?? 0);
+    if (timelineDiff !== 0) {
+      return timelineDiff;
+    }
+
+    const rankDiff = (ranks.get(left.id) ?? 0) - (ranks.get(right.id) ?? 0);
+    if (rankDiff !== 0) {
+      return rankDiff;
+    }
+
     if (right.readinessImpact !== left.readinessImpact) {
       return right.readinessImpact - left.readinessImpact;
     }
@@ -155,7 +246,7 @@ export function buildRoadmap(variant: Variant, phases: PhaseRun[]): RoadmapPlan 
   return {
     variant,
     currentScore,
-    projectedScore: assessReadiness(remediatedPhases).overallScore,
+    projectedScore: assessReadiness(remediatedPhases, {}, minEvidenceLines).overallScore,
     items,
     buckets,
   };

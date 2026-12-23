@@ -106,6 +106,7 @@ function resolveDimensionOutcome(
   definition: DimensionDefinition,
   phases: PhaseRun[],
   allFindings: Finding[],
+  minEvidenceLines: number,
 ): DimensionOutcome {
   const findings =
     definition.phases.length > 0
@@ -114,8 +115,8 @@ function resolveDimensionOutcome(
 
   if (definition.id === "evidence-reviewability") {
     return {
-      passedChecks: findings.filter((finding) => hasInspectableEvidence(finding)).length,
-      failedFindings: findings.filter((finding) => !hasInspectableEvidence(finding)),
+      passedChecks: findings.filter((finding) => hasInspectableEvidence(finding, minEvidenceLines)).length,
+      failedFindings: findings.filter((finding) => !hasInspectableEvidence(finding, minEvidenceLines)),
     };
   }
 
@@ -125,9 +126,12 @@ function resolveDimensionOutcome(
   };
 }
 
-/** A finding is inspectable when it ships at least one evidence line and a recommendation. */
-function hasInspectableEvidence(finding: Finding): boolean {
-  return finding.evidence.length > 0 && finding.recommendation.trim().length > 0;
+/**
+ * A finding is inspectable when it ships at least `minEvidenceLines` evidence lines
+ * and a recommendation. Sector packs can raise the bar above the baseline of one line.
+ */
+function hasInspectableEvidence(finding: Finding, minEvidenceLines: number): boolean {
+  return finding.evidence.length >= minEvidenceLines && finding.recommendation.trim().length > 0;
 }
 
 /** Map an overall score onto its maturity tier using the documented band boundaries. */
@@ -168,6 +172,8 @@ function buildSummary(
  * @param phases - The audit phases produced by a full audit run.
  * @param weightOverrides - Optional per-dimension weights, used by sector packs. The
  * score is normalised by the resulting total, so overrides need not sum to 100.
+ * @param minEvidenceLines - Optional evidence bar for the evidence dimension. Sector
+ * packs raise this above the baseline of one line to demand more inspectable evidence.
  * @returns The overall score, dimension scores, maturity tier, blockers, and strengths.
  *
  * @example
@@ -179,11 +185,12 @@ function buildSummary(
 export function assessReadiness(
   phases: PhaseRun[],
   weightOverrides: Partial<Record<ReadinessDimensionId, number>> = {},
+  minEvidenceLines = 1,
 ): ReadinessAssessment {
   const allFindings = phases.flatMap((phase) => phase.findings);
 
   const dimensions: ReadinessDimensionScore[] = DIMENSION_DEFINITIONS.map((definition) => {
-    const outcome = resolveDimensionOutcome(definition, phases, allFindings);
+    const outcome = resolveDimensionOutcome(definition, phases, allFindings, minEvidenceLines);
 
     return {
       id: definition.id,

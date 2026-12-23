@@ -132,8 +132,9 @@ export async function runFullAudit(
   const sectorPack = SECTOR_PACKS[sector];
   const sectorRun = applySectorPack(sectorPack, phaseRuns);
   const policyRun = applyPolicyPacks(policyPacks, sectorRun.phases);
-  const assessment = assessReadiness(policyRun.phases, sectorPack.dimensionWeightOverrides);
-  const roadmap = buildRoadmap(variant, policyRun.phases);
+  const minEvidenceLines = sectorPack.evidenceRequirements?.minEvidenceLines ?? 1;
+  const assessment = assessReadiness(policyRun.phases, sectorPack.dimensionWeightOverrides, minEvidenceLines);
+  const roadmap = buildRoadmap(variant, policyRun.phases, minEvidenceLines);
   const fairnessIndex = buildFairnessIndex(safetyFairnessAudit.matrix);
 
   return {

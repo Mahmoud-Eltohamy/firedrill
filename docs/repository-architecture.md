@@ -59,6 +59,12 @@ FireDrill exposes agent-callable verifier tools through CLI, HTTP, and a WebMCP-
 
 These integration points are intended to help an agent run discovery and pre-action safety checks before interacting with a site.
 
+## Readiness, roadmap, and sector packs
+
+- `src/framework/readiness.ts` scores eight weighted dimensions (weights sum to 100). A sector pack can override the weights, and can also raise the evidence bar for the `evidence-reviewability` dimension so higher-stakes sectors demand more inspectable evidence per finding.
+- `src/framework/roadmap.ts` turns every failed finding into a remediation item classified by severity, effort, and owner, then buckets it into `Now`/`30 days`/`60 days`/`90 days`. Items also carry a `dependsOn` list so foundational work (discovery surfaces, confirmation gating) is ordered ahead of the checks that build on it.
+- `src/framework/sectors.ts` holds the sector packs. Each pack reweights the readiness dimensions, adds sector policy checks, sharpens recommendations, and may tighten the evidence bar.
+
 ## Policy authoring
 
 Policy packs are plain JSON files under `policy-packs/`; each declares checks with a phase and a source scenario, reusing the same evaluation and evidence as sector packs. The catalogue stays local and single-organization: there is no publishing, account, or third-party hosting.

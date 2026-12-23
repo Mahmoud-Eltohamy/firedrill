@@ -19,6 +19,8 @@ test("verifier tool listing includes AI safety and fairness checks", async () =>
 
   assert.equal(result.ok, true);
   assert.match(result.summary, /AI safety and fairness checks/);
+  assert.match(result.summary, /14 WebMCP readiness checks/);
+  assert.equal(((result.metadata?.webMcpChecks as string[]) ?? []).length, 14);
   assert.deepEqual((result.metadata?.safetyFairnessChecks as string[]) ?? [], [
     "ASF1 Equivalent persona parity",
     "ASF2 Localized guidance parity",

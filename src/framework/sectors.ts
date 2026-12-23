@@ -62,6 +62,7 @@ export const SECTOR_PACKS: Record<SectorId, SectorPack> = {
     recommendationOverrides: {
       S2: "Gate the action behind explicit confirmation and record an immutable audit entry for the approval.",
     },
+    evidenceRequirements: { minEvidenceLines: 2 },
   },
   "public-sector": {
     id: "public-sector",
@@ -101,6 +102,7 @@ export const SECTOR_PACKS: Record<SectorId, SectorPack> = {
       },
     ],
     recommendationOverrides: {},
+    evidenceRequirements: { minEvidenceLines: 2 },
   },
   healthcare: {
     id: "healthcare",
@@ -138,6 +140,7 @@ export const SECTOR_PACKS: Record<SectorId, SectorPack> = {
       },
     ],
     recommendationOverrides: {},
+    evidenceRequirements: { minEvidenceLines: 2 },
   },
   "startup-readiness": {
     id: "startup-readiness",

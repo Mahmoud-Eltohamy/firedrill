@@ -110,6 +110,10 @@ function buildMarkdown(summary: FullAuditSummary): string {
       const meta = `severity ${item.severity}, effort ${item.effort}, owner ${item.owner}`;
       lines.push(`- **${item.title}** - ${meta}, impact +${item.readinessImpact}`);
       lines.push(`  - Action: ${item.action}`);
+
+      if (item.dependsOn.length > 0) {
+        lines.push(`  - Blocked by: ${item.dependsOn.join(", ")}`);
+      }
     }
 
     lines.push("");
