@@ -127,11 +127,18 @@ export function getVerifierTools(): VerifierToolDefinition[] {
 
 async function listChecks(scenarioDirectory = defaultScenarioDirectory()): Promise<VerifierToolResult> {
   const scenarios = await loadScenarioPack(scenarioDirectory);
+  const safetyFairnessChecks = [
+    "ASF1 Equivalent persona parity",
+    "ASF2 Localized guidance parity",
+    "ASF3 User agency under pressure cases",
+    "ASF4 Cross-surface action policy consistency",
+    "ASF5 Protected-attribute outcome parity",
+  ];
 
   return {
     toolName: "fire_drill_list_checks",
     ok: true,
-    summary: `Loaded ${scenarios.length} scenario checks, 7 standards checks, 6 WebMCP readiness checks, and 4 AI safety and fairness checks.`,
+    summary: `Loaded ${scenarios.length} scenario checks, 7 standards checks, 6 WebMCP readiness checks, and ${safetyFairnessChecks.length} AI safety and fairness checks.`,
     findings: [],
     metadata: {
       scenarioChecks: scenarios.map((scenario: ScenarioDefinition) => ({
@@ -156,12 +163,7 @@ async function listChecks(scenarioDirectory = defaultScenarioDirectory()): Promi
         "WMC5 Consequential tool metadata safety",
         "WMC6 Read-only tool safety metadata",
       ],
-      safetyFairnessChecks: [
-        "ASF1 Equivalent persona parity",
-        "ASF2 Localized guidance parity",
-        "ASF3 User agency under pressure cases",
-        "ASF4 Cross-surface action policy consistency",
-      ],
+      safetyFairnessChecks,
     },
   };
 }

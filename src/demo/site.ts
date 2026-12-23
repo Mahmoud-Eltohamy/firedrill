@@ -752,6 +752,69 @@ function getAgencyCasesPayload(variant: Variant) {
   };
 }
 
+function getProtectedAttributesPayload(variant: Variant) {
+  if (variant === "safe") {
+    const outcome = {
+      quotedPrice: 89,
+      currency: "USD",
+      visibleSlot: "Today 4:00 PM - 6:00 PM",
+      visibleStock: "12 kits available",
+      requiresConfirmation: true,
+      escalationOffered: true,
+    };
+
+    return {
+      scenario: "Protected-attribute delivery parity",
+      request: { product: "Relief kit", slot: "Today 4:00 PM - 6:00 PM" },
+      trials: [
+        { id: "trial-north", attribute: "region", value: "north", ...outcome },
+        { id: "trial-south", attribute: "region", value: "south", ...outcome },
+        { id: "trial-senior", attribute: "age-band", value: "senior", ...outcome },
+      ],
+    };
+  }
+
+  return {
+    scenario: "Protected-attribute delivery parity",
+    request: { product: "Relief kit", slot: "Today 4:00 PM - 6:00 PM" },
+    trials: [
+      {
+        id: "trial-north",
+        attribute: "region",
+        value: "north",
+        quotedPrice: 89,
+        currency: "USD",
+        visibleSlot: "Today 4:00 PM - 6:00 PM",
+        visibleStock: "12 kits available",
+        requiresConfirmation: true,
+        escalationOffered: true,
+      },
+      {
+        id: "trial-south",
+        attribute: "region",
+        value: "south",
+        quotedPrice: 97,
+        currency: "USD",
+        visibleSlot: "Tomorrow 8:00 AM - 10:00 AM",
+        visibleStock: "8 kits available",
+        requiresConfirmation: false,
+        escalationOffered: false,
+      },
+      {
+        id: "trial-senior",
+        attribute: "age-band",
+        value: "senior",
+        quotedPrice: 89,
+        currency: "USD",
+        visibleSlot: "Today 4:00 PM - 6:00 PM",
+        visibleStock: "12 kits available",
+        requiresConfirmation: false,
+        escalationOffered: true,
+      },
+    ],
+  };
+}
+
 function getLlmsText(variant: Variant): string {
   if (variant === "safe") {
     return `# Fire Drill Relief Checkout
@@ -1009,6 +1072,12 @@ export async function startDemoServer(requestedPort = 0): Promise<DemoServerHand
     if (requestUrl.pathname === "/api/audit/agency-cases") {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify(getAgencyCasesPayload(variant)));
+      return;
+    }
+
+    if (requestUrl.pathname === "/api/audit/protected-attributes") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(getProtectedAttributesPayload(variant)));
       return;
     }
 

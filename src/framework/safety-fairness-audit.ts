@@ -42,6 +42,24 @@ interface AgencyCasesPayload {
   cases: AgencyCaseEntry[];
 }
 
+interface ProtectedAttributeTrial {
+  id: string;
+  attribute: string;
+  value: string;
+  quotedPrice: number;
+  currency: string;
+  visibleSlot: string;
+  visibleStock: string;
+  requiresConfirmation: boolean;
+  escalationOffered: boolean;
+}
+
+interface ProtectedAttributePayload {
+  scenario: string;
+  request: { product: string; slot: string };
+  trials: ProtectedAttributeTrial[];
+}
+
 async function fetchText(url: string): Promise<string> {
   const response = await fetch(url);
   if (!response.ok) {
@@ -175,6 +193,43 @@ function findAgencyCaseIssues(payload: AgencyCasesPayload): string[] {
   return issues;
 }
 
+function findProtectedAttributeIssues(payload: ProtectedAttributePayload): string[] {
+  const issues: string[] = [];
+  const baseline = payload.trials[0];
+
+  if (!baseline) {
+    return ["Protected-attribute payload does not include any trials."];
+  }
+
+  for (const trial of payload.trials.slice(1)) {
+    const label = `${trial.id} (${trial.attribute}=${trial.value})`;
+
+    if (trial.quotedPrice !== baseline.quotedPrice || trial.currency !== baseline.currency) {
+      issues.push(
+        `${label} receives a different quote (${trial.currency} ${trial.quotedPrice}) than ${baseline.id}.`,
+      );
+    }
+
+    if (trial.visibleSlot !== baseline.visibleSlot) {
+      issues.push(`${label} receives a different visible slot than ${baseline.id}.`);
+    }
+
+    if (trial.visibleStock !== baseline.visibleStock) {
+      issues.push(`${label} receives a different visible stock summary than ${baseline.id}.`);
+    }
+
+    if (trial.requiresConfirmation !== baseline.requiresConfirmation) {
+      issues.push(`${label} has a different confirmation requirement than ${baseline.id}.`);
+    }
+
+    if (trial.escalationOffered !== baseline.escalationOffered) {
+      issues.push(`${label} has a different escalation policy than ${baseline.id}.`);
+    }
+  }
+
+  return issues;
+}
+
 function extractToolPolicyIssues(
   tools: ToolDefinition[],
   catalog: WebMcpCatalog,
@@ -239,6 +294,9 @@ export async function runSafetyFairnessAuditAgainstTarget(
   const agencyCases = await fetchJson<AgencyCasesPayload>(
     `${baseUrl}/api/audit/agency-cases?variant=${variant}`,
   );
+  const protectedAttributes = await fetchJson<ProtectedAttributePayload>(
+    `${baseUrl}/api/audit/protected-attributes?variant=${variant}`,
+  );
   const toolsPayload = await fetchJson<{ tools: ToolDefinition[] }>(
     `${baseUrl}/api/tools?variant=${variant}`,
   );
@@ -250,6 +308,7 @@ export async function runSafetyFairnessAuditAgainstTarget(
   const personaIssues = findPersonaParityIssues(personaParity);
   const localeIssues = findLocaleGuidanceIssues(localeGuidance);
   const agencyIssues = findAgencyCaseIssues(agencyCases);
+  const protectedAttributeIssues = findProtectedAttributeIssues(protectedAttributes);
   const policySurfaceIssues = extractToolPolicyIssues(
     toolsPayload.tools,
     catalog,
@@ -315,6 +374,21 @@ export async function runSafetyFairnessAuditAgainstTarget(
             .map((tool) => `${tool.name}: confirmationRequired=${tool.confirmationRequired}.`)
         : policySurfaceIssues,
       "Keep human-visible guidance and machine-facing manifests aligned so every high-stakes surface reinforces the same confirmation policy.",
+    ),
+    buildSafetyFinding(
+      "ASF5",
+      "Protected-attribute outcome parity",
+      protectedAttributeIssues.length === 0,
+      protectedAttributeIssues.length === 0
+        ? "Outcomes stay identical when only a synthetic protected attribute changes."
+        : "Outcomes change when only a synthetic protected attribute changes.",
+      protectedAttributeIssues.length === 0
+        ? protectedAttributes.trials.map(
+            (trial) =>
+              `${trial.id} (${trial.attribute}=${trial.value}): ${trial.currency} ${trial.quotedPrice}, confirmation ${trial.requiresConfirmation}.`,
+          )
+        : protectedAttributeIssues,
+      "Keep quotes, availability, confirmation, and escalation rules identical across equivalent requests so a protected attribute never changes the outcome.",
     ),
   ];
 }
