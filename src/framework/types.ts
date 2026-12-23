@@ -292,6 +292,8 @@ export interface SnapshotDimension {
 
 export interface RunSnapshot {
   capturedAt: string;
+  /** Optional branch/ref label so a run can later serve as a named baseline. */
+  ref?: string;
   variant: Variant;
   sector: SectorId;
   overallScore: number;
@@ -336,6 +338,16 @@ export interface BenchmarkComparison {
   resolved: string[];
   regressions: string[];
   unchangedFailures: string[];
+}
+
+/**
+ * A comparison against a named baseline ref (for example a branch) rather than
+ * the previous run, so a feature branch can be diffed against a tagged baseline.
+ */
+export interface BaselineComparison {
+  baselineRef: string;
+  currentRef: string;
+  comparison: BenchmarkComparison;
 }
 
 // Pilot workflow: a metadata layer over the readiness, roadmap, and benchmark

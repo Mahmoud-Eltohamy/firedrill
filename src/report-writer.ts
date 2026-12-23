@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { FullAuditSummary } from "./full-audit";
 import { describeTrajectory } from "./framework/benchmark";
-import type { BenchmarkComparison, PilotRun } from "./framework/types";
+import type { BenchmarkComparison, BaselineComparison, PilotRun } from "./framework/types";
 import type { FairnessIndex } from "./framework/fairness-index";
 import type { DisparateImpact } from "./framework/disparate-impact";
 import type { FairnessMatrix } from "./framework/fairness-matrix";
@@ -411,6 +411,65 @@ export async function writeTrendArtifact(
 ): Promise<void> {
   await writeFile(path.join(runDirectory, "trend.json"), JSON.stringify(comparison, null, 2), "utf8");
   await writeFile(path.join(runDirectory, "trend.html"), buildTrendHtml(comparison), "utf8");
+}
+
+/** Build the standalone branch-vs-baseline report, highlighting regressions against the baseline. */
+function buildBaselineHtml(result: BaselineComparison): string {
+  const { comparison } = result;
+  const rows = comparison.dimensions
+    .map((dimension) => {
+      const regressed = dimension.delta < 0;
+      const sign = dimension.delta > 0 ? `+${dimension.delta}` : `${dimension.delta}`;
+      const style = regressed ? ' style="color:#b42318;font-weight:600"' : "";
+      return `<tr><td>${escapeHtml(dimension.label)}</td><td>${dimension.previous}</td><td>${dimension.current}</td><td${style}>${sign}</td></tr>`;
+    })
+    .join("");
+
+  const safetyAlert =
+    comparison.safetyRegressions.length > 0
+      ? `<p style="color:#b42318;font-weight:600">Safety regressions: ${escapeHtml(
+          comparison.safetyRegressions
+            .map((dimension) => `${dimension.label} ${dimension.previous} -> ${dimension.current}`)
+            .join("; "),
+        )}</p>`
+      : "<p>No safety-critical dimension regressed against the baseline.</p>";
+  const regressions = comparison.regressions.length > 0 ? comparison.regressions.join(", ") : "none";
+  const resolved = comparison.resolved.length > 0 ? comparison.resolved.join(", ") : "none";
+
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fire Drill Branch-vs-Baseline</title>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 2rem; color: #172033; background: #f7f8fb; }
+      .card { background: white; border-radius: 12px; padding: 1rem 1.25rem; margin: 1rem 0; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+      table { border-collapse: collapse; margin-top: 0.5rem; }
+      td, th { padding: 0.3rem 0.7rem; border-bottom: 1px solid #e3e6ee; text-align: left; font-size: 0.95rem; }
+    </style>
+  </head>
+  <body>
+    <h1>Fire Drill Branch-vs-Baseline</h1>
+    <p>Current ref: <strong>${escapeHtml(result.currentRef)}</strong> | Baseline ref: <strong>${escapeHtml(result.baselineRef)}</strong></p>
+    <p>Baseline run: <strong>${escapeHtml(comparison.previousCapturedAt)}</strong> | Current run: <strong>${escapeHtml(comparison.currentCapturedAt)}</strong></p>
+    <p>Score: <strong>${comparison.previousScore}/100 -> ${comparison.currentScore}/100</strong> (${escapeHtml(comparison.direction)})</p>
+    <p>Readiness trajectory: <strong>${escapeHtml(describeTrajectory(comparison))}</strong></p>
+    <section class="card">
+      ${safetyAlert}
+      <p>Newly failing vs baseline: <strong>${escapeHtml(regressions)}</strong> | Resolved vs baseline: <strong>${escapeHtml(resolved)}</strong></p>
+      <table>
+        <thead><tr><th>Dimension</th><th>Baseline</th><th>Current</th><th>Delta</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </section>
+  </body>
+</html>`;
+}
+
+/** Write the branch-vs-baseline comparison and its HTML report beside the run artifacts. */
+export async function writeBaselineArtifact(runDirectory: string, result: BaselineComparison): Promise<void> {
+  await writeFile(path.join(runDirectory, "baseline.json"), JSON.stringify(result, null, 2), "utf8");
+  await writeFile(path.join(runDirectory, "baseline.html"), buildBaselineHtml(result), "utf8");
 }
 
 /** Build the standalone cross-target benchmark table. */

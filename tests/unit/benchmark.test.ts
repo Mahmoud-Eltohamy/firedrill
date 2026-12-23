@@ -9,9 +9,11 @@ import {
   createSnapshot,
   describeTrajectory,
   recordAndCompare,
+  recordAndCompareToBaseline,
+  selectBaseline,
   type SnapshotSource,
 } from "../../src/framework/benchmark";
-import { writeTrendArtifact } from "../../src/report-writer";
+import { writeBaselineArtifact, writeTrendArtifact } from "../../src/report-writer";
 import type {
   ReadinessDimensionId,
   ReadinessTier,
@@ -332,6 +334,105 @@ test("writeTrendArtifact writes the verdict to trend.json and trend.html", async
     assert.match(html, /Fire Drill Readiness Trend/);
     assert.match(html, /slipping away from pilot readiness/);
     assert.match(html, /Agent Safety/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("createSnapshot only tags a ref when one is provided", () => {
+  assert.equal(createSnapshot(source({ overallScore: 50 })).ref, undefined);
+  assert.equal(createSnapshot(source({ overallScore: 50 }), "2026-01-01T00:00:00.000Z", "main").ref, "main");
+});
+
+test("selectBaseline matches on ref, variant, and sector", () => {
+  const history = [
+    createSnapshot(source({ overallScore: 70, variant: "safe" }), "2026-01-01T00:00:00.000Z", "main"),
+    createSnapshot(source({ overallScore: 40, variant: "unsafe" }), "2026-01-02T00:00:00.000Z", "main"),
+    createSnapshot(source({ overallScore: 75, variant: "safe" }), "2026-01-03T00:00:00.000Z", "main"),
+  ];
+  const current = createSnapshot(
+    source({ overallScore: 80, variant: "safe" }),
+    "2026-01-04T00:00:00.000Z",
+    "feature",
+  );
+
+  assert.equal(selectBaseline(history, current, "main")?.capturedAt, "2026-01-03T00:00:00.000Z");
+  assert.equal(selectBaseline(history, current, "missing"), undefined);
+  assert.equal(
+    selectBaseline(
+      history,
+      createSnapshot(source({ overallScore: 50, sector: "healthcare" }), "t", "feature"),
+      "main",
+    ),
+    undefined,
+  );
+});
+
+test("recordAndCompareToBaseline diffs the run against the named baseline ref", async () => {
+  await withTempHistory(async (historyFile) => {
+    await recordAndCompare(historyFile, source({ overallScore: 80 }), "2026-01-01T00:00:00.000Z", "main");
+    await recordAndCompare(historyFile, source({ overallScore: 50 }), "2026-01-02T00:00:00.000Z", "other");
+
+    const result = await recordAndCompareToBaseline(
+      historyFile,
+      source({ overallScore: 60, failed: ["S1"] }),
+      { ref: "feature-x", baselineRef: "main", capturedAt: "2026-01-03T00:00:00.000Z" },
+    );
+
+    assert.ok(result);
+    assert.equal(result.baselineRef, "main");
+    assert.equal(result.currentRef, "feature-x");
+    assert.equal(result.comparison.previousScore, 80);
+    assert.equal(result.comparison.currentScore, 60);
+    assert.equal(result.comparison.direction, "regressed");
+    assert.deepEqual(result.comparison.regressions, ["S1"]);
+  });
+});
+
+test("recordAndCompareToBaseline returns undefined when the baseline ref is not recorded yet", async () => {
+  await withTempHistory(async (historyFile) => {
+    const result = await recordAndCompareToBaseline(historyFile, source({ overallScore: 60 }), {
+      ref: "feature-x",
+      baselineRef: "main",
+      capturedAt: "2026-01-03T00:00:00.000Z",
+    });
+
+    assert.equal(result, undefined);
+
+    const stored = await readStoredSnapshots(historyFile);
+    assert.equal(stored.length, 1);
+    assert.equal(stored[0].ref, "feature-x");
+  });
+});
+
+test("writeBaselineArtifact writes the ref comparison to baseline.json and baseline.html", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "fire-drill-baseline-"));
+
+  try {
+    const comparison = compareSnapshots(
+      createSnapshot(
+        source({ overallScore: 80, scores: { "agent-safety": 90 } }),
+        "2026-01-01T00:00:00.000Z",
+      ),
+      createSnapshot(
+        source({ overallScore: 70, scores: { "agent-safety": 40 } }),
+        "2026-01-02T00:00:00.000Z",
+      ),
+    );
+
+    await writeBaselineArtifact(directory, { baselineRef: "main", currentRef: "feature-x", comparison });
+
+    const json = JSON.parse(await readFile(path.join(directory, "baseline.json"), "utf8")) as {
+      baselineRef: string;
+      currentRef: string;
+    };
+    const html = await readFile(path.join(directory, "baseline.html"), "utf8");
+
+    assert.equal(json.baselineRef, "main");
+    assert.equal(json.currentRef, "feature-x");
+    assert.match(html, /Fire Drill Branch-vs-Baseline/);
+    assert.match(html, /feature-x/);
+    assert.match(html, /Safety regressions/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

@@ -3,6 +3,7 @@ import path from "node:path";
 import { startDemoServer } from "./demo/site";
 import { executeVerifierTool, getVerifierTools } from "./framework/verifier-tools";
 import {
+  printBaselineComparisonSummary,
   printBenchmarkSummary,
   printFullAuditSummary,
   printPilotSummary,
@@ -14,13 +15,14 @@ import {
 import { launchHeadedVerification } from "./demo/headed-launch";
 import {
   writeArtifacts,
+  writeBaselineArtifact,
   writeBenchmarkArtifacts,
   writePilotArtifacts,
   writePolicyCatalogArtifact,
   writePolicyScaffold,
   writeTrendArtifact,
 } from "./report-writer";
-import { DEFAULT_HISTORY_FILE, recordAndCompare } from "./framework/benchmark";
+import { DEFAULT_HISTORY_FILE, recordAndCompare, recordAndCompareToBaseline } from "./framework/benchmark";
 import { buildTargetBenchmark, targetBenchmarkEntryFromSummary } from "./framework/target-benchmark";
 import type { TargetBenchmarkEntry } from "./framework/target-benchmark";
 import { PILOT_RISK_PROFILES, buildPilotRun } from "./framework/pilot";
@@ -32,7 +34,7 @@ import {
   validatePolicyTarget,
 } from "./framework/policy-packs";
 import type { PolicyPack } from "./framework/policy-packs";
-import type { PilotRiskProfile, SectorId, Variant } from "./framework/types";
+import type { BenchmarkComparison, PilotRiskProfile, SectorId, Variant } from "./framework/types";
 
 const program = new Command();
 
@@ -67,6 +69,8 @@ program
   .option("--owner <name>", "Pilot owner recorded on the evidence bundle", "unassigned")
   .option("--reviewer <name>", "Pilot reviewer recorded on the evidence bundle", "unassigned")
   .option("--risk-profile <profile>", "Pilot risk profile: low, moderate, high, or critical", "moderate")
+  .option("--ref <name>", "Branch/ref label to tag this run with, for later baseline comparison")
+  .option("--baseline <name>", "Compare this run against the latest run tagged with this baseline ref")
   .option("--policy <id>", "Authored policy pack id to apply, repeatable", collectRepeated, [])
   .action(async (options) => {
     const variant = options.variant as Variant;
@@ -86,11 +90,31 @@ program
     const historyFile = options.output
       ? path.join(options.output, "history", "snapshots.json")
       : DEFAULT_HISTORY_FILE;
-    const comparison = await recordAndCompare(historyFile, summary);
+    let comparison: BenchmarkComparison | undefined;
 
-    if (comparison) {
-      printTrendSummary(comparison);
-      await writeTrendArtifact(artifactDirectory, comparison);
+    if (options.baseline) {
+      const currentRef = options.ref ?? "current";
+      const baseline = await recordAndCompareToBaseline(historyFile, summary, {
+        ref: currentRef,
+        baselineRef: options.baseline,
+      });
+
+      if (baseline) {
+        printBaselineComparisonSummary(baseline);
+        await writeBaselineArtifact(artifactDirectory, baseline);
+        comparison = baseline.comparison;
+      } else {
+        console.log(
+          `\nNo baseline recorded for "${options.baseline}" yet; this run is now tagged as "${currentRef}".`,
+        );
+      }
+    } else {
+      comparison = await recordAndCompare(historyFile, summary, undefined, options.ref);
+
+      if (comparison) {
+        printTrendSummary(comparison);
+        await writeTrendArtifact(artifactDirectory, comparison);
+      }
     }
 
     if (options.pilot) {

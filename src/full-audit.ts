@@ -19,6 +19,7 @@ import type { TargetBenchmark } from "./framework/target-benchmark";
 import type { FairnessMatrix } from "./framework/fairness-matrix";
 import type {
   AggregateFinding,
+  BaselineComparison,
   BenchmarkComparison,
   Finding,
   PhaseRun,
@@ -354,6 +355,32 @@ export function printTrendSummary(comparison: BenchmarkComparison): void {
 
   if (comparison.unchangedFailures.length > 0) {
     console.log(`  Unchanged failures: ${comparison.unchangedFailures.join("; ")}`);
+  }
+}
+
+/** Print how the current ref compares with a named baseline ref, highlighting regressions. */
+export function printBaselineComparisonSummary(result: BaselineComparison): void {
+  const { comparison } = result;
+  const overall = `${comparison.previousScore}/100 -> ${comparison.currentScore}/100`;
+  console.log(`\nBranch-vs-baseline: ${result.currentRef} vs ${result.baselineRef}`);
+  console.log(`  Readiness: ${overall} (${comparison.direction}, ${formatDelta(comparison.overallDelta)})`);
+  console.log(`  Readiness trajectory: ${describeTrajectory(comparison)}`);
+
+  if (comparison.safetyRegressions.length > 0) {
+    const alerts = comparison.safetyRegressions
+      .map(
+        (dimension) =>
+          `${dimension.label} ${dimension.previous} -> ${dimension.current} (${formatDelta(dimension.delta)})`,
+      )
+      .join("; ");
+    console.log(`  Safety regressions: ${alerts}`);
+  }
+
+  const newlyFailing = comparison.regressions.length > 0 ? comparison.regressions.join("; ") : "none";
+  console.log(`  Newly failing vs baseline: ${newlyFailing}`);
+
+  if (comparison.resolved.length > 0) {
+    console.log(`  Resolved vs baseline: ${comparison.resolved.join("; ")}`);
   }
 }
 

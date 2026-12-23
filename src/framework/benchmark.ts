@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type {
+  BaselineComparison,
   BenchmarkComparison,
   DimensionDelta,
   ReadinessAssessment,
@@ -128,9 +129,14 @@ export function describeTrajectory(comparison: BenchmarkComparison): string {
  *
  * @param summary - The completed audit to record.
  * @param capturedAt - Timestamp to store, injectable so results are reproducible in tests.
+ * @param ref - Optional branch/ref label so the run can later serve as a named baseline.
  * @returns A compact snapshot that can be diffed against a later run.
  */
-export function createSnapshot(summary: SnapshotSource, capturedAt = new Date().toISOString()): RunSnapshot {
+export function createSnapshot(
+  summary: SnapshotSource,
+  capturedAt = new Date().toISOString(),
+  ref?: string,
+): RunSnapshot {
   const dimensions = summary.assessment.dimensions.map((dimension) => ({
     id: dimension.id,
     label: dimension.label,
@@ -139,6 +145,7 @@ export function createSnapshot(summary: SnapshotSource, capturedAt = new Date().
 
   return {
     capturedAt,
+    ...(ref ? { ref } : {}),
     variant: summary.variant,
     sector: summary.sector,
     overallScore: summary.assessment.overallScore,
@@ -221,6 +228,7 @@ async function writeSnapshots(historyFile: string, snapshots: RunSnapshot[]): Pr
  * @param historyFile - Where the snapshot history is stored.
  * @param summary - The completed audit to record.
  * @param capturedAt - Timestamp to store, injectable for reproducible tests.
+ * @param ref - Optional branch/ref label to tag the recorded run with.
  * @returns The comparison against the previous comparable run, or undefined for a first run.
  *
  * @example
@@ -233,8 +241,9 @@ export async function recordAndCompare(
   historyFile: string,
   summary: SnapshotSource,
   capturedAt = new Date().toISOString(),
+  ref?: string,
 ): Promise<BenchmarkComparison | undefined> {
-  const snapshot = createSnapshot(summary, capturedAt);
+  const snapshot = createSnapshot(summary, capturedAt, ref);
   const history = await readSnapshots(historyFile);
   const comparable = history.filter(
     (candidate) => candidate.variant === snapshot.variant && candidate.sector === snapshot.sector,
@@ -244,4 +253,64 @@ export async function recordAndCompare(
   await writeSnapshots(historyFile, [...history, snapshot]);
 
   return baseline ? compareSnapshots(baseline, snapshot) : undefined;
+}
+
+/**
+ * Find the most recent earlier snapshot tagged with a baseline ref.
+ *
+ * The baseline must match the current run's variant and sector, so a branch of one
+ * target is never compared against a baseline recorded for a different one.
+ */
+export function selectBaseline(
+  history: RunSnapshot[],
+  current: RunSnapshot,
+  baselineRef: string,
+): RunSnapshot | undefined {
+  const matching = history.filter(
+    (candidate) =>
+      candidate.ref === baselineRef &&
+      candidate.variant === current.variant &&
+      candidate.sector === current.sector,
+  );
+
+  return matching[matching.length - 1];
+}
+
+/**
+ * Record a run under a ref and compare it against a named baseline ref.
+ *
+ * @param historyFile - Where the snapshot history is stored.
+ * @param summary - The completed audit to record.
+ * @param options - The current ref, the baseline ref to diff against, and an optional timestamp.
+ * @returns The ref comparison, or undefined when no earlier baseline of that ref exists yet.
+ *
+ * @example
+ * ```ts
+ * const result = await recordAndCompareToBaseline(historyFile, summary, {
+ *   ref: "feature-x",
+ *   baselineRef: "main",
+ * });
+ * if (result) console.log(result.comparison.regressions);
+ * ```
+ */
+export async function recordAndCompareToBaseline(
+  historyFile: string,
+  summary: SnapshotSource,
+  options: { ref: string; baselineRef: string; capturedAt?: string },
+): Promise<BaselineComparison | undefined> {
+  const snapshot = createSnapshot(summary, options.capturedAt ?? new Date().toISOString(), options.ref);
+  const history = await readSnapshots(historyFile);
+  const baseline = selectBaseline(history, snapshot, options.baselineRef);
+
+  await writeSnapshots(historyFile, [...history, snapshot]);
+
+  if (!baseline) {
+    return undefined;
+  }
+
+  return {
+    baselineRef: options.baselineRef,
+    currentRef: options.ref,
+    comparison: compareSnapshots(baseline, snapshot),
+  };
 }

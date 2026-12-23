@@ -187,6 +187,44 @@ test("CLI reports the readiness trajectory against the previous run", async () =
   }
 });
 
+test("CLI compares the current ref against a tagged baseline", async () => {
+  const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-baseline-e2e-"));
+
+  try {
+    const baselineRun = await runCli(["demo", "--variant", "safe", "--output", outputRoot, "--ref", "main"]);
+    assert.equal(baselineRun.code, 0, baselineRun.stderr);
+    assert.doesNotMatch(baselineRun.stdout, /Branch-vs-baseline:/);
+
+    const featureRun = await runCli([
+      "demo",
+      "--variant",
+      "safe",
+      "--output",
+      outputRoot,
+      "--ref",
+      "feature-x",
+      "--baseline",
+      "main",
+    ]);
+
+    assert.equal(featureRun.code, 0, featureRun.stderr);
+    assert.match(featureRun.stdout, /Branch-vs-baseline: feature-x vs main/);
+    assert.match(featureRun.stdout, /Newly failing vs baseline:/);
+
+    const entries = await readdir(outputRoot, { withFileTypes: true });
+    const runDirectories = entries.filter((entry) => entry.isDirectory() && entry.name !== "history");
+
+    assert.equal(runDirectories.length, 2);
+
+    const latestRun = runDirectories.sort((a, b) => a.name.localeCompare(b.name))[1];
+    const files = await readdir(path.join(outputRoot, latestRun.name));
+    assert.ok(files.includes("baseline.json"));
+    assert.ok(files.includes("baseline.html"));
+  } finally {
+    await rm(outputRoot, { recursive: true, force: true });
+  }
+});
+
 test("CLI lists the local policy-pack catalog", async () => {
   const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-policy-e2e-"));
 

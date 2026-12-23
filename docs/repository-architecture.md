@@ -69,6 +69,7 @@ These integration points are intended to help an agent run discovery and pre-act
 - `src/framework/sectors.ts` holds the sector packs. Each pack reweights the readiness dimensions, adds sector policy checks, sharpens recommendations, may tighten the evidence bar, and can add or override site-drill scenarios and extend the sensitive-data field patterns for its domain. A pack with an unknown override id or a duplicate scenario id fails the run instead of silently contributing nothing. The full reference is in [Sector packs](sector-packs.md).
 - `src/framework/sector-impact.ts` scores a run under the baseline weights and under the active pack's weights and evidence bar, so a report shows the sector's scoring impact rather than only naming the sector.
 - `src/framework/benchmark.ts` snapshots each run's readiness and compares it with the previous comparable run, reporting the score direction, the maturity-tier move, an advancing/holding/slipping trajectory, and any regression in the safety-critical dimensions. Trend artifacts (`trend.json` and `trend.html`) are written beside the run's reports.
+- A run can also be tagged with a branch/ref label, and `recordAndCompareToBaseline` diffs it against the most recent snapshot tagged with a named baseline ref (matching on variant and sector), so a feature branch can be compared against a `main` baseline. Baseline artifacts (`baseline.json` and `baseline.html`) highlight the dimensions and findings that regressed against that baseline.
 
 ## Policy authoring
 
