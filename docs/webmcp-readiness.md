@@ -98,21 +98,29 @@ The spec calls out prompt injection, misrepresentation of intent, privacy leakag
 
 The Firefox add-on turns the readiness surface into an interactive workflow:
 
+- an **Audit** tab runs the full verifier against the active page and shows the complete multi-phase finding inventory, so the browser UI matches the exported reports
 - a **Tools** tab inspects the live registry discovered through a MAIN-world page bridge, showing annotation badges, schemas, and `exposedTo`
 - a **confirmation gate** blocks consequential tools until the user explicitly confirms them, with per-tool decisions stored per origin
 - an **Events** tab records `toolchange`, `toolactivated`, and `toolcancel` in a live timeline
 - an **Author** tab lints a tool definition against the spec registration rules and registers it into the live page session
 - a **Conformance** tab runs WMC1–WMC14 against the live registry and exports JSON, HTML, or a typed TypeScript module
 - a **Settings** tab exposes a master toggle, a per-origin allowlist, an optional in-page annotation overlay, and the local MCP gateway connection
+- the same panel is available from the toolbar popup, DevTools panel, Inspector sidebar pane, and browser sidebar
 - an action **badge** reflects aggregate tool risk, and reports export to JSON or HTML
 
+![Audit tab: full verifier findings grouped by phase](images/panel-audit.png)
+
 ![Tools tab: inspecting the live registry with per-tool annotation badges](images/panel-tools.png)
+
+![Confirmation gate: consequential tools require explicit approval](images/panel-confirm-dialog.png)
 
 ![Events tab: the toolchange / toolactivated / toolcancel timeline](images/panel-events.png)
 
 ![Author tab: linting a tool definition and registering it into the page](images/panel-author.png)
 
 ![Conformance tab: WMC1-WMC14 results with JSON, HTML and TypeScript exports](images/panel-conformance.png)
+
+![Settings tab: allowlist, confirmation gating, overlay, and gateway controls](images/panel-settings.png)
 
 ### Authoring workbench
 
@@ -130,6 +138,12 @@ The Conformance tab evaluates WMC1–WMC14 against the **live** registry rather 
 Checks that cannot be observed from the page surface (for example the `AbortSignal` teardown in WMC11)
 report as `skip` instead of failing. Each run can be exported as JSON, a standalone HTML report, or a
 typed TypeScript module describing the discovered tools.
+
+## Browser verification coverage
+
+The extension UI is verified in the real Firefox add-on project, not only through mocked panel tests.
+Playwright covers the shared panel across its Audit, Tools, Events, Author, Conformance, Settings, and
+Inspector flows so the WebMCP workbench behavior is exercised against the real page bridge.
 
 ## Local MCP gateway (P2)
 

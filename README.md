@@ -106,9 +106,11 @@ The same panel is reachable from four places, so you can keep it open wherever y
 
 The tabs:
 
-- **Audit tab** — runs the page audit, shows pass/fail checks, and exports the result.
+- **Audit tab** — runs the full verifier against the active page, groups the 36 current checks by audit phase, shows readiness scoring, and exports JSON or HTML evidence.
 - **Tools tab** — lists the registered WebMCP tools discovered through a MAIN-world page bridge, with annotation badges, a schema viewer, and a per-tool status.
 - **Events tab** — shows a live timeline of `toolchange`, `toolactivated`, and `toolcancel` lifecycle events.
+- **Author tab** — lints a JSON tool definition against the WebMCP registration rules and registers it into the live page session.
+- **Conformance tab** — runs WMC1-WMC14 against the live registry and exports JSON, HTML, or a typed TypeScript module.
 - **Settings tab** — master enable/disable toggle, per-origin allowlist, confirmation requirement for consequential tools, and an optional in-page annotation overlay.
 
 Screenshots of the panel (captured from the real popup markup):
@@ -132,6 +134,12 @@ Safety controls:
 - consequential tools are gated behind an explicit confirmation gate before any action; decisions are stored per origin
 - a dry-run preview shows the expected input for a tool and never executes page tools from the panel
 - the action badge reflects aggregate tool risk, and reports export to JSON or HTML
+
+Quality gates:
+
+- the popup, DevTools panel, Inspector sidebar, and browser sidebar all share the same panel code so the extension behaves the same across Firefox surfaces
+- the popup audit view is verifier-backed, so the browser UI shows the same multi-phase findings inventory the CLI and exported reports produce
+- Playwright coverage now exercises every popup tab in the real Firefox add-on project, not just mocked visibility changes
 
 The add-on must keep these permissions to pass its own package check: `activeTab`, `scripting`, `storage`, `tabs`, `webRequest`. The DevTools surfaces additionally request the Firefox-only `devtools` permission. See [docs/webmcp-readiness.md](docs/webmcp-readiness.md) for the spec surface it targets.
 

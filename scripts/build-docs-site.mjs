@@ -8,6 +8,7 @@ const orderedSources = [
   "docs/index.md",
   "docs/mission-vision.md",
   "docs/ai-safety-and-fairness.md",
+  "docs/firefox-extension-ui.md",
   "README.md",
   "docs/repository-architecture.md",
   "docs/webmcp-readiness.md",
@@ -307,6 +308,9 @@ function getEyebrow(sourcePath) {
   if (sourcePath.includes("ai-safety-and-fairness")) {
     return "AI Safety";
   }
+  if (sourcePath.includes("firefox-extension-ui")) {
+    return "Firefox UI";
+  }
   if (sourcePath.includes("architecture")) {
     return "System Design";
   }
@@ -337,6 +341,12 @@ function renderQuickFacts(sourcePath) {
       { label: "Public-interest scope", value: "Open web, human agency, and trust" },
       { label: "Audience", value: "Reviewers, engineers, and program stakeholders" },
       { label: "Demo model", value: "Passing and failing evidence side by side" },
+    ];
+  } else if (sourcePath.includes("firefox-extension-ui")) {
+    facts = [
+      { label: "Firefox surfaces", value: "Popup, DevTools, Inspector, and sidebar" },
+      { label: "UI coverage", value: "Audit, Tools, Events, Author, Conformance, Settings" },
+      { label: "Evidence", value: "Live verifier findings plus screenshots" },
     ];
   } else if (sourcePath.includes("architecture")) {
     facts = [
@@ -392,6 +402,7 @@ function renderTopbarLinks(currentPage) {
     { label: "Overview", href: "index.html" },
     { label: "Mission", href: "mission-vision.html" },
     { label: "Safety", href: "ai-safety-and-fairness.html" },
+    { label: "Firefox UI", href: "firefox-extension-ui.html" },
     { label: "Architecture", href: "repository-architecture.html" },
     { label: "WebMCP", href: "webmcp-readiness.html" },
   ];

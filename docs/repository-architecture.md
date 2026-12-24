@@ -15,7 +15,7 @@ This split is important because it keeps the open-source verifier useful after t
 - `src/framework/`: reusable types, audits, evaluators, scenario loading, target scans, WebMCP readiness logic, target benchmarking (including cross-organization merging), multi-run trend lines, measured population-impact statistics, local policy packs, and agent-callable verifier tools
 - `src/demo/`: the relief-checkout demo server, site-drill runner, and headed Firefox launcher
 - `src/*.ts`: compatibility entry points kept thin so older imports still work
-- `extensions/firefox/`: Firefox add-on popup, background logic, and content script
+- `extensions/firefox/`: Firefox add-on popup, background logic, DevTools and sidebar surfaces, MAIN-world bridge, and content script
 - `scenarios/site-drill/`: YAML-defined scenario checks
 - `policy-packs/`: local, authorable JSON policy packs that add your own checks to a run
 - `tests/`: CLI, full audit, extension, and verifier-tool coverage
@@ -29,8 +29,9 @@ This split is important because it keeps the open-source verifier useful after t
 4. Standards audits inspect discovery and agent-facing files.
 5. Firefox extension checks validate the local add-on package.
 6. WebMCP readiness checks inspect schema quality, registration hooks, and safety metadata.
-7. Authored policy packs from `policy-packs/` add their checks to the matching phases.
-8. Reports are written under `.local/artifacts/runs/`.
+7. The Firefox panel renders the verifier-backed findings, live tool registry, lifecycle events, authoring workbench, conformance results, and operator settings in the browser.
+8. Authored policy packs from `policy-packs/` add their checks to the matching phases.
+9. Reports are written under `.local/artifacts/runs/`.
 
 ## Safety and fairness in the code
 
