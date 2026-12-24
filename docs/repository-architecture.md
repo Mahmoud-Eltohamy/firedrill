@@ -18,6 +18,7 @@ This split is important because it keeps the open-source verifier useful after t
 - `extensions/firefox/`: Firefox add-on popup, background logic, DevTools and sidebar surfaces, MAIN-world bridge, and content script
 - `scenarios/site-drill/`: YAML-defined scenario checks
 - `policy-packs/`: local, authorable JSON policy packs that add your own checks to a run
+- `examples/`: sample population datasets and exported benchmark payloads for the data-driven demo workflows
 - `tests/`: CLI, full audit, extension, and verifier-tool coverage
 - `docs/`: tracked Markdown documentation for contributors, reviewers, and fellowship materials
 

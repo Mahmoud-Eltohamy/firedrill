@@ -20,9 +20,10 @@ FireDrill is more than a sample site. It is an open-source verification layer fo
 3. [Repository architecture](repository-architecture.md)
 4. [WebMCP readiness](webmcp-readiness.md)
 5. [Firefox extension UI](firefox-extension-ui.md)
-6. [Policy pack schema](policy-pack-schema.md)
-7. [Sector packs](sector-packs.md)
-8. [Repository README](../README.md)
+6. [Demos and examples](demos-and-examples.md)
+7. [Policy pack schema](policy-pack-schema.md)
+8. [Sector packs](sector-packs.md)
+9. [Repository README](../README.md)
 
 ## Recommended path
 
@@ -30,8 +31,9 @@ FireDrill is more than a sample site. It is an open-source verification layer fo
 2. Verify the project with `npm run build` and `npm test`.
 3. Run the clean reference demo with `npm run demo:safe`.
 4. Run the failure demo with `npm run demo:unsafe`.
-5. Launch the Firefox workbench with `npm run headed:safe`.
-6. Build the static docs site with `npm run docs:build`.
+5. Try the extended examples in `docs/demos-and-examples.md`.
+6. Launch the Firefox workbench with `npm run headed:safe`.
+7. Build the static docs site with `npm run docs:build`.
 
 | Main question                         | What FireDrill provides                                                                           |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------- |

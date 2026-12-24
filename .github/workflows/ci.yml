@@ -61,6 +61,23 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Build docs site
+        run: npm run docs:build
+
+      - name: Smoke test shipped demo examples
+        run: |
+          set -euo pipefail
+          npx tsx src/cli.ts demo \
+            --variant safe \
+            --population examples/population-outcomes.sample.json \
+            --output .local/artifacts/ci/example-population
+          npx tsx src/cli.ts benchmark \
+            --target ci-safe:safe:general \
+            --target ci-public:unsafe:public-sector \
+            --org "CI" \
+            --external examples/external-benchmark.sample.json \
+            --output .local/artifacts/ci/example-benchmark
+
   unit:
     name: Unit tests (${{ matrix.node }})
     runs-on: ubuntu-latest

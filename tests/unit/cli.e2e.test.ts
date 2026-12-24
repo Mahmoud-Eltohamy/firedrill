@@ -468,6 +468,40 @@ test("CLI measures impact over an operator-supplied population dataset", async (
   }
 });
 
+test("CLI runs the shipped population example dataset", async () => {
+  const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-population-example-e2e-"));
+
+  try {
+    const result = await runCli([
+      "demo",
+      "--variant",
+      "safe",
+      "--output",
+      outputRoot,
+      "--population",
+      path.join(process.cwd(), "examples", "population-outcomes.sample.json"),
+    ]);
+
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(
+      result.stdout,
+      /Measured population impact: \d+\/100, ratio [\d.]+ passes the 0.8 four-fifths rule; least favorable assistive-tech \(Assistive technology users\)/,
+    );
+    assert.match(result.stdout, /Sampled 400 measured subject\(s\) across 4 group\(s\)/);
+
+    const entries = await readdir(outputRoot, { withFileTypes: true });
+    const runDirectories = entries.filter((entry) => entry.isDirectory() && entry.name !== "history");
+
+    assert.equal(runDirectories.length, 1);
+
+    const files = await readdir(path.join(outputRoot, runDirectories[0].name));
+    assert.ok(files.includes("population-impact.json"));
+    assert.ok(files.includes("population-impact.html"));
+  } finally {
+    await rm(outputRoot, { recursive: true, force: true });
+  }
+});
+
 test("CLI pilot evidence records the measured population impact", async () => {
   const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-population-pilot-e2e-"));
   const populationFile = path.join(outputRoot, "population.json");
@@ -622,5 +656,48 @@ test("CLI exposes tool manifest and pre-action verifier", async () => {
     assert.match(verifyResult.stdout, /Block action/);
   } finally {
     await server.close();
+  }
+});
+
+test("CLI merges the shipped external benchmark example", async () => {
+  const outputRoot = await mkdtemp(path.join(os.tmpdir(), "fire-drill-benchmark-example-e2e-"));
+
+  try {
+    const result = await runCli([
+      "benchmark",
+      "--target",
+      "local-safe:safe:general",
+      "--target",
+      "local-public:unsafe:public-sector",
+      "--org",
+      "FireDrill Lab",
+      "--external",
+      path.join(process.cwd(), "examples", "external-benchmark.sample.json"),
+      "--output",
+      outputRoot,
+    ]);
+
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /Cross-target benchmark: 5 target\(s\)\./);
+    assert.match(result.stdout, /Organizations: FireDrill Lab, Northstar Labs/);
+    assert.match(result.stdout, /#1 local-safe \(FireDrill Lab,/);
+    assert.match(result.stdout, /northstar-public-safe \(Northstar Labs,/);
+
+    const entries = await readdir(outputRoot, { withFileTypes: true });
+    const runDirectories = entries.filter((entry) => entry.isDirectory());
+
+    assert.equal(runDirectories.length, 1);
+
+    const payload = JSON.parse(
+      await readFile(path.join(outputRoot, runDirectories[0].name, "benchmark.json"), "utf8"),
+    ) as { entries: Array<{ name: string; organization?: string }>; organizations: string[] };
+
+    assert.deepEqual(payload.organizations, ["FireDrill Lab", "Northstar Labs"]);
+    assert.equal(
+      payload.entries.find((entry) => entry.name === "northstar-finance-unsafe")?.organization,
+      "Northstar Labs",
+    );
+  } finally {
+    await rm(outputRoot, { recursive: true, force: true });
   }
 });

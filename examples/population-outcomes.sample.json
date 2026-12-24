@@ -1,0 +1,26 @@
+[
+  {
+    "id": "base-en",
+    "group": "Baseline English speakers",
+    "favorable": 92,
+    "total": 100
+  },
+  {
+    "id": "assistive-tech",
+    "group": "Assistive technology users",
+    "favorable": 79,
+    "total": 100
+  },
+  {
+    "id": "translated-es",
+    "group": "Spanish-localized users",
+    "favorable": 84,
+    "total": 100
+  },
+  {
+    "id": "low-bandwidth",
+    "group": "Low-bandwidth users",
+    "favorable": 81,
+    "total": 100
+  }
+]

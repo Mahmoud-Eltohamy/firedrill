@@ -63,6 +63,8 @@ The root `src/*.ts` files are kept as thin compatibility entry points where usef
   The current demo scenario pack.
 - `policy-packs/`  
   Local, authorable policy packs (JSON) that add your own checks to a run.
+- `examples/`  
+  Sample input files for measured population impact and external benchmark merging, plus ready-to-run demo recipes in the docs.
 - `extensions/firefox/`  
   Firefox add-on (Manifest V3) with a tabbed panel, a background worker, a page bridge, and content-script audits. The panel ships as the toolbar popup, a DevTools panel, an Inspector sidebar pane, and a browser sidebar.
 - `tests/`  
@@ -142,6 +144,16 @@ Quality gates:
 - Playwright coverage now exercises every popup tab in the real Firefox add-on project, not just mocked visibility changes
 
 The add-on must keep these permissions to pass its own package check: `activeTab`, `scripting`, `storage`, `tabs`, `webRequest`. The DevTools surfaces additionally request the Firefox-only `devtools` permission. See [docs/webmcp-readiness.md](docs/webmcp-readiness.md) for the spec surface it targets.
+
+## Demo examples
+
+FireDrill ships runnable examples beyond the original safe and unsafe flows. See [docs/demos-and-examples.md](docs/demos-and-examples.md) for:
+
+- sector-specific runs across `financial-services`, `public-sector`, `healthcare`, and `startup-readiness`
+- authored policy-pack examples using the shipped `accessibility-baseline` pack
+- measured population-impact runs using `examples/population-outcomes.sample.json`
+- cross-organization benchmark merges using `examples/external-benchmark.sample.json`
+- pilot, baseline, trend, headed Firefox, and direct verifier-tool workflows
 
 ### Packaging, CI artifacts and signing
 

@@ -9,6 +9,7 @@ const orderedSources = [
   "docs/mission-vision.md",
   "docs/ai-safety-and-fairness.md",
   "docs/firefox-extension-ui.md",
+  "docs/demos-and-examples.md",
   "README.md",
   "docs/repository-architecture.md",
   "docs/webmcp-readiness.md",
@@ -35,6 +36,18 @@ function escapeHtml(value) {
 }
 
 function normalizeHref(href) {
+  if (href.startsWith("../examples/")) {
+    return href.slice(3);
+  }
+  if (href.startsWith("examples/")) {
+    return href;
+  }
+  if (href.startsWith("../policy-packs/")) {
+    return href.slice(3);
+  }
+  if (href.startsWith("policy-packs/")) {
+    return href;
+  }
   if (href === "README.md" || href === "../README.md") {
     return "readme.html";
   }
@@ -311,6 +324,9 @@ function getEyebrow(sourcePath) {
   if (sourcePath.includes("firefox-extension-ui")) {
     return "Firefox UI";
   }
+  if (sourcePath.includes("demos-and-examples")) {
+    return "Examples";
+  }
   if (sourcePath.includes("architecture")) {
     return "System Design";
   }
@@ -347,6 +363,12 @@ function renderQuickFacts(sourcePath) {
       { label: "Firefox surfaces", value: "Popup, DevTools, Inspector, and sidebar" },
       { label: "UI coverage", value: "Audit, Tools, Events, Author, Conformance, Settings" },
       { label: "Evidence", value: "Live verifier findings plus screenshots" },
+    ];
+  } else if (sourcePath.includes("demos-and-examples")) {
+    facts = [
+      { label: "Use case coverage", value: "CLI, Firefox, policy, pilot, trend, and benchmark flows" },
+      { label: "Sample inputs", value: "Population and external benchmark JSON files" },
+      { label: "Audience", value: "Operators, reviewers, and contributors" },
     ];
   } else if (sourcePath.includes("architecture")) {
     facts = [
@@ -403,6 +425,7 @@ function renderTopbarLinks(currentPage) {
     { label: "Mission", href: "mission-vision.html" },
     { label: "Safety", href: "ai-safety-and-fairness.html" },
     { label: "Firefox UI", href: "firefox-extension-ui.html" },
+    { label: "Examples", href: "demos-and-examples.html" },
     { label: "Architecture", href: "repository-architecture.html" },
     { label: "WebMCP", href: "webmcp-readiness.html" },
   ];
@@ -964,11 +987,48 @@ async function copyImages() {
   }
 }
 
+async function copyExamples() {
+  const source = path.join(repoRoot, "examples");
+  const destination = path.join(outputRoot, "examples");
+  let entries;
+  try {
+    entries = await readdir(source);
+  } catch {
+    return;
+  }
+  await mkdir(destination, { recursive: true });
+  for (const entry of entries) {
+    await copyFile(path.join(source, entry), path.join(destination, entry));
+  }
+}
+
+async function copyPolicyPacks() {
+  const source = path.join(repoRoot, "policy-packs");
+  const destination = path.join(outputRoot, "policy-packs");
+  let entries;
+  try {
+    entries = await readdir(source);
+  } catch {
+    return;
+  }
+  await mkdir(destination, { recursive: true });
+  for (const entry of entries) {
+    if (!entry.endsWith(".json")) {
+      continue;
+    }
+    await copyFile(path.join(source, entry), path.join(destination, entry));
+  }
+}
+
 async function build() {
   await mkdir(outputRoot, { recursive: true });
   await rm(path.join(outputRoot, "markdown"), { recursive: true, force: true });
   await rm(path.join(outputRoot, "images"), { recursive: true, force: true });
+  await rm(path.join(outputRoot, "examples"), { recursive: true, force: true });
+  await rm(path.join(outputRoot, "policy-packs"), { recursive: true, force: true });
   await copyImages();
+  await copyExamples();
+  await copyPolicyPacks();
 
   const sources = await collectDocs();
   const pages = [];
