@@ -58,6 +58,8 @@
 
   const events = [];
   let listenersAttached = false;
+  let registerHookAttached = false;
+  const toolMetadata = new Map();
 
   // Last-known capability surface of the page's context. Kept on the shim's own
   // state so snapshots keep reporting it even after the context disappears.
@@ -92,7 +94,36 @@
     post({ source: BRIDGE_SOURCE, type: "event", event: entry });
   }
 
+  function rememberToolMetadata(tool) {
+    if (!tool || typeof tool !== "object" || typeof tool.name !== "string" || !tool.name) {
+      return;
+    }
+    const annotations = tool.annotations && typeof tool.annotations === "object" ? tool.annotations : {};
+    toolMetadata.set(tool.name, {
+      readOnlyHint: Boolean(annotations.readOnlyHint),
+      untrustedContentHint: Boolean(annotations.untrustedContentHint),
+      consequentialHint: Boolean(annotations.consequentialHint),
+      confirmationRequired: Boolean(annotations.confirmationRequired),
+      debugging: Boolean(annotations.debugging),
+    });
+  }
+
+  function attachRegisterHook() {
+    const context = getContext();
+    if (registerHookAttached || !context || typeof context.registerTool !== "function") {
+      return registerHookAttached;
+    }
+    const register = context.registerTool.bind(context);
+    context.registerTool = (tool, options) => {
+      rememberToolMetadata(tool);
+      return register(tool, options);
+    };
+    registerHookAttached = true;
+    return true;
+  }
+
   function attachListeners() {
+    attachRegisterHook();
     const context = getContext();
     if (context && typeof context.waitForToolsUntil === "function") {
       capabilities.waitForToolsUntil = true;
@@ -137,6 +168,15 @@
       return null;
     }
     const annotations = raw.annotations && typeof raw.annotations === "object" ? raw.annotations : null;
+    // Firefox's live polyfill snapshot can omit custom author metadata, so
+    // merge the page-side cache back in before the extension renders or audits.
+    const pageMetadata =
+      window.__fireDrillToolMetadata &&
+      typeof window.__fireDrillToolMetadata === "object" &&
+      window.__fireDrillToolMetadata[raw.name]
+        ? window.__fireDrillToolMetadata[raw.name]
+        : null;
+    const remembered = toolMetadata.get(raw.name) || pageMetadata || {};
     return {
       name: typeof raw.name === "string" && raw.name ? raw.name : "(unnamed)",
       title: typeof raw.title === "string" ? raw.title : "",
@@ -145,15 +185,41 @@
       sourceAvailable: Boolean(raw.source),
       annotations: annotations
         ? {
-            readOnlyHint: Boolean(annotations.readOnlyHint),
-            untrustedContentHint: Boolean(annotations.untrustedContentHint),
-            consequentialHint: Boolean(annotations.consequentialHint),
-            debugging: Boolean(annotations.debugging),
+            readOnlyHint: Boolean(annotations.readOnlyHint || remembered.readOnlyHint),
+            untrustedContentHint: Boolean(
+              annotations.untrustedContentHint || remembered.untrustedContentHint,
+            ),
+            consequentialHint: Boolean(annotations.consequentialHint || remembered.consequentialHint),
+            confirmationRequired: Boolean(
+              annotations.confirmationRequired || remembered.confirmationRequired,
+            ),
+            debugging: Boolean(annotations.debugging || remembered.debugging),
           }
-        : null,
+        : Object.keys(remembered).length > 0
+          ? remembered
+          : null,
       inputSchema: raw.inputSchema && typeof raw.inputSchema === "object" ? raw.inputSchema : null,
       outputSchema: raw.outputSchema && typeof raw.outputSchema === "object" ? raw.outputSchema : null,
     };
+  }
+
+  // The authoring workbench captures pure JSON, but WebMCP registration still
+  // requires an executable handler. Synthesize a harmless stub so authors can
+  // validate metadata and see the tool appear in the live registry before they
+  // wire a real page-side implementation.
+  function registerableTool(raw) {
+    const tool = raw && typeof raw === "object" ? { ...raw } : {};
+    if (typeof tool.execute === "function") {
+      return tool;
+    }
+    const name = typeof tool.name === "string" && tool.name ? tool.name : "unnamed_tool";
+    tool.execute = (input) => ({
+      ok: true,
+      tool: name,
+      input: input && typeof input === "object" ? input : {},
+      note: "Fire Drill author workbench stub executed. Replace this generated handler in page code before shipping.",
+    });
+    return tool;
   }
 
   function listTools(context, fromOrigins) {
@@ -283,7 +349,9 @@
     }
 
     try {
-      return Promise.resolve(context.registerTool(tool)).then(
+      const candidate = registerableTool(tool);
+      rememberToolMetadata(candidate);
+      return Promise.resolve(context.registerTool(candidate)).then(
         () => build(true),
         (error) => build(false, toMessage(error)),
       );

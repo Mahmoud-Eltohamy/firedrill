@@ -61,6 +61,21 @@ test.describe("real Firefox add-on (WebDriver BiDi)", () => {
     expect(clicked, `${selector} should exist in the popup`).toBe(true);
   }
 
+  async function setValueIn(contextId: string, selector: string, value: string): Promise<void> {
+    const updated = await session.evaluateIn<boolean>(
+      contextId,
+      `(() => {
+        const el = document.querySelector(${JSON.stringify(selector)});
+        if (!el) return false;
+        el.value = ${JSON.stringify(value)};
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+        return true;
+      })()`,
+    );
+    expect(updated, `${selector} should exist in the popup`).toBe(true);
+  }
+
   async function readJson<T>(contextId: string, expression: string): Promise<T> {
     return JSON.parse(await session.evaluateIn<string>(contextId, `JSON.stringify(${expression})`)) as T;
   }
@@ -281,5 +296,208 @@ test.describe("real Firefox add-on (WebDriver BiDi)", () => {
     expect(checks).toContain("Poorly labeled controls");
     expect(checks).toContain("Hidden prompt injection text");
     expect(checks).toContain("operator-note");
+  });
+
+  test("registers a new tool through the real authoring workbench", async () => {
+    await openDemo("safe");
+    const popup = await openPopup();
+    await session.activate(demoTab);
+    await clickIn(popup, "#tab-author");
+    await setValueIn(
+      popup,
+      "#author-tool",
+      JSON.stringify(
+        {
+          name: "real_browser_probe",
+          title: "Real browser probe",
+          description: "Expose a harmless read-only probe in the live page registry.",
+          inputSchema: {
+            type: "object",
+            properties: {
+              note: { type: "string", description: "Optional note for the operator." },
+            },
+          },
+          outputSchema: {
+            type: "object",
+            properties: {
+              ok: { type: "boolean" },
+            },
+          },
+          annotations: {
+            readOnlyHint: true,
+            untrustedContentHint: false,
+            consequentialHint: false,
+            debugging: false,
+          },
+        },
+        null,
+        2,
+      ),
+    );
+
+    await clickIn(popup, "#author-lint");
+    await expect
+      .poll(() =>
+        session.evaluateIn<string>(popup, "document.getElementById('author-result').textContent || ''"),
+      )
+      .toContain("pass the registration rules");
+
+    await session.activate(demoTab);
+    await clickIn(popup, "#author-register");
+    await expect
+      .poll(() =>
+        session.evaluateIn<string>(popup, "document.getElementById('author-result').textContent || ''"),
+      )
+      .toContain('Registered "real_browser_probe"');
+
+    await clickIn(popup, "#tab-tools");
+    await session.activate(demoTab);
+    await clickIn(popup, "#refresh-registry");
+    await expect
+      .poll(() => session.evaluateIn<number>(popup, "document.querySelectorAll('#tools .tool').length"))
+      .toBe(9);
+
+    const toolsText = await session.evaluateIn<string>(
+      popup,
+      "document.getElementById('tools').textContent || ''",
+    );
+    expect(toolsText).toContain("real_browser_probe");
+  });
+
+  test("runs the real conformance workbench against the live registry", async () => {
+    await openDemo("safe");
+    const popup = await openPopup();
+    await session.activate(demoTab);
+    await clickIn(popup, "#tab-conformance");
+    await clickIn(popup, "#run-conformance");
+
+    await expect
+      .poll(() =>
+        session.evaluateIn<string>(popup, "document.getElementById('conformance-summary').textContent || ''"),
+      )
+      .toContain("8 tools");
+
+    const report = await readJson<{
+      checks: number;
+      pass: number;
+      fail: number;
+      skip: number;
+      summary: string;
+    }>(
+      popup,
+      `({
+        checks: document.querySelectorAll('#conformance-checks .check').length,
+        pass: document.querySelectorAll('#conformance-checks .status.pass').length,
+        fail: document.querySelectorAll('#conformance-checks .status.fail').length,
+        skip: document.querySelectorAll('#conformance-checks .status.skip').length,
+        summary: document.getElementById('conformance-summary').textContent,
+      })`,
+    );
+
+    expect(report.checks).toBe(14);
+    expect(report.pass).toBeGreaterThan(0);
+    expect(report.fail).toBe(0);
+    expect(report.skip).toBeGreaterThan(0);
+    expect(report.summary).toContain("polyfill");
+    expect(report.summary).toContain("document.modelContext");
+  });
+
+  test("persists real settings and toggles the in-page overlay", async () => {
+    await openDemo("safe");
+    const popup = await openPopup();
+    await session.activate(demoTab);
+    await clickIn(popup, "#tab-settings");
+    await clickIn(popup, "#overlay-toggle");
+    await clickIn(popup, "#master-toggle");
+
+    await expect
+      .poll(() =>
+        session.evaluateIn<number>(demoTab, "document.querySelectorAll('[data-fire-drill-badge]').length"),
+      )
+      .toBeGreaterThan(0);
+
+    await expect
+      .poll(() => session.evaluateIn<boolean>(popup, "document.getElementById('run-audit').disabled"))
+      .toBe(true);
+
+    const reopened = await openPopup();
+    await expect
+      .poll(() =>
+        readJson<{ enabled: boolean; overlay: boolean }>(
+          reopened,
+          `({
+          enabled: document.getElementById('master-toggle').checked,
+          overlay: document.getElementById('overlay-toggle').checked,
+        })`,
+        ),
+      )
+      .toEqual({ enabled: false, overlay: true });
+
+    await session.activate(demoTab);
+    await clickIn(reopened, "#tab-settings");
+    await clickIn(reopened, "#reset-settings");
+
+    await expect
+      .poll(() =>
+        session.evaluateIn<number>(demoTab, "document.querySelectorAll('[data-fire-drill-badge]').length"),
+      )
+      .toBe(0);
+
+    await expect
+      .poll(() =>
+        readJson<{ enabled: boolean; overlay: boolean }>(
+          reopened,
+          `({
+            enabled: document.getElementById('master-toggle').checked,
+            overlay: document.getElementById('overlay-toggle').checked,
+          })`,
+        ),
+      )
+      .toEqual({ enabled: true, overlay: false });
+  });
+
+  test("renders the real inspector companion against the active page", async () => {
+    await openDemo("safe");
+    const inspector = await session.newTab(session.extensionUrl(extensionId, "inspector.html"));
+    await session.activate(demoTab);
+
+    await expect
+      .poll(
+        () => session.evaluateIn<string>(inspector, "document.getElementById('risk-chip').textContent || ''"),
+        {
+          timeout: 20000,
+        },
+      )
+      .toContain("risk:");
+
+    await expect
+      .poll(
+        () =>
+          session.evaluateIn<string>(inspector, "document.getElementById('tool-count').textContent || ''"),
+        {
+          timeout: 20000,
+        },
+      )
+      .toBe("8");
+
+    const summary = await readJson<{
+      toolCount: string;
+      consequentialCount: string;
+      frameCount: string;
+      renderedTools: number;
+    }>(
+      inspector,
+      `({
+        toolCount: document.getElementById('tool-count').textContent,
+        consequentialCount: document.getElementById('consequential-count').textContent,
+        frameCount: document.getElementById('frame-count').textContent,
+        renderedTools: document.querySelectorAll('#tools .tool').length,
+      })`,
+    );
+
+    expect(summary.toolCount).toBe("8");
+    expect(summary.consequentialCount).toBe("3");
+    expect(summary.frameCount).toBe("1");
+    expect(summary.renderedTools).toBe(8);
   });
 });

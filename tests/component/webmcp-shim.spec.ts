@@ -20,6 +20,13 @@ interface BridgeInvokeResult {
   error?: string;
 }
 
+interface BridgeRegisterResult {
+  source: string;
+  type: string;
+  ok: boolean;
+  error?: string;
+}
+
 // Sends one bridge request to the shim and resolves with the matching reply.
 async function requestBridge<T>(page: Page, request: Record<string, unknown>): Promise<T> {
   return (await page.evaluate(async (payload) => {
@@ -29,7 +36,7 @@ async function requestBridge<T>(page: Page, request: Record<string, unknown>): P
         if (!data || data.source !== "fire-drill-bridge") {
           return;
         }
-        if (data.type !== "snapshot" && data.type !== "invoke-result") {
+        if (data.type !== "snapshot" && data.type !== "invoke-result" && data.type !== "register-result") {
           return;
         }
         window.removeEventListener("message", onMessage);
@@ -128,5 +135,49 @@ test.describe("@component WebMCP shim vs polyfill", () => {
         return snapshot ? snapshot.tools.map((tool) => tool.name) : [];
       })
       .toContain("extra_tool");
+  });
+
+  test("registers a JSON-only authoring tool by attaching a harmless stub execute handler", async ({
+    page,
+  }) => {
+    await openDemoWithShim(page, server, "safe");
+
+    const registered = await requestBridge<BridgeRegisterResult>(page, {
+      type: "register",
+      requestId: "t-register",
+      tool: {
+        name: "json_only_tool",
+        title: "JSON-only tool",
+        description: "A tool definition entered through the authoring workbench.",
+        inputSchema: { type: "object", properties: { note: { type: "string" } } },
+        outputSchema: { type: "object", properties: { ok: { type: "boolean" } } },
+        annotations: {
+          readOnlyHint: true,
+          consequentialHint: false,
+          untrustedContentHint: false,
+          debugging: false,
+        },
+      },
+    });
+
+    expect(registered).not.toBeNull();
+    expect(registered.ok).toBe(true);
+
+    await expect
+      .poll(async () => {
+        const snapshot = await requestBridge<BridgeSnapshot>(page, { type: "snapshot", requestId: "t-3" });
+        return snapshot ? snapshot.tools.map((tool) => tool.name) : [];
+      })
+      .toContain("json_only_tool");
+
+    const invoked = await requestBridge<BridgeInvokeResult>(page, {
+      type: "invoke",
+      requestId: "t-json-only-invoke",
+      name: "json_only_tool",
+      input: { note: "hello" },
+    });
+
+    expect(invoked.ok).toBe(true);
+    expect(invoked.output ?? "").toContain("Fire Drill author workbench stub executed");
   });
 });

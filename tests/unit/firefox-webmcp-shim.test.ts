@@ -101,6 +101,7 @@ test("Firefox shim normalizes tools from a live document.modelContext", async ()
     readOnlyHint: true,
     untrustedContentHint: false,
     consequentialHint: false,
+    confirmationRequired: false,
     debugging: false,
   });
   assert.deepEqual(snapshot.tools[0].inputSchema.required, ["q"]);

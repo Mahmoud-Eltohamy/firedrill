@@ -275,6 +275,7 @@ function buildWebMcpBootstrap(catalog: WebMcpCatalog, variant: Variant): string 
           readOnlyHint: tool.annotations.readOnlyHint,
           consequentialHint: tool.annotations.consequentialHint,
           untrustedContentHint: tool.annotations.untrustedContentHint,
+          confirmationRequired: Boolean(tool.annotations.confirmationRequired),
           debugging: Boolean(tool.annotations.debugging),
         });
 
@@ -296,11 +297,20 @@ function buildWebMcpBootstrap(catalog: WebMcpCatalog, variant: Variant): string 
           execute: guardedExecute(tool),
         });
 
-        const registerTool = (tool) =>
-          registrationApi.registerTool(buildTool(tool), {
+        const rememberToolMetadata = (tool) => {
+          // Keep a page-local copy so the extension can reconstruct annotations
+          // that the current polyfill does not echo back through getTools().
+          window.__fireDrillToolMetadata = window.__fireDrillToolMetadata || {};
+          window.__fireDrillToolMetadata[tool.name] = specAnnotations(tool);
+        };
+
+        const registerTool = (tool) => {
+          rememberToolMetadata(tool);
+          return registrationApi.registerTool(buildTool(tool), {
             signal: lifecycleController.signal,
             exposedTo: tool.registration ? tool.registration.exposedTo : [],
           });
+        };
 
         const registerAllTools = Promise.all(catalog.tools.map(registerTool))
           .then(async () => {
