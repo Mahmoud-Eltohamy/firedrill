@@ -133,6 +133,9 @@ jobs:
       - name: Component, web-app and add-on tests
         run: npm run test:playwright
 
+      - name: Headed Firefox add-on regression check
+        run: xvfb-run -a npx playwright test --project=firefox-addon tests/e2e/extension-firefox.spec.ts --headed
+
       - name: Upload Playwright report
         if: always()
         uses: actions/upload-artifact@v7

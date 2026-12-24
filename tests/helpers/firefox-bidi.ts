@@ -42,6 +42,9 @@ export interface LaunchFirefoxOptions {
   // Unpacked extension directory. When provided, the id in its manifest is
   // pinned to a fixed internal UUID so extension pages stay reachable.
   extensionPath?: string;
+  // Override Firefox UI mode for harnesses that do not use Playwright's own
+  // browser launcher.
+  headless?: boolean;
 }
 
 const PROFILE_PREFIX = "fire-drill-ff-";
@@ -60,6 +63,16 @@ function candidateBinaries(): string[] {
   }
   candidates.push("/usr/bin/firefox", "/usr/local/bin/firefox", "/snap/bin/firefox");
   return candidates;
+}
+
+function defaultHeadlessMode(): boolean {
+  if (process.env.FIRE_DRILL_EXTENSION_E2E_HEADLESS === "0") {
+    return false;
+  }
+  if (process.env.FIRE_DRILL_EXTENSION_E2E_HEADLESS === "1") {
+    return true;
+  }
+  return !process.argv.includes("--headed");
 }
 
 export function findFirefoxBinary(): string | null {
@@ -382,6 +395,7 @@ export async function launchFirefoxBidi(options: LaunchFirefoxOptions = {}): Pro
   if (!binary) {
     throw new Error("No Firefox binary found. Set FIREFOX_BIN to run the add-on e2e tests.");
   }
+  const headless = options.headless ?? defaultHeadlessMode();
 
   sweepStaleProfiles();
   installExitHook();
@@ -407,15 +421,22 @@ export async function launchFirefoxBidi(options: LaunchFirefoxOptions = {}): Pro
     );
   }
 
-  const child = spawn(
-    binary,
-    ["--headless", "--no-remote", "--profile", profileDir, `--remote-debugging-port=${port}`, "about:blank"],
-    {
-      stdio: "ignore",
-      detached: true,
-      env: { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1" },
-    },
-  );
+  const firefoxArgs = [
+    "--no-remote",
+    "--profile",
+    profileDir,
+    `--remote-debugging-port=${port}`,
+    "about:blank",
+  ];
+  if (headless) {
+    firefoxArgs.unshift("--headless");
+  }
+
+  const child = spawn(binary, firefoxArgs, {
+    stdio: "ignore",
+    detached: true,
+    env: { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1" },
+  });
 
   let session: Session;
   try {

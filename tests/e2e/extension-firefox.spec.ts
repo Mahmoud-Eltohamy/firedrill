@@ -21,12 +21,12 @@ test.describe("real Firefox add-on (WebDriver BiDi)", () => {
   let extensionId: string;
   let demoTab: string;
 
-  test.beforeAll(async () => {
+  test.beforeAll(async ({ headless }) => {
     if (!firefoxAvailable) {
       throw new Error("Firefox is required in CI: install it or set FIREFOX_BIN for the add-on e2e suite");
     }
     server = await startTestDemoServer();
-    session = await launchFirefoxBidi({ extensionPath: extensionDir });
+    session = await launchFirefoxBidi({ extensionPath: extensionDir, headless });
     extensionId = await session.installExtension(extensionDir);
     demoTab = await session.newTab();
   });
