@@ -60,7 +60,7 @@ program.enablePositionalOptions();
 
 const DEFAULT_POLICY_DIRECTORY = path.join(process.cwd(), "policy-packs");
 
-program.name("fire-drill").description("Local demo CLI for the Fire Drill MVP").version("0.5.0");
+program.name("fire-drill").description("Local demo CLI for the Fire Drill MVP").version("0.6.0");
 
 program
   .command("serve")
