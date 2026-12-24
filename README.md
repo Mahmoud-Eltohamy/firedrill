@@ -162,8 +162,15 @@ Local commands:
 - `npm run package:extension` builds an unsigned add-on ZIP into `artifacts/` for temporary installs via `about:debugging`.
 - `npm run package` builds the same unsigned add-on ZIP; the CLI and compiled app are no longer packaged, so releases ship Firefox artifacts only.
 - `npm run package:extension:sign` submits the add-on to addons.mozilla.org and writes a signed, self-distributed `.xpi` into `artifacts/`. It needs AMO credentials in `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET`; every signed upload must bump `extensions/firefox/manifest.json`'s `version`.
+- `npm run verify` now includes `npm run package:extension`, so the repo's full local verification path also proves the Firefox package still builds before the test suites finish.
 
 Versioning uses `extensions/firefox/manifest.json` as the single source of truth: `npm run version:sync` mirrors its `version` into `package.json`, `src/cli.ts` and `scripts/mcp-gateway.mjs`, and `npm run version:check` (run in CI) fails when any of them drift.
+
+GitHub's **Packages** page remains empty for this repository because the add-on is distributed as workflow artifacts and release assets, not as a package-registry publish.
+
+Available on CI — `.github/workflows/ci.yml`:
+
+- The main CI workflow now builds the unsigned Firefox ZIP on every normal CI run and uploads it as the `fire-drill-extension-package` artifact. Open the run's **Artifacts** section to download the add-on directly from the same CI run that executed lint, tests, and browser coverage.
 
 Available on CI — `.github/workflows/package.yml`:
 

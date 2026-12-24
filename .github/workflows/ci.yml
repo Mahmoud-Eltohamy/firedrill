@@ -58,6 +58,9 @@ jobs:
       - name: Lint the Firefox add-on
         run: npm run lint:extension
 
+      - name: Build the Firefox add-on ZIP
+        run: npm run package:extension
+
       - name: Build
         run: npm run build
 
@@ -77,6 +80,14 @@ jobs:
             --org "CI" \
             --external examples/external-benchmark.sample.json \
             --output .local/artifacts/ci/example-benchmark
+
+      - name: Upload Firefox add-on package
+        uses: actions/upload-artifact@v7
+        with:
+          name: fire-drill-extension-package
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 30
 
   unit:
     name: Unit tests (${{ matrix.node }})
