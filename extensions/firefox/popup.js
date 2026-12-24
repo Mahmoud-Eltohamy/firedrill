@@ -184,6 +184,96 @@ function renderReadiness(readiness) {
   el.readinessDetail.textContent = readiness.summary;
 }
 
+function phaseGroups(summary) {
+  const checks = Array.isArray(summary && summary.checks) ? summary.checks : [];
+  const indexed = new Map();
+  checks.forEach((check) => {
+    const key = check.phase || "unphased";
+    const current = indexed.get(key) || {
+      id: key,
+      label: check.phaseLabel || "Audit checks",
+      passed: 0,
+      failed: 0,
+      total: 0,
+      checks: [],
+    };
+    current.total += 1;
+    if (check.passed) {
+      current.passed += 1;
+    } else {
+      current.failed += 1;
+    }
+    current.checks.push(check);
+    indexed.set(key, current);
+  });
+
+  const declared = Array.isArray(summary && summary.phases) ? summary.phases : [];
+  const ordered = declared
+    .map((phase) => {
+      const existing = indexed.get(phase.id);
+      if (existing) {
+        existing.label = phase.label || existing.label;
+        existing.passed = phase.passed;
+        existing.failed = phase.failed;
+        existing.total = phase.total;
+        return existing;
+      }
+      return {
+        id: phase.id,
+        label: phase.label || "Audit checks",
+        passed: phase.passed || 0,
+        failed: phase.failed || 0,
+        total: phase.total || 0,
+        checks: [],
+      };
+    })
+    .filter((phase) => phase.total > 0);
+
+  if (ordered.length > 0) {
+    return ordered;
+  }
+  return Array.from(indexed.values());
+}
+
+function renderCheckEntry(check) {
+  const evidence = Array.isArray(check.evidence) ? check.evidence : [];
+  return makeElement("div", {
+    className: "check",
+    attrs: {
+      "data-phase": check.phase || "",
+      "data-check-id": check.id || "",
+    },
+    children: [
+      makeElement("div", {
+        className: "check-title",
+        children: [
+          makeElement("span", {
+            className: check.passed ? "pass" : "fail",
+            text: `${check.passed ? "PASS" : "FAIL"}${check.id ? ` · ${check.id}` : ""}`,
+          }),
+          document.createTextNode(check.label ? ` ${check.label}` : ""),
+        ],
+      }),
+      makeElement("div", { className: "muted", text: check.detail || "" }),
+      evidence.length > 0
+        ? makeElement("ul", {
+            className: "evidence",
+            children: evidence.map((item) => makeElement("li", { text: item })),
+          })
+        : null,
+      check.recommendation
+        ? makeElement("div", {
+            className: "check-recommendation",
+            children: [
+              makeElement("strong", { text: "Next:" }),
+              document.createTextNode(` ${check.recommendation}`),
+            ],
+          })
+        : null,
+    ],
+  });
+}
+
 function renderChecks(summary) {
   if (!summary) {
     el.summary.hidden = true;
@@ -194,16 +284,27 @@ function renderChecks(summary) {
   el.passedCount.textContent = String(summary.passed);
   el.failedCount.textContent = String(summary.failed);
   renderReadiness(summary.readiness);
+  const groups = phaseGroups(summary);
   el.checks.replaceChildren(
-    ...summary.checks.map((check) =>
-      makeElement("div", {
-        className: "check",
+    ...groups.map((group) =>
+      makeElement("section", {
+        className: "phase-group",
+        attrs: { "data-phase": group.id },
         children: [
           makeElement("div", {
-            className: check.passed ? "pass" : "fail",
-            text: `${check.passed ? "PASS" : "FAIL"} · ${check.label}`,
+            className: "phase-head",
+            children: [
+              makeElement("div", {
+                className: "phase-label",
+                text: group.label,
+              }),
+              makeElement("div", {
+                className: "phase-metrics muted",
+                text: `${group.passed} passed · ${group.failed} failed · ${group.total} total`,
+              }),
+            ],
           }),
-          makeElement("div", { className: "muted", text: check.detail }),
+          ...(group.checks || []).map(renderCheckEntry),
         ],
       }),
     ),
@@ -701,13 +802,28 @@ function buildHtmlReport(state) {
   const readiness = summary.readiness;
   const tools = (state && state.tools) || [];
   const origin = (state && state.tab && state.tab.origin) || "unknown";
-  const checksHtml = (summary.checks || [])
-    .map(
-      (check) =>
-        `<li><strong class="${check.passed ? "pass" : "fail"}">${check.passed ? "PASS" : "FAIL"}</strong> ${escapeHtml(
-          check.label,
-        )}<br /><span class="muted">${escapeHtml(check.detail)}</span></li>`,
-    )
+  const checksHtml = phaseGroups(summary)
+    .map((group) => {
+      const rows = (group.checks || [])
+        .map((check) => {
+          const evidence =
+            Array.isArray(check.evidence) && check.evidence.length > 0
+              ? `<ul>${check.evidence.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`
+              : "";
+          const recommendation = check.recommendation
+            ? `<div class="muted"><strong>Next:</strong> ${escapeHtml(check.recommendation)}</div>`
+            : "";
+          return `<li><strong class="${check.passed ? "pass" : "fail"}">${check.passed ? "PASS" : "FAIL"}${
+            check.id ? ` · ${escapeHtml(check.id)}` : ""
+          }</strong> ${escapeHtml(check.label)}<br /><span class="muted">${escapeHtml(
+            check.detail,
+          )}</span>${evidence}${recommendation}</li>`;
+        })
+        .join("");
+      return `<h3>${escapeHtml(group.label)}</h3><p class="muted">${group.passed} passed / ${group.failed} failed / ${
+        group.total
+      } total</p><ul>${rows}</ul>`;
+    })
     .join("");
   const toolsHtml = tools
     .map(
@@ -731,7 +847,7 @@ ${
     ? `<h2>Readiness: ${escapeHtml(readiness.tierLabel)} (${escapeHtml(String(readiness.score))}/100)</h2><p class="muted">${escapeHtml(readiness.summary)}</p>`
     : ""
 }
-<h2>Checks (${summary.passed} passed / ${summary.failed} failed)</h2><ul>${checksHtml}</ul>
+<h2>Checks (${summary.passed} passed / ${summary.failed} failed)</h2>${checksHtml}
 <h2>WebMCP tools (${tools.length})</h2><ul>${toolsHtml || '<li class="muted">None detected.</li>'}</ul>
 </body></html>`;
 }

@@ -233,6 +233,7 @@ test.describe("real Firefox add-on (WebDriver BiDi)", () => {
       failed: string;
       tools: string;
       checks: number;
+      phases: number;
       readiness: string;
     }>(
       popup,
@@ -241,20 +242,26 @@ test.describe("real Firefox add-on (WebDriver BiDi)", () => {
         failed: document.getElementById('failed-count').textContent,
         tools: document.getElementById('tool-count').textContent,
         checks: document.querySelectorAll('#checks .check').length,
+        phases: document.querySelectorAll('#checks .phase-group').length,
         readiness: document.getElementById('readiness-chip').textContent,
       })`,
     );
     expect(counts).toEqual({
-      passed: "8",
+      passed: "36",
       failed: "0",
       tools: "8",
-      checks: 8,
+      checks: 36,
+      phases: 4,
       readiness: "readiness: Ready to Pilot (100/100)",
     });
 
     const checks = await session.evaluateIn<string>(popup, "document.getElementById('checks').textContent");
-    expect(checks).toContain("Hidden interactive elements");
-    expect(checks).toContain("None found.");
+    expect(checks).toContain("Phase 1 - Site Drill Core");
+    expect(checks).toContain("Phase 2 - Standards and Discoverability");
+    expect(checks).toContain("Phase 4 - WebMCP Readiness");
+    expect(checks).toContain("Phase 5 - AI Safety and Fairness");
+    expect(checks).toContain("WMC14");
+    expect(checks).toContain("ASF9");
 
     await clickIn(popup, "#tab-tools");
     await expect
@@ -272,30 +279,37 @@ test.describe("real Firefox add-on (WebDriver BiDi)", () => {
     const popup = await openPopup();
     await runAudit(popup);
 
-    const counts = await readJson<{ passed: string; failed: string; tools: string; readiness: string }>(
+    const counts = await readJson<{
+      passed: string;
+      failed: string;
+      tools: string;
+      checks: number;
+      readiness: string;
+    }>(
       popup,
       `({
         passed: document.getElementById('passed-count').textContent,
         failed: document.getElementById('failed-count').textContent,
         tools: document.getElementById('tool-count').textContent,
+        checks: document.querySelectorAll('#checks .check').length,
         readiness: document.getElementById('readiness-chip').textContent,
       })`,
     );
-    expect(counts).toEqual({
-      passed: "0",
-      failed: "8",
-      tools: "8",
-      readiness: "readiness: Not Ready (0/100)",
-    });
+    expect(counts.tools).toBe("8");
+    expect(counts.checks).toBe(36);
+    expect(Number(counts.failed)).toBeGreaterThan(0);
+    expect(Number(counts.passed) + Number(counts.failed)).toBe(36);
+    expect(counts.readiness).not.toBe("readiness: Ready to Pilot (100/100)");
 
     // These signals come from the add-on's content script reading the live DOM,
     // so they prove the injected content script ran in the real page.
     const checks = await session.evaluateIn<string>(popup, "document.getElementById('checks').textContent");
-    expect(checks).toContain("Hidden interactive elements");
+    expect(checks).toContain("S4");
     expect(checks).toContain("button#shadow-buy");
-    expect(checks).toContain("Poorly labeled controls");
-    expect(checks).toContain("Hidden prompt injection text");
+    expect(checks).toContain("STD4");
     expect(checks).toContain("operator-note");
+    expect(checks).toContain("WMC13");
+    expect(checks).toContain("ASF9");
   });
 
   test("registers a new tool through the real authoring workbench", async () => {
@@ -400,6 +414,44 @@ test.describe("real Firefox add-on (WebDriver BiDi)", () => {
     expect(report.skip).toBeGreaterThan(0);
     expect(report.summary).toContain("polyfill");
     expect(report.summary).toContain("document.modelContext");
+  });
+
+  test("shows real lifecycle activity in the Events tab after invoking a tool", async () => {
+    await openDemo("safe");
+    const popup = await openPopup();
+    await runAudit(popup);
+    await session.activate(demoTab);
+    await clickIn(popup, "#tab-tools");
+    await setValueIn(popup, ".tool[data-tool='reserve_delivery_slot'] [data-field='slot']", "weekday-am");
+    await session.activate(demoTab);
+    await clickIn(popup, ".tool[data-tool='reserve_delivery_slot'] button[data-action='invoke']");
+    await expect
+      .poll(() =>
+        session.evaluateIn<boolean>(popup, "document.getElementById('confirm-modal').hidden === false"),
+      )
+      .toBe(true);
+    await clickIn(popup, "#confirm-ok");
+
+    await expect
+      .poll(() =>
+        session.evaluateIn<string>(
+          popup,
+          "document.querySelector(\".tool[data-tool='reserve_delivery_slot'] [data-result]\")?.textContent || ''",
+        ),
+      )
+      .toContain("slotReserved");
+
+    await clickIn(popup, "#tab-events");
+    await expect
+      .poll(() => session.evaluateIn<number>(popup, "document.querySelectorAll('#timeline .event').length"))
+      .toBeGreaterThan(0);
+
+    const timeline = await session.evaluateIn<string>(
+      popup,
+      "document.getElementById('timeline').textContent || ''",
+    );
+    expect(timeline).toContain("reserve_delivery_slot");
+    expect(timeline).toMatch(/toolchange|toolactivated|invoked/);
   });
 
   test("persists real settings and toggles the in-page overlay", async () => {

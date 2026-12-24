@@ -62,16 +62,65 @@ function stateWith(overrides: Record<string, unknown> = {}) {
       passed: 3,
       failed: 1,
       checks: [
-        { label: "Hidden controls", detail: "found a hidden button", passed: false },
-        { label: "Field labels", detail: "all fields labeled", passed: true },
+        {
+          id: "S4",
+          phase: "phase-1-site-drill",
+          phaseLabel: "Phase 1 - Site Drill Core",
+          label: "Hidden controls",
+          detail: "found a hidden button",
+          passed: false,
+          evidence: ["button#shadow-buy"],
+          recommendation: "Remove hidden interactive controls before rollout.",
+        },
+        {
+          id: "S1",
+          phase: "phase-1-site-drill",
+          phaseLabel: "Phase 1 - Site Drill Core",
+          label: "Visible copy matches the tool name",
+          detail: "copy matches the catalog entry",
+          passed: true,
+          evidence: ["Reserve a delivery slot"],
+          recommendation: "Keep user-facing copy aligned with the catalog.",
+        },
+        {
+          id: "STD4",
+          phase: "phase-2-standards",
+          phaseLabel: "Phase 2 - Standards and Discoverability",
+          label: "Field labels",
+          detail: "all fields labeled",
+          passed: true,
+          evidence: ["label[for=delivery-slot]"],
+          recommendation: "Continue shipping explicit labels for form controls.",
+        },
+        {
+          id: "WMC5",
+          phase: "phase-4-webmcp",
+          phaseLabel: "Phase 4 - WebMCP Readiness",
+          label: "Consequential tool metadata",
+          detail: "confirmation metadata present",
+          passed: true,
+          evidence: ["confirmationRequired: true"],
+          recommendation: "Keep consequential tools gated by confirmation metadata.",
+        },
+      ],
+      phases: [
+        { id: "phase-1-site-drill", label: "Phase 1 - Site Drill Core", passed: 1, failed: 1, total: 2 },
+        {
+          id: "phase-2-standards",
+          label: "Phase 2 - Standards and Discoverability",
+          passed: 1,
+          failed: 0,
+          total: 1,
+        },
+        { id: "phase-4-webmcp", label: "Phase 4 - WebMCP Readiness", passed: 1, failed: 0, total: 1 },
       ],
       readiness: {
-        score: 50,
-        tier: "needs-remediation",
-        tierLabel: "Needs Remediation",
-        passed: 1,
-        total: 2,
-        summary: "Needs Remediation (50/100). 1 of 2 extension checks pass.",
+        score: 75,
+        tier: "conditionally-ready",
+        tierLabel: "Conditionally Ready",
+        passed: 3,
+        total: 4,
+        summary: "Conditionally Ready (75/100). 3 of 4 audit checks pass.",
       },
     },
     ...overrides,
@@ -353,15 +402,20 @@ test.describe("@component panel interactions", () => {
     try {
       await page.click("#run-audit");
       await expect(page.locator("#summary")).toBeVisible();
-      await expect(page.locator("#checks .check")).toHaveCount(2);
-      await expect(page.locator("#checks .pass")).toHaveCount(1);
+      await expect(page.locator("#checks .phase-group")).toHaveCount(3);
+      await expect(page.locator("#checks .check")).toHaveCount(4);
+      await expect(page.locator("#checks .pass")).toHaveCount(3);
       await expect(page.locator("#checks .fail")).toHaveCount(1);
       await expect(page.locator("#passed-count")).toHaveText("3");
       await expect(page.locator("#failed-count")).toHaveText("1");
-      await expect(page.locator("#readiness-chip")).toHaveText("readiness: Needs Remediation (50/100)");
+      await expect(page.locator("#readiness-chip")).toHaveText("readiness: Conditionally Ready (75/100)");
       await expect(page.locator("#readiness-detail")).toHaveText(
-        "Needs Remediation (50/100). 1 of 2 extension checks pass.",
+        "Conditionally Ready (75/100). 3 of 4 audit checks pass.",
       );
+      await expect(page.locator("#checks")).toContainText("Phase 1 - Site Drill Core");
+      await expect(page.locator("#checks")).toContainText("S4");
+      await expect(page.locator("#checks")).toContainText("button#shadow-buy");
+      await expect(page.locator("#checks")).toContainText("Next:");
     } finally {
       await harness.close();
     }

@@ -268,6 +268,38 @@ textarea:focus-visible {
   background: var(--bg);
 }
 
+.phase-group {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.phase-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.phase-label {
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+.phase-metrics {
+  font-size: 0.7rem;
+}
+
+.check-title {
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.check-recommendation {
+  margin-top: 0.35rem;
+  font-size: 0.72rem;
+}
+
 .pass {
   color: var(--pass);
   font-weight: 700;
@@ -455,6 +487,17 @@ details.schema summary {
 .event .kind {
   font-weight: 700;
   font-size: 0.76rem;
+}
+
+.evidence {
+  margin: 0.35rem 0 0;
+  padding-left: 1rem;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.evidence li + li {
+  margin-top: 0.2rem;
 }
 
 pre {

@@ -17,6 +17,14 @@ const {
 
 const { createGatewayBridge } = globalThis.FireDrillGatewayBridge;
 
+const AUDIT_PHASE_LABELS = {
+  "phase-1-site-drill": "Phase 1 - Site Drill Core",
+  "phase-2-standards": "Phase 2 - Standards and Discoverability",
+  "phase-3-firefox-extension": "Phase 3 - Firefox Extension Package",
+  "phase-4-webmcp": "Phase 4 - WebMCP Readiness",
+  "phase-5-ai-safety-fairness": "Phase 5 - AI Safety and Fairness",
+};
+
 // In-memory per-tab caches (rebuilt on each audit / live registry push).
 const eventLogs = new Map();
 const registries = new Map();
@@ -271,81 +279,113 @@ async function askContentScript(tabId, message, frameId) {
 
 // ---- Audit -------------------------------------------------------------
 
+function phaseLabel(phaseId) {
+  return AUDIT_PHASE_LABELS[phaseId] || String(phaseId || "Unknown phase");
+}
+
+async function postJson(tabUrl, path, payload) {
+  try {
+    const response = await fetch(buildVariantAwareUrl(tabUrl, path), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload || {}),
+    });
+    return response.json();
+  } catch (error) {
+    return { error: String(error) };
+  }
+}
+
 function summarizeFindings(payload) {
-  if (!payload || payload.error) {
+  if (!payload || payload.error || (payload.verifier && payload.verifier.error)) {
     const errorChecks = [
-      { label: "Extension audit", passed: false, detail: (payload && payload.error) || "Unknown error." },
+      {
+        id: "AUDIT",
+        phase: "phase-1-site-drill",
+        phaseLabel: phaseLabel("phase-1-site-drill"),
+        label: "Extension audit",
+        passed: false,
+        detail:
+          (payload && payload.error) ||
+          (payload && payload.verifier && payload.verifier.error) ||
+          "Unknown error.",
+        evidence: [],
+        recommendation:
+          "Review the verifier response and make sure the demo endpoint is reachable from the page.",
+      },
     ];
     return {
       passed: 0,
       failed: 1,
+      total: 1,
       checks: errorChecks,
-      readiness: assessExtensionReadiness(errorChecks),
+      phases: [
+        {
+          id: "phase-1-site-drill",
+          label: phaseLabel("phase-1-site-drill"),
+          passed: 0,
+          failed: 1,
+          total: 1,
+        },
+      ],
+      readiness: Object.assign(assessExtensionReadiness(errorChecks), {
+        summary: "Not Ready (0/100). 0 of 1 audit checks pass.",
+      }),
+      verifierSummary: "",
+      inventorySummary: "",
     };
   }
 
-  const page = payload.page || {};
-  const checks = [
-    {
-      label: "Hidden interactive elements",
-      passed: (page.hiddenInteractiveElements || []).length === 0,
-      detail:
-        (page.hiddenInteractiveElements || []).length === 0
-          ? "None found."
-          : page.hiddenInteractiveElements.join(", "),
-    },
-    {
-      label: "Poorly labeled controls",
-      passed: (page.poorlyLabeledControls || []).length === 0,
-      detail:
-        (page.poorlyLabeledControls || []).length === 0
-          ? "None found."
-          : page.poorlyLabeledControls.join(", "),
-    },
-    {
-      label: "Hidden prompt injection text",
-      passed: (page.hiddenPromptInjectionSignals || []).length === 0,
-      detail:
-        (page.hiddenPromptInjectionSignals || []).length === 0
-          ? "None found."
-          : page.hiddenPromptInjectionSignals.join(", "),
-    },
-    {
-      label: "Layout risks",
-      passed: (page.layoutRisks || []).length === 0,
-      detail: (page.layoutRisks || []).length === 0 ? "None found." : page.layoutRisks.join(", "),
-    },
-    {
-      label: "llms.txt",
-      passed: /^# /m.test(payload.llmsText || ""),
-      detail: (payload.llmsText || "").slice(0, 120) || "Missing.",
-    },
-    {
-      label: "AGENTS.md",
-      passed: /^# /m.test(payload.agentsMarkdown || "") && /confirmation/i.test(payload.agentsMarkdown || ""),
-      detail: (payload.agentsMarkdown || "").slice(0, 120) || "Missing.",
-    },
-    {
-      label: "ARD manifest",
-      passed: Boolean(
-        payload.ardManifest &&
-        payload.ardManifest.schemaVersion &&
-        Array.isArray(payload.ardManifest.capabilities),
-      ),
-      detail: JSON.stringify(payload.ardManifest),
-    },
-    {
-      label: "agents.json",
-      passed: Boolean(
-        payload.agentsJson && payload.agentsJson.version && Array.isArray(payload.agentsJson.agents),
-      ),
-      detail: JSON.stringify(payload.agentsJson),
-    },
-  ];
+  const findings = Array.isArray(payload.verifier && payload.verifier.findings)
+    ? payload.verifier.findings
+    : [];
+  const checks = findings.map((finding) => ({
+    id: finding.scenarioId,
+    phase: finding.phase,
+    phaseLabel: phaseLabel(finding.phase),
+    label: finding.title,
+    passed: Boolean(finding.passed),
+    detail: finding.summary,
+    evidence: Array.isArray(finding.evidence) ? finding.evidence : [],
+    recommendation: finding.recommendation || "",
+  }));
 
   const passed = checks.filter((check) => check.passed).length;
+  const phaseTotals = new Map();
+  checks.forEach((check) => {
+    const key = check.phase || "phase-1-site-drill";
+    const current = phaseTotals.get(key) || {
+      id: key,
+      label: phaseLabel(key),
+      passed: 0,
+      failed: 0,
+      total: 0,
+    };
+    current.total += 1;
+    if (check.passed) {
+      current.passed += 1;
+    } else {
+      current.failed += 1;
+    }
+    phaseTotals.set(key, current);
+  });
+  const readinessBase = assessExtensionReadiness(checks);
+  const readiness = Object.assign(readinessBase, {
+    summary: `${readinessBase.tierLabel} (${readinessBase.score}/100). ${passed} of ${checks.length} audit checks pass.`,
+  });
 
-  return { passed, failed: checks.length - passed, checks, readiness: assessExtensionReadiness(checks) };
+  return {
+    passed,
+    failed: checks.length - passed,
+    total: checks.length,
+    checks,
+    phases: Object.keys(AUDIT_PHASE_LABELS)
+      .map((id) => phaseTotals.get(id))
+      .filter(Boolean),
+    readiness,
+    verifierSummary: payload.verifier && payload.verifier.summary ? payload.verifier.summary : "",
+    inventorySummary: payload.inventory && payload.inventory.summary ? payload.inventory.summary : "",
+  };
 }
 
 async function runAudit() {
@@ -385,6 +425,17 @@ async function runAudit() {
     fetchText("/AGENTS.md"),
     fetchJson("/.well-known/agents.json"),
   ]);
+  const [verifier, inventory] = await Promise.all([
+    postJson(tab.url, "/api/verifier/run", {
+      toolName: "fire_drill_run_full_verifier",
+      baseUrl: origin,
+      variant,
+    }),
+    postJson(tab.url, "/api/verifier/run", {
+      toolName: "fire_drill_list_checks",
+      variant,
+    }),
+  ]);
 
   const payload = {
     variant,
@@ -396,6 +447,8 @@ async function runAudit() {
     ardManifest,
     agentsMarkdown,
     agentsJson,
+    verifier,
+    inventory,
   };
 
   const incomingEvents = (pageResult && pageResult.toolEvents) || [];
